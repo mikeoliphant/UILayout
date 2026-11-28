@@ -24,6 +24,8 @@ mono_crash.*
 x64/
 x86/
 [Ww][Ii][Nn]32/
+# Source, not build output: the Windows implementation of UILayout.Windowing
+!UILayout.Windowing/Win32/
 [Aa][Rr][Mm]/
 [Aa][Rr][Mm]64/
 bld/
