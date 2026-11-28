@@ -403,20 +403,19 @@ namespace UILayout
             return true;
         }
 
-        public override void HandleInput(InputManager inputManager)
+        // Only while the mouse is over the list (the layout passes the wheel to the elements under the mouse)
+        public override bool HandleMouseWheel(int delta)
         {
-            base.HandleInput(inputManager);
-
-            int delta = inputManager.MouseWheelDelta;
-
             if (delta > 0)
             {
                 ScrollBackward();
             }
-            else if (delta < 0)
+            else
             {
                 ScrollForward();
             }
+
+            return true;
         }
 
         public void SelectItem(int itemPos)

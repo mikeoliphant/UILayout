@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- The test layout in a LayoutWindow (UILayout.MonoGame.App). -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -15,15 +16,7 @@
     <None Remove="Icon.bmp" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Icon.ico" />
-    <EmbeddedResource Include="Icon.bmp" />
+    <ProjectReference Include="..\UILayout.MonoGame.App\UILayout.MonoGame.App.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
-  </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\UILayout.MonoGame.DesktopGL\UILayout.MonoGame.DesktopGL.csproj" />
-  </ItemGroup>
-  <Import Project="..\MonoGameTestShared\MonoGameTestShared.projitems" Label="Shared" />
   <Import Project="..\UILayout.Test\UILayout.Test.projitems" Label="Shared" />
 </Project>

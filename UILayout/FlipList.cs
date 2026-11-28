@@ -184,20 +184,19 @@ namespace UILayout
             return false;
         }
 
-        public override void HandleInput(InputManager inputManager)
+        // Only while the mouse is over the list (the layout passes the wheel to the elements under the mouse)
+        public override bool HandleMouseWheel(int delta)
         {
-            base.HandleInput(inputManager);
-
-            int delta = inputManager.MouseWheelDelta;
-
             if (delta > 0)
             {
                 SwipeLeft();
             }
-            else if (delta < 0)
+            else
             {
                 SwipeRight();
             }
+
+            return true;
         }
 
     }

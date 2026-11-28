@@ -57,6 +57,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "SkiaTestSDL", "SkiaTestSDL\
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "UILayout.Windowing", "UILayout.Windowing\UILayout.Windowing.csproj", "{3C8A5E21-6B4F-4D2A-9E17-5A0C2F8B7D41}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "UILayout.MonoGame.App", "UILayout.MonoGame.App\UILayout.MonoGame.App.csproj", "{A8D55AE9-898B-49EC-9AF3-159DF0497AA5}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -111,6 +113,10 @@ Global
 		{3C8A5E21-6B4F-4D2A-9E17-5A0C2F8B7D41}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{3C8A5E21-6B4F-4D2A-9E17-5A0C2F8B7D41}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{3C8A5E21-6B4F-4D2A-9E17-5A0C2F8B7D41}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A8D55AE9-898B-49EC-9AF3-159DF0497AA5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A8D55AE9-898B-49EC-9AF3-159DF0497AA5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A8D55AE9-898B-49EC-9AF3-159DF0497AA5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A8D55AE9-898B-49EC-9AF3-159DF0497AA5}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -157,7 +163,6 @@ Global
 		UILayout.Skia\UILayout.Skia.projitems*{dae5dfb4-d8aa-4d0f-84cd-95098d69cc2d}*SharedItemsImports = 5
 		UILayout.WindowsNative\UILayout.WindowsNative.projitems*{dae5dfb4-d8aa-4d0f-84cd-95098d69cc2d}*SharedItemsImports = 5
 		UILayout\UILayout.projitems*{dae5dfb4-d8aa-4d0f-84cd-95098d69cc2d}*SharedItemsImports = 5
-		MonoGameTestShared\MonoGameTestShared.projitems*{e291a301-7ddd-45a5-b631-dec5c3a01cc5}*SharedItemsImports = 5
 		UILayout.Test\UILayout.Test.projitems*{e291a301-7ddd-45a5-b631-dec5c3a01cc5}*SharedItemsImports = 5
 		UILayout.MonoGame.Game\UILayout.MonoGame.Game.projitems*{f341b5a1-17bc-49b7-881a-5e32619824a3}*SharedItemsImports = 13
 	EndGlobalSection
