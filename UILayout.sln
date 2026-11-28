@@ -55,6 +55,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "UILayout.Skia.SDL", "UILayo
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "SkiaTestSDL", "SkiaTestSDL\SkiaTestSDL.csproj", "{2CFDD5D3-7757-42AB-8A82-98F3DE15C78C}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "UILayout.Windowing", "UILayout.Windowing\UILayout.Windowing.csproj", "{3C8A5E21-6B4F-4D2A-9E17-5A0C2F8B7D41}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -105,6 +107,10 @@ Global
 		{2CFDD5D3-7757-42AB-8A82-98F3DE15C78C}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{2CFDD5D3-7757-42AB-8A82-98F3DE15C78C}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{2CFDD5D3-7757-42AB-8A82-98F3DE15C78C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3C8A5E21-6B4F-4D2A-9E17-5A0C2F8B7D41}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3C8A5E21-6B4F-4D2A-9E17-5A0C2F8B7D41}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3C8A5E21-6B4F-4D2A-9E17-5A0C2F8B7D41}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3C8A5E21-6B4F-4D2A-9E17-5A0C2F8B7D41}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
