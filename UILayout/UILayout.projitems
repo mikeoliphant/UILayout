@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)Button.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Canvas.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)CheckList.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Color.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ContentLoader.cs" />
@@ -22,6 +23,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Image.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ImageElement.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ImageManifest.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ImageManifest.Load.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Frame.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)InputDialog.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)InputManager.cs" />
@@ -33,6 +35,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Slider.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Section.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SpriteFont.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)SpriteFontDefinition.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SwipeList.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TabPanel.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TextBlock.cs" />
