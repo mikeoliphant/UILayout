@@ -5,9 +5,6 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Reflection;
 using System.Threading.Tasks;
-#if WINDOWS
-using System.Windows.Forms;
-#endif
 
 namespace UILayout
 {

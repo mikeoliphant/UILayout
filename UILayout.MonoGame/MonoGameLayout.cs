@@ -117,7 +117,7 @@ namespace UILayout
 
         public override Task<string> GetKeyboardInputAsync(string title, string defaultText)
         {
-#if (WINDOWS && !MONOGL) || ANDROID
+#if ANDROID
             return KeyboardInput.Show(title, null, defaultText);
 #else
             try

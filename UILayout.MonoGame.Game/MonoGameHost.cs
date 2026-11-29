@@ -1,7 +1,4 @@
 ﻿using System;
-#if WINDOWS
-using System.Windows.Forms;
-#endif
 using System.IO;
 using System.Reflection;
 using Microsoft.Xna.Framework;
@@ -18,22 +15,6 @@ namespace UILayout
 
         public MonoGameLayout Layout { get; private set; }
         public GraphicsDeviceManager GraphicsDeviceManager { get; private set; }
-
-#if WINDOWS
-        [DllImport("user32.dll", SetLastError = true)]
-        static extern IntPtr SetParent(IntPtr hWndChild, IntPtr hWndNewParent);
-
-        [DllImport("user32.dll")]
-        public static extern bool GetWindowRect(IntPtr hwnd, ref System.Drawing.Rectangle rectangle);
-
-        public Form Form
-        {
-            get
-            {
-                { return Window.GetType().GetField("Form", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(Window) as Form; }
-            }
-        }
-#endif
 
         IntPtr parentWindow = IntPtr.Zero;
 
@@ -114,10 +95,6 @@ namespace UILayout
                 GraphicsDeviceManager.PreferredBackBufferHeight = ScreenHeight;
             }
 
-#if WINDOWS
-            Content = new AssemblyRelativeContentManager(Services);
-#endif
-
             Content.RootDirectory = "Content";
             IsMouseVisible = true;
         }
@@ -136,16 +113,6 @@ namespace UILayout
             {
                 RequestResize((int)Math.Round(ScreenWidth * Layout.DisplayScale), (int)Math.Round(ScreenHeight * Layout.DisplayScale));
             }
-
-#if WINDOWS
-            if (parentWindow != IntPtr.Zero)
-            {
-                Window.Position = new Microsoft.Xna.Framework.Point(0, 0);
-                Window.IsBorderless = true;
-
-                SetParent(Window.Handle, parentWindow);
-            }
-#endif
 
             Window.AllowUserResizing = true;
 
