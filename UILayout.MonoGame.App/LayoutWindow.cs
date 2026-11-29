@@ -24,6 +24,9 @@ namespace UILayout
         readonly NativeWindow window;
         MonoGameHost host;
         double scale;
+
+        // The layout's TotalScale at the last tick: when it changes, the window keeps its size in units
+        float lastTotalScale;
         bool mouseVisible = true;
 
         /// <summary>
@@ -45,13 +48,16 @@ namespace UILayout
             {
                 scale = window.Scale;
 
-                window.SetClientSize(Pixels(width), Pixels(height));
+                // First, so the window is sized at the layout's scale and its images load at that density
+                layout.DisplayScale = (float)scale;
+
+                SetClientSize(Pixels(width), Pixels(height));
 
                 host = new MonoGameHost(window.Handle, window.ClientWidth, window.ClientHeight);
 
-                layout.DisplayScale = (float)scale;
-
                 host.SetLayout(layout);
+
+                lastTotalScale = layout.TotalScale;
 
                 // An app's own process: the native file dialogs (GTK on Linux), as the Skia window has. The embedded
                 // host turns them off on Linux for plugin editors, which run in the DAW's process.
@@ -110,23 +116,33 @@ namespace UILayout
         /// <summary>Covers the window's monitor with the window, or puts it back. Returns whether it's fullscreen now.</summary>
         public bool SetFullscreen(bool fullscreen) => window.SetFullscreen(fullscreen);
 
-        /// <summary>Resizes the client area (layout units).</summary>
+        /// <summary>Resizes the client area (layout units), at most to what fits on the work area.</summary>
         public void SetSize(int width, int height)
         {
-            window.SetClientSize(Pixels(width), Pixels(height));
+            SetClientSize(Pixels(width), Pixels(height));
         }
 
-        /// <summary>Sizes the client area to the room the layout's root element needs. Call once the root element is
-        /// set.</summary>
+        /// <summary>Sizes the client area to the room the layout's root element needs, at most what fits on the work
+        /// area. Call once the root element is set.</summary>
         public void ResizeToLayout()
         {
             if (Layout.RootUIElement == null) return;
 
             Layout.RootUIElement.GetSize(out float width, out float height);
 
-            // At the layout's own scale (its zoom), as it draws
-            window.SetClientSize(Math.Max(1, (int)Math.Round(width * Layout.TotalScale)),
-                Math.Max(1, (int)Math.Round(height * Layout.TotalScale)));
+            SetClientSize(Pixels(width), Pixels(height));
+        }
+
+        /// <summary>
+        /// The largest client area (layout units) that fits on the work area of the window's monitor (the screen less
+        /// the taskbar, docks and panels; see <see cref="NativeWindow.WorkArea"/>) with the window's frame.
+        /// </summary>
+        public void GetMaxSize(out float width, out float height)
+        {
+            GetMaxClientSize(out int pixelsWidth, out int pixelsHeight);
+
+            width = pixelsWidth / Layout.TotalScale;
+            height = pixelsHeight / Layout.TotalScale;
         }
 
         /// <summary>
@@ -177,7 +193,57 @@ namespace UILayout
 
         void Tick(double secondsElapsed)
         {
+            // The app changed its zoom (Layout.Scale): the window grows or shrinks with it
+            if (Layout.TotalScale != lastTotalScale)
+            {
+                ResizeForScale(lastTotalScale);
+
+                lastTotalScale = Layout.TotalScale;
+            }
+
             host?.Tick((float)secondsElapsed);
+        }
+
+        // The scale changed (from oldScale to the layout's TotalScale): the window keeps its size in layout units, at
+        // least the room the root element needs, at most what fits on the work area
+        void ResizeForScale(double oldScale)
+        {
+            if (window.IsFullscreen) return;
+
+            int pixelsWidth = Pixels(window.ClientWidth / oldScale);
+            int pixelsHeight = Pixels(window.ClientHeight / oldScale);
+
+            if (Layout.RootUIElement != null)
+            {
+                Layout.RootUIElement.GetSize(out float width, out float height);
+
+                pixelsWidth = Math.Max(pixelsWidth, Pixels(width));
+                pixelsHeight = Math.Max(pixelsHeight, Pixels(height));
+            }
+
+            SetClientSize(pixelsWidth, pixelsHeight);
+        }
+
+        // At most what fits on the work area
+        void SetClientSize(int pixelsWidth, int pixelsHeight)
+        {
+            GetMaxClientSize(out int maxWidth, out int maxHeight);
+
+            pixelsWidth = Math.Min(pixelsWidth, maxWidth);
+            pixelsHeight = Math.Min(pixelsHeight, maxHeight);
+
+            if ((pixelsWidth != window.ClientWidth) || (pixelsHeight != window.ClientHeight))
+                window.SetClientSize(pixelsWidth, pixelsHeight);
+        }
+
+        // The work area less the window's frame (pixels)
+        void GetMaxClientSize(out int width, out int height)
+        {
+            var area = window.WorkArea;
+            var frame = window.FrameInsets;
+
+            width = Math.Max(1, area.Width - frame.Left - frame.Right);
+            height = Math.Max(1, area.Height - frame.Top - frame.Bottom);
         }
 
         bool OnCloseRequested()
@@ -205,24 +271,21 @@ namespace UILayout
         {
             if (newScale == scale) return;
 
-            double units = window.ClientWidth / PixelScale;
-            double unitsHigh = window.ClientHeight / PixelScale;
+            float oldScale = Layout.TotalScale;
 
             scale = newScale;
 
             Layout.DisplayScale = (float)scale;
 
-            if (!window.IsFullscreen)
-                window.SetClientSize(Pixels(units), Pixels(unitsHigh));
+            ResizeForScale(oldScale);
+
+            lastTotalScale = Layout.TotalScale;
 
             Layout.UpdateLayout();
         }
 
-        // Window pixels per layout unit: the display scale snapped as the layout snaps it, so the window fits what's
-        // drawn
-        double PixelScale => global::UILayout.Layout.SnapScale((float)scale);
-
-        int Pixels(double units) => Math.Max(1, (int)Math.Round(units * PixelScale));
+        // At the scale the layout draws at (the display's and the app's zoom, snapped), so the window fits what's drawn
+        int Pixels(double units) => Math.Max(1, (int)Math.Round(units * Layout.TotalScale));
 
         // As plugin editors' input (AudioPlugSharpUILayout's ApplyInput): the layout polls the host's input state.
         bool OnInput(in WindowInputEvent e)

@@ -27,6 +27,7 @@ namespace UILayout
         SKSurface surface;
         byte* pixels;
         int pixelsWidth, pixelsHeight, rowBytes;
+        // The scale drawn at (the layout's TotalScale, when last applied)
         double scale;
         bool mouseVisible = true;
         bool leftDown;
@@ -53,12 +54,12 @@ namespace UILayout
 
             try
             {
-                // The display scale snapped to an image density, so images are drawn at their own size
-                scale = global::UILayout.Layout.SnapScale((float)window.Scale);
+                // The layout snaps it (with its own zoom) to an image density, so images are drawn at their own size
+                layout.DisplayScale = (float)window.Scale;
 
-                layout.SetImageDensity((float)scale);
+                scale = layout.TotalScale;
 
-                window.SetClientSize(Pixels(width), Pixels(height));
+                SetClientSize(Pixels(width), Pixels(height));
 
                 CreateSurface(window.ClientWidth, window.ClientHeight);
             }
@@ -113,21 +114,33 @@ namespace UILayout
         /// <summary>Covers the window's monitor with the window, or puts it back. Returns whether it's fullscreen now.</summary>
         public bool SetFullscreen(bool fullscreen) => window.SetFullscreen(fullscreen);
 
-        /// <summary>Resizes the client area (layout units).</summary>
+        /// <summary>Resizes the client area (layout units), at most to what fits on the work area.</summary>
         public void SetSize(int width, int height)
         {
-            window.SetClientSize(Pixels(width), Pixels(height));
+            SetClientSize(Pixels(width), Pixels(height));
         }
 
-        /// <summary>Sizes the client area to the room the layout's root element needs. Call once the root element is
-        /// set.</summary>
+        /// <summary>Sizes the client area to the room the layout's root element needs, at most what fits on the work
+        /// area. Call once the root element is set.</summary>
         public void ResizeToLayout()
         {
             if (Layout.RootUIElement == null) return;
 
             Layout.RootUIElement.GetSize(out float width, out float height);
 
-            window.SetClientSize(Pixels(width), Pixels(height));
+            SetClientSize(Pixels(width), Pixels(height));
+        }
+
+        /// <summary>
+        /// The largest client area (layout units) that fits on the work area of the window's monitor (the screen less
+        /// the taskbar, docks and panels; see <see cref="NativeWindow.WorkArea"/>) with the window's frame.
+        /// </summary>
+        public void GetMaxSize(out float width, out float height)
+        {
+            GetMaxClientSize(out int pixelsWidth, out int pixelsHeight);
+
+            width = (float)(pixelsWidth / scale);
+            height = (float)(pixelsHeight / scale);
         }
 
         /// <summary>
@@ -182,6 +195,18 @@ namespace UILayout
         void Tick(double secondsElapsed)
         {
             if (closed) return;
+
+            // The app changed its zoom (Layout.Scale): the window grows or shrinks with it
+            if (Layout.TotalScale != scale)
+            {
+                double oldScale = scale;
+
+                scale = Layout.TotalScale;
+
+                ResizeForScale(oldScale);
+
+                CreateSurface(window.ClientWidth, window.ClientHeight);
+            }
 
             Layout.Update((float)secondsElapsed);
 
@@ -276,19 +301,17 @@ namespace UILayout
         // layout units (a top-level window keeps its pixels).
         void ScaleChanged(double newScale)
         {
-            double snapped = global::UILayout.Layout.SnapScale((float)newScale);
+            if (closed) return;
 
-            if (closed || (snapped == scale)) return;
+            Layout.DisplayScale = (float)newScale;
 
-            double units = window.ClientWidth / scale;
-            double unitsHigh = window.ClientHeight / scale;
+            if (Layout.TotalScale == scale) return;
 
-            scale = snapped;
+            double oldScale = scale;
 
-            Layout.SetImageDensity((float)scale);
+            scale = Layout.TotalScale;
 
-            if (!window.IsFullscreen)
-                window.SetClientSize(Pixels(units), Pixels(unitsHigh));
+            ResizeForScale(oldScale);
 
             CreateSurface(window.ClientWidth, window.ClientHeight);
 
@@ -318,6 +341,48 @@ namespace UILayout
             surface?.Dispose();
             surface = null;
             pixels = null;
+        }
+
+        // The scale changed (from oldScale to the one drawn at now): the window keeps its size in layout units, at
+        // least the room the root element needs, at most what fits on the work area
+        void ResizeForScale(double oldScale)
+        {
+            if (window.IsFullscreen) return;
+
+            int pixelsWidth = Pixels(window.ClientWidth / oldScale);
+            int pixelsHeight = Pixels(window.ClientHeight / oldScale);
+
+            if (Layout.RootUIElement != null)
+            {
+                Layout.RootUIElement.GetSize(out float width, out float height);
+
+                pixelsWidth = Math.Max(pixelsWidth, Pixels(width));
+                pixelsHeight = Math.Max(pixelsHeight, Pixels(height));
+            }
+
+            SetClientSize(pixelsWidth, pixelsHeight);
+        }
+
+        // At most what fits on the work area
+        void SetClientSize(int pixelsWidth, int pixelsHeight)
+        {
+            GetMaxClientSize(out int maxWidth, out int maxHeight);
+
+            pixelsWidth = Math.Min(pixelsWidth, maxWidth);
+            pixelsHeight = Math.Min(pixelsHeight, maxHeight);
+
+            if ((pixelsWidth != window.ClientWidth) || (pixelsHeight != window.ClientHeight))
+                window.SetClientSize(pixelsWidth, pixelsHeight);
+        }
+
+        // The work area less the window's frame (pixels)
+        void GetMaxClientSize(out int width, out int height)
+        {
+            var area = window.WorkArea;
+            var frame = window.FrameInsets;
+
+            width = Math.Max(1, area.Width - frame.Left - frame.Right);
+            height = Math.Max(1, area.Height - frame.Top - frame.Bottom);
         }
 
         int Pixels(double units) => Math.Max(1, (int)Math.Round(units * scale));

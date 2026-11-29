@@ -15,6 +15,10 @@ namespace UILayout
         // How far the images reach outside the frame (the popup style's shadow ring; none otherwise)
         float shadowWidth;
 
+        // The content padding when it isn't set: this image's corners (the frame border's, or the tab border's)
+        UIImage paddingImage;
+        LayoutPadding? contentPadding;
+
         public Frame()
             : this(null)
         {
@@ -46,16 +50,21 @@ namespace UILayout
 
             Children.Add(fill);
             Children.Add(border);
+
+            paddingImage = theme.FrameBorder;
         }
 
         /// <summary>
-        /// Draws the frame with other fill and border nine-patches (white), such as the theme's tab images. Sets the
-        /// content padding to the border image's corners, so set it after this.
+        /// Draws the frame with other fill and border nine-patches (white), such as the theme's tab images. The
+        /// content padding goes back to the default, the border image's corners: set it after this.
         /// </summary>
         public void SetImages(UIImage fillImage, UIImage borderImage)
         {
             fill.Image = fillImage;
             border.Image = borderImage;
+
+            paddingImage = borderImage;
+            contentPadding = null;
         }
 
         /// <summary>
@@ -69,15 +78,11 @@ namespace UILayout
         {
             UITheme theme = Layout.Current.Theme;
 
-            LayoutPadding contentPadding = ContentPadding;
-
             shadowWidth = theme.PopupShadowWidth;
 
+            // The content padding stays (by default the frame border's corners, not the popup images')
             fill.Image = theme.PopupFill;
             border.Image = theme.PopupBorder;
-
-            // Setting the border image set its padding to its corners: back to the content's room inside the frame
-            ContentPadding = contentPadding;
 
             Margin = new LayoutPadding(-shadowWidth);
 
@@ -85,24 +90,52 @@ namespace UILayout
         }
 
         /// <summary>
-        /// The room around the content, inside the frame's edge (by default the border image's corners). Keep it at
-        /// least that, or the content overlaps the corners. (A popup's shadow, outside the edge, isn't part of it.)
+        /// The room around the content, inside the frame's edge (by default <see cref="DefaultContentPadding"/>). Keep
+        /// it at least that, or the content overlaps the corners. (A popup's shadow, outside the edge, isn't part of
+        /// it.)
         /// </summary>
         public LayoutPadding ContentPadding
         {
-            get
-            {
-                LayoutPadding padding = border.Padding;
-
-                return new LayoutPadding(padding.Left - shadowWidth, padding.Top - shadowWidth,
-                    padding.Right - shadowWidth, padding.Bottom - shadowWidth);
-            }
+            get { return contentPadding ?? DefaultContentPadding; }
 
             set
             {
-                border.Padding = new LayoutPadding(value.Left + shadowWidth, value.Top + shadowWidth,
-                    value.Right + shadowWidth, value.Bottom + shadowWidth);
+                contentPadding = value;
+
+                ApplyContentPadding();
             }
+        }
+
+        /// <summary>
+        /// The border image's corners (the frame border's, or those of the images given to <see cref="SetImages"/>),
+        /// at the density in use: read it when laying out, as it follows a change of scale.
+        /// </summary>
+        public LayoutPadding DefaultContentPadding
+        {
+            get { return NinePatchWrapper.CornerPadding(paddingImage); }
+        }
+
+        // The content padding, around the shadow, at the density in use: applied as the frame is laid out
+        void ApplyContentPadding()
+        {
+            LayoutPadding padding = ContentPadding;
+
+            border.Padding = new LayoutPadding(padding.Left + shadowWidth, padding.Top + shadowWidth,
+                padding.Right + shadowWidth, padding.Bottom + shadowWidth);
+        }
+
+        protected override void GetContentSize(out float width, out float height)
+        {
+            ApplyContentPadding();
+
+            base.GetContentSize(out width, out height);
+        }
+
+        public override void UpdateContentLayout()
+        {
+            ApplyContentPadding();
+
+            base.UpdateContentLayout();
         }
 
         /// <summary>What's in the frame, inside the border.</summary>

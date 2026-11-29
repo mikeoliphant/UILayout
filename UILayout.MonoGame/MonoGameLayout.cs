@@ -16,47 +16,10 @@ namespace UILayout
 
         public MonoGameHost Host { get; private set; }
 
-        /// <summary>
-        /// The app's own scale (for example a user setting). Drawing and input use Scale x DisplayScale.
-        /// </summary>
-        public float Scale
-        {
-            get => scale;
-            set
-            {
-                scale = value;
-
-                ApplyScale();
-            }
-        }
-
-        /// <summary>
-        /// The display's scale (its DPI; 1 = 96 DPI), set by the backend: from the window's DPI for standalone apps,
-        /// from the plugin host for plugin editors. Apps normally leave it alone and use Scale for their own zoom.
-        /// </summary>
-        public float DisplayScale
-        {
-            get => displayScale;
-            set
-            {
-                displayScale = (value > 0) ? value : 1.0f;
-
-                ApplyScale();
-            }
-        }
-
-        /// <summary>
-        /// The scale drawing and input use (window pixels per layout unit): Scale x DisplayScale, snapped to the
-        /// nearest image density (<see cref="Layout.SnapScale"/>), so images are drawn at their own size.
-        /// </summary>
-        public float TotalScale => SnapScale(scale * displayScale);
-
         public RectF UnscaledBounds { get; private set; } = RectF.Empty;
 
-        float scale = 1.0f;
-        float displayScale = 1.0f;
-
-        void ApplyScale()
+        // Drawing and the layout's size in units follow the scale; then the images (Layout.OnScaleChanged)
+        protected override void OnScaleChanged()
         {
             float total = TotalScale;
 
@@ -68,7 +31,7 @@ namespace UILayout
                 base.SetBounds(new RectF(UnscaledBounds.X, UnscaledBounds.Y, UnscaledBounds.Width / total, UnscaledBounds.Height / total));
             }
 
-            SetImageDensity(total);
+            base.OnScaleChanged();
         }
 
         public override bool InputIsActive

@@ -420,6 +420,21 @@ internal unsafe class Win32Window : NativeWindow
         return true;
     }
 
+    public override (int X, int Y, int Width, int Height) WorkArea
+    {
+        get
+        {
+            MONITORINFO monitor = new() { Size = (uint)sizeof(MONITORINFO) };
+
+            if (GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor) == 0)
+                return (0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+
+            RECT work = monitor.Work;
+
+            return (work.Left, work.Top, work.Right - work.Left, work.Bottom - work.Top);
+        }
+    }
+
     public override (int Left, int Top, int Right, int Bottom) FrameInsets
     {
         get

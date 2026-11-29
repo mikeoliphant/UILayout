@@ -65,6 +65,50 @@ namespace UILayout.Test
             tabPanel.AddTab("Tab 3", new TextBlock("This is tab 3"));
 
             left.Children.Add(Section(Header("Tabs"), tabPanel));
+
+            left.Children.Add(CreateScaleSection());
+        }
+
+        // The layout's zoom (Layout.Scale) while it runs, in the image densities' steps: images switch density and
+        // everything is laid out again
+        UIElement CreateScaleSection()
+        {
+            HorizontalStack buttons = new HorizontalStack()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                ChildSpacing = 4
+            };
+
+            // On: the scale in use
+            List<(TextToggleButton Button, float Scale)> scaleButtons = new List<(TextToggleButton, float)>();
+
+            foreach (float scale in Layout.ScaleSteps)
+            {
+                string text = scale.ToString(System.Globalization.CultureInfo.InvariantCulture) + "x";
+
+                TextToggleButton button = new TextToggleButton(text, text)
+                {
+                    HorizontalAlignment = EHorizontalAlignment.Stretch
+                };
+
+                button.SetPressed(Layout.Current.Scale == scale);
+
+                scaleButtons.Add((button, scale));
+                buttons.Children.Add(button);
+            }
+
+            foreach ((TextToggleButton button, float scale) in scaleButtons)
+            {
+                button.ClickAction = () =>
+                {
+                    Layout.Current.Scale = scale;
+
+                    foreach ((TextToggleButton other, float otherScale) in scaleButtons)
+                        other.SetPressed(otherScale == scale);
+                };
+            }
+
+            return Section(Header("Scale"), buttons);
         }
 
         // Buttons that open UILayout's popups, one under the other.

@@ -129,7 +129,11 @@ namespace UILayout
     public partial class NinePatchWrapper : UIElementWrapper
     {
         UIImage image;
+        bool paddingSet;
 
+        /// <summary>
+        /// The nine-patch image. Setting it makes <see cref="Padding"/> its corners again (set padding after it).
+        /// </summary>
         public UIImage Image
         {
             get => image;
@@ -137,11 +141,34 @@ namespace UILayout
             set
             {
                 image = value;
+                paddingSet = false;
 
-                Padding = new LayoutPadding(((image.Width / 2) - 1) / image.Density,
-                    ((image.Height / 2) - 1) / image.Density);
                 UpdateNintePatch();
             }
+        }
+
+        /// <summary>
+        /// The room inside: the image's corners (<see cref="CornerPadding"/>, at the density in use, so it follows a
+        /// change of scale) until set.
+        /// </summary>
+        public override LayoutPadding Padding
+        {
+            get => paddingSet ? base.Padding : CornerPadding(image);
+
+            set
+            {
+                base.Padding = value;
+                paddingSet = true;
+            }
+        }
+
+        /// <summary>A nine-patch image's corners in layout units: (size / 2) - 1 pixels at its density.</summary>
+        public static LayoutPadding CornerPadding(UIImage image)
+        {
+            if (image == null)
+                return new LayoutPadding(0);
+
+            return new LayoutPadding(((image.Width / 2) - 1) / image.Density, ((image.Height / 2) - 1) / image.Density);
         }
 
         public bool DrawCenter { get; set; } = true;

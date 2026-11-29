@@ -4,13 +4,75 @@ using System.Collections.Generic;
 namespace UILayout
 {
     /// <summary>
-    /// Images at several densities. A manifest's sheets come at one or more densities (pixels per layout unit); each
+    /// The scale a layout is drawn at, and images at several densities. The scale is the display's (its DPI, set by
+    /// the backend) times the app's own zoom, snapped to the nearest image density. A manifest's sheets come at one or more densities (pixels per layout unit); each
     /// image and font name gets one handle (the UIImage or UIFont that GetImage and GetFont return), pointed at the
     /// sheet of the density that matches <see cref="ImageDensity"/>. Changing the density points the same handles at
     /// other sheets, so controls keep the images they were given. A density's sheets load the first time it's used.
     /// </summary>
     public partial class Layout
     {
+        /// <summary>
+        /// The app's own zoom (1: none), for example a user's interface size setting, on top of the display's scale.
+        /// Offer it in steps (1, 1.25, 1.5, 2): the result snaps to them anyway (<see cref="TotalScale"/>).
+        /// </summary>
+        public float Scale
+        {
+            get => scale;
+
+            set
+            {
+                float newScale = (value > 0) ? value : 1.0f;
+
+                if (newScale == scale)
+                    return;
+
+                scale = newScale;
+
+                OnScaleChanged();
+            }
+        }
+
+        /// <summary>
+        /// The display's scale (its DPI; 1 = 96 DPI), set by the backend: from the window's monitor for apps, from the
+        /// plugin host for plugin editors. Apps leave it alone and use <see cref="Scale"/> for their own zoom.
+        /// </summary>
+        public float DisplayScale
+        {
+            get => displayScale;
+
+            set
+            {
+                float newScale = (value > 0) ? value : 1.0f;
+
+                if (newScale == displayScale)
+                    return;
+
+                displayScale = newScale;
+
+                OnScaleChanged();
+            }
+        }
+
+        /// <summary>
+        /// The scale drawing and input use (window pixels per layout unit): <see cref="Scale"/> x
+        /// <see cref="DisplayScale"/>, snapped to the nearest image density (<see cref="SnapScale"/>), so images are
+        /// drawn at their own size.
+        /// </summary>
+        public float TotalScale => SnapScale(scale * displayScale);
+
+        float scale = 1.0f;
+        float displayScale = 1.0f;
+
+        /// <summary>
+        /// The scale changed: images switch to the density of the new <see cref="TotalScale"/> (and the layout is laid
+        /// out again). Backends that draw at the scale apply it first, then call this.
+        /// </summary>
+        protected virtual void OnScaleChanged()
+        {
+            SetImageDensity(TotalScale);
+        }
+
         /// <summary>
         /// The densities UILayout's images are made in (the default sheets'). The display scale snaps to the nearest
         /// one (<see cref="SnapScale"/>), so images are drawn at their own pixel size and stay crisp.
@@ -46,7 +108,7 @@ namespace UILayout
 
         /// <summary>
         /// The density of the images in use: each image uses the sheet whose density is nearest (the larger on a
-        /// tie: shrinking looks better than stretching). Backends set it to their scale.
+        /// tie: shrinking looks better than stretching). It follows <see cref="TotalScale"/>.
         /// </summary>
         public float ImageDensity { get; private set; } = 1;
 
@@ -72,11 +134,9 @@ namespace UILayout
         Dictionary<UIImage, List<ImageVariant>> imageVariants = new Dictionary<UIImage, List<ImageVariant>>();
         Dictionary<UIFont, List<FontVariant>> fontVariants = new Dictionary<UIFont, List<FontVariant>>();
 
-        /// <summary>
-        /// Points every image and font from a manifest at its sheet of the nearest density, and lays out again (image
-        /// sizes in units can differ a little between densities).
-        /// </summary>
-        public void SetImageDensity(float density)
+        // Points every image and font from a manifest at its sheet of the nearest density, and lays out again (image
+        // sizes in units differ a little between densities)
+        void SetImageDensity(float density)
         {
             if (density == ImageDensity)
                 return;

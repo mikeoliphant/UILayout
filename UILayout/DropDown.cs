@@ -41,12 +41,12 @@ namespace UILayout
                 Color = theme.MutedText
             };
 
-            // Stretched, so it's given the room there is and cuts itself short to fit.
+            // Stretched, so it's given the room there is and cuts itself short to fit (clear of the arrow: its margin
+            // is set as it's laid out)
             text = new FittedTextBlock
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
-                VerticalAlignment = EVerticalAlignment.Center,
-                Margin = new LayoutPadding(TextMarginX, 0, TextMarginX + ArrowGap + arrow.Image.LogicalWidth, 0)
+                VerticalAlignment = EVerticalAlignment.Center
             };
 
             Dock content = new Dock();
@@ -165,6 +165,26 @@ namespace UILayout
             isOpen = open;
 
             UpdateColors();
+        }
+
+        // The text stops short of the arrow, whose width follows a change of scale
+        void ApplyTextMargin()
+        {
+            text.Margin = new LayoutPadding(TextMarginX, 0, TextMarginX + ArrowGap + arrow.Image.LogicalWidth, 0);
+        }
+
+        protected override void GetContentSize(out float width, out float height)
+        {
+            ApplyTextMargin();
+
+            base.GetContentSize(out width, out height);
+        }
+
+        public override void UpdateContentLayout()
+        {
+            ApplyTextMargin();
+
+            base.UpdateContentLayout();
         }
 
         public override void HandleInput(InputManager inputManager)

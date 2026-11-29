@@ -272,7 +272,9 @@ namespace UILayout
                     endDrawChar = Math.Min(endDrawChar + 5, text.Count);
                 }
 
-                while (GetVisibleTextWidth() >= ContentBounds.Width)
+                // Down to no characters at most: with no room (a window far too small for the layout), even those are
+                // too wide
+                while ((endDrawChar > startDrawChar) && (GetVisibleTextWidth() >= ContentBounds.Width))
                 {
                     if (endDrawChar > InsertPosition)
                     {

@@ -102,6 +102,14 @@ public abstract class NativeWindow : IDisposable
     /// </summary>
     public abstract bool Detach(string title, int x, int y, int minWidth, int minHeight, NativeWindow? owner = null);
 
+    /// <summary>
+    /// The usable area of the monitor the window is mostly on (the nearest one if it's on none), in screen pixels:
+    /// without the taskbar, docks and panels. On Windows the monitor's own work area; on X11 the monitor (XRandR)
+    /// within the window manager's work area (_NET_WORKAREA, which covers all monitors, so a panel between two
+    /// monitors can be missed), or the whole screen without them.
+    /// </summary>
+    public abstract (int X, int Y, int Width, int Height) WorkArea { get; }
+
     /// <summary>How far the window's frame as drawn (borders and title bar, not invisible resize borders) reaches beyond
     /// its client area on each side, in pixels: 0 for a child window.</summary>
     public abstract (int Left, int Top, int Right, int Bottom) FrameInsets { get; }

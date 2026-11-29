@@ -89,7 +89,7 @@ namespace UILayout
         public bool IsMouseOver => Layout.Current.IsMouseOver(this);
         public UIColor BackgroundColor { get; set; }
         public LayoutPadding Margin { get; set; }
-        public LayoutPadding Padding { get; set; }
+        public virtual LayoutPadding Padding { get; set; }
         public EHorizontalAlignment HorizontalAlignment { get; set; }
         public EVerticalAlignment VerticalAlignment { get; set; }
         public bool MatchParentHorizontalAlignment { get; set; }

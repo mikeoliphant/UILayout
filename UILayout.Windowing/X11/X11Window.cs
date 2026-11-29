@@ -403,7 +403,7 @@ internal unsafe class X11Window : NativeWindow
         // Its client area at (x, y) from the owner's, moved onto the work area with room for a frame like the parent's
         // (the right and bottom edges first, so the left and top edges stay on it)
         RootPosition(detachedOwner, out int ownerX, out int ownerY);
-        WorkArea(out int areaX, out int areaY, out int areaWidth, out int areaHeight);
+        ManagerWorkArea(out int areaX, out int areaY, out int areaWidth, out int areaHeight);
 
         var frame = FrameInsetsOf(parent);
 
@@ -477,6 +477,28 @@ internal unsafe class X11Window : NativeWindow
     {
         if (RaiseCloseRequested())
             Attach(attachedX, attachedY);
+    }
+
+    public override (int X, int Y, int Width, int Height) WorkArea
+    {
+        get
+        {
+            MonitorOf(window, ClientWidth, ClientHeight, out int monitorX, out int monitorY, out int monitorWidth,
+                out int monitorHeight);
+
+            ManagerWorkArea(out int areaX, out int areaY, out int areaWidth, out int areaHeight);
+
+            // The monitor, less what the window manager keeps for panels (if they overlap at all)
+            int left = Math.Max(monitorX, areaX);
+            int top = Math.Max(monitorY, areaY);
+            int right = Math.Min(monitorX + monitorWidth, areaX + areaWidth);
+            int bottom = Math.Min(monitorY + monitorHeight, areaY + areaHeight);
+
+            if ((right <= left) || (bottom <= top))
+                return (monitorX, monitorY, monitorWidth, monitorHeight);
+
+            return (left, top, right - left, bottom - top);
+        }
     }
 
     public override (int Left, int Top, int Right, int Bottom) FrameInsets =>
@@ -574,7 +596,7 @@ internal unsafe class X11Window : NativeWindow
     }
 
     // The window manager's work area (_NET_WORKAREA, the first desktop's), or the screen.
-    static void WorkArea(out int x, out int y, out int width, out int height)
+    static void ManagerWorkArea(out int x, out int y, out int width, out int height)
     {
         Span<long> area = stackalloc long[4];
 

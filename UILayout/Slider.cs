@@ -18,8 +18,6 @@ namespace UILayout
         Dock thumb;
         ImageElement thumbBody;
         ImageElement thumbRing;
-        float thumbSize;
-        float trackThickness;
         double value = -1;
         float dragOffset;
 
@@ -39,25 +37,20 @@ namespace UILayout
 
             UIImage trackImage = vertical ? theme.SliderTrackVertical : theme.SliderTrack;
 
-            trackThickness = vertical ? trackImage.LogicalWidth : trackImage.LogicalHeight;
-            thumbSize = theme.SliderThumbBody.LogicalWidth;
-
-            // Stretched along its length, as thick as the thumb
+            // Stretched along its length, as thick as the thumb (its images)
             if (vertical)
             {
                 HorizontalAlignment = EHorizontalAlignment.Center;
                 VerticalAlignment = EVerticalAlignment.Stretch;
-                DesiredWidth = thumbSize;
             }
             else
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch;
                 VerticalAlignment = EVerticalAlignment.Center;
-                DesiredHeight = thumbSize;
             }
 
             // The track and fill run between the thumb's centers at either end; drawn at the image's thickness (only
-            // their length stretches)
+            // their length stretches). Their sizes are set as the slider is laid out (ApplyImageSizes).
             track = new NinePatchWrapper(trackImage)
             {
                 Padding = new LayoutPadding(0),
@@ -70,29 +63,21 @@ namespace UILayout
                 Color = theme.Accent
             };
 
-            float inset = (thumbSize - trackThickness) / 2;
-
             if (vertical)
             {
                 track.HorizontalAlignment = EHorizontalAlignment.Center;
                 track.VerticalAlignment = EVerticalAlignment.Stretch;
-                track.DesiredWidth = trackThickness;
-                track.Margin = new LayoutPadding(0, inset);
 
                 fill.HorizontalAlignment = EHorizontalAlignment.Center;
                 fill.VerticalAlignment = EVerticalAlignment.Bottom;
-                fill.DesiredWidth = trackThickness;
             }
             else
             {
                 track.HorizontalAlignment = EHorizontalAlignment.Stretch;
                 track.VerticalAlignment = EVerticalAlignment.Center;
-                track.DesiredHeight = trackThickness;
-                track.Margin = new LayoutPadding(inset, 0);
 
                 fill.HorizontalAlignment = EHorizontalAlignment.Left;
                 fill.VerticalAlignment = EVerticalAlignment.Center;
-                fill.DesiredHeight = trackThickness;
             }
 
             thumb = new Dock
@@ -212,13 +197,49 @@ namespace UILayout
             base.DrawContents();
         }
 
+        // The thumb's and track's sizes come from their images, at the density in use (they follow a change of scale)
+        float ThumbSize => thumbBody.Image.LogicalWidth;
+        float TrackThickness => vertical ? track.Image.LogicalWidth : track.Image.LogicalHeight;
+
         // How far the thumb moves: the length less the thumb
-        float Travel => Math.Max(0, (vertical ? ContentBounds.Height : ContentBounds.Width) - thumbSize);
+        float Travel => Math.Max(0, (vertical ? ContentBounds.Height : ContentBounds.Width) - ThumbSize);
+
+        // The track's and fill's thickness, and the track's inset (it runs between the thumb's centers at either end)
+        void ApplyImageSizes()
+        {
+            float trackThickness = TrackThickness;
+            float inset = (ThumbSize - trackThickness) / 2;
+
+            if (vertical)
+            {
+                track.DesiredWidth = trackThickness;
+                track.Margin = new LayoutPadding(0, inset);
+
+                fill.DesiredWidth = trackThickness;
+            }
+            else
+            {
+                track.DesiredHeight = trackThickness;
+                track.Margin = new LayoutPadding(inset, 0);
+
+                fill.DesiredHeight = trackThickness;
+            }
+        }
+
+        protected override void GetContentSize(out float width, out float height)
+        {
+            ApplyImageSizes();
+
+            base.GetContentSize(out width, out height);
+        }
 
         // Also called when the slider's bounds change (a resize), so the thumb and fill follow the length.
         public override void UpdateContentLayout()
         {
-            float inset = (thumbSize - trackThickness) / 2;
+            ApplyImageSizes();
+
+            float thumbSize = ThumbSize;
+            float inset = (thumbSize - TrackThickness) / 2;
 
             // The thumb's offset from the low end, and the fill from the track's low end to the thumb's center
             float thumbOffset = (float)value * Travel;
@@ -289,13 +310,13 @@ namespace UILayout
 
                     // On the thumb (or in fine adjustment), drag it from where it was taken; elsewhere, its center jumps
                     // to the touch
-                    if (fineActive || ((position >= thumbStart) && (position <= (thumbStart + thumbSize))))
+                    if (fineActive || ((position >= thumbStart) && (position <= (thumbStart + ThumbSize))))
                     {
                         dragOffset = position - thumbStart;
                     }
                     else
                     {
-                        dragOffset = thumbSize / 2;
+                        dragOffset = ThumbSize / 2;
 
                         MoveTo(position);
                     }

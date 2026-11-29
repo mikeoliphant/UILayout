@@ -35,14 +35,32 @@ namespace UILayout
 
             Frame.SetImages(theme.TabFill, theme.TabBorder);
 
-            // No bottom edge, so less room below the text than the image's padding - but a little, so it isn't tight.
-            LayoutPadding padding = Frame.ContentPadding;
-
-            Frame.ContentPadding = new LayoutPadding(padding.Left, padding.Top, padding.Right, 3);
-
             VerticalAlignment = EVerticalAlignment.Stretch;
 
             UpdateColors();
+        }
+
+        // No bottom edge, so less room below the text than the image's corners - but a little, so it isn't tight. Set
+        // as it's laid out: the corners follow a change of scale.
+        void ApplyContentPadding()
+        {
+            LayoutPadding padding = Frame.DefaultContentPadding;
+
+            Frame.ContentPadding = new LayoutPadding(padding.Left, padding.Top, padding.Right, 3);
+        }
+
+        protected override void GetContentSize(out float width, out float height)
+        {
+            ApplyContentPadding();
+
+            base.GetContentSize(out width, out height);
+        }
+
+        public override void UpdateContentLayout()
+        {
+            ApplyContentPadding();
+
+            base.UpdateContentLayout();
         }
 
         protected override void StateChanged()

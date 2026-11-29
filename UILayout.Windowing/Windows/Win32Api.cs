@@ -39,6 +39,7 @@ internal static unsafe class Win32Api
     public const uint MWMO_INPUTAVAILABLE = 0x0004;
     public const uint INFINITE = 0xFFFFFFFF;
     public const uint MONITOR_DEFAULTTONEAREST = 2;
+    public const int SM_CXSCREEN = 0, SM_CYSCREEN = 1;
     public const uint GA_ROOT = 2;
     public const uint MAPVK_VSC_TO_VK_EX = 3;
     public const int BLACK_BRUSH = 4;
@@ -162,6 +163,7 @@ internal static unsafe class Win32Api
     [DllImport(User32)] public static extern nint SetParent(nint child, nint parent);
     [DllImport(User32)] public static extern nint MonitorFromWindow(nint hwnd, uint flags);
     [DllImport(User32)] public static extern int GetMonitorInfoW(nint monitor, MONITORINFO* info);
+    [DllImport(User32)] public static extern int GetSystemMetrics(int index);
     [DllImport(User32)] public static extern int SetForegroundWindow(nint hwnd);
     [DllImport(User32)] public static extern nint GetAncestor(nint hwnd, uint flags);
     [DllImport(User32)] public static extern nuint SetTimer(nint hwnd, nuint id, uint elapse, nint timerProc);
