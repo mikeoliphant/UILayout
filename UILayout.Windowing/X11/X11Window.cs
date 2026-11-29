@@ -95,6 +95,7 @@ internal unsafe class X11Window : NativeWindow
 
     int buttons; // held mouse buttons (bit per MouseButton)
     nuint blankCursor;
+    bool presentsPixels;
     bool fullscreen;
     nuint windowedParent;
     int windowedWidth, windowedHeight;
@@ -289,6 +290,40 @@ internal unsafe class X11Window : NativeWindow
             XDefineCursor(display, window, blankCursor);
         }
         XFlush(display);
+        return true;
+    }
+
+    public override bool PresentPixels(ReadOnlySpan<byte> pixels, int width, int height, int stride, int x, int y, int areaWidth,
+        int areaHeight)
+    {
+        if (!ClipArea(pixels.Length, width, height, stride, ref x, ref y, ref areaWidth, ref areaHeight)) return true;
+
+        // The window has the screen's visual and depth (CopyFromParent): 32-bit pixels for depth 24 or 32 (TrueColor)
+        int depth = XDefaultDepth(display, screen);
+        if ((depth != 24) && (depth != 32)) return false;
+
+        if (!presentsPixels)
+        {
+            presentsPixels = true;
+
+            // The X server no longer clears exposed areas to the background first (no black flash before Exposed)
+            XSetWindowAttributes attributes = new() { BackgroundPixmap = 0 };
+            XChangeWindowAttributes(display, window, CWBackPixmap, &attributes);
+        }
+
+        fixed (byte* bits = pixels)
+        {
+            nint image = XCreateImage(display, XDefaultVisual(display, screen), (uint)depth, ZPixmap, 0, bits, (uint)width,
+                (uint)height, 32, stride);
+            if (image == 0) return false;
+
+            XPutImage(display, window, XDefaultGC(display, screen), image, x, y, x, y, (uint)areaWidth, (uint)areaHeight);
+
+            XFree((void*)image); // the structure only: the pixels are the caller's
+        }
+
+        XFlush(display);
+
         return true;
     }
 
@@ -740,6 +775,11 @@ internal unsafe class X11Window : NativeWindow
                 break;
             case FocusOut:
                 Send(WindowInputEventType.FocusLost, 0);
+                break;
+
+            case Expose:
+                // Once for a run of them (the last has count 0)
+                if (e->ExposeCount == 0) RaiseExposed();
                 break;
 
             case ConfigureNotify:

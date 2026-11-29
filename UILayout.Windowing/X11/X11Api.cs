@@ -59,6 +59,9 @@ internal static unsafe class X11Api
         [FieldOffset(60)] public int ConfigureHeight;
         [FieldOffset(48)] public int UnmapFromConfigure;
 
+        // XExposeEvent: how many more Expose events follow for the window
+        [FieldOffset(56)] public int ExposeCount;
+
         // XClientMessageEvent
         [FieldOffset(40)] public nuint MessageType;
         [FieldOffset(48)] public int Format;
@@ -119,6 +122,20 @@ internal static unsafe class X11Api
     [DllImport(X11)] public static extern nuint XBlackPixel(nint display, int screen);
     [DllImport(X11)] public static extern int XDisplayWidth(nint display, int screen);
     [DllImport(X11)] public static extern int XDisplayHeight(nint display, int screen);
+    [DllImport(X11)] public static extern nint XDefaultVisual(nint display, int screen);
+    [DllImport(X11)] public static extern int XDefaultDepth(nint display, int screen);
+    [DllImport(X11)] public static extern nint XDefaultGC(nint display, int screen);
+
+    public const int ZPixmap = 2;
+
+    /// <summary>Returns an XImage* describing <paramref name="data"/> (not copied). Free it with XFree, which leaves the
+    /// data alone (XDestroyImage would free it too).</summary>
+    [DllImport(X11)]
+    public static extern nint XCreateImage(nint display, nint visual, uint depth, int format, int offset, byte* data,
+        uint width, uint height, int bitmapPad, int bytesPerLine);
+    [DllImport(X11)]
+    public static extern int XPutImage(nint display, nuint drawable, nint gc, nint image, int srcX, int srcY, int destX,
+        int destY, uint width, uint height);
     [DllImport(X11)] public static extern nint XSetErrorHandler(delegate* unmanaged<nint, nint, int> handler);
     [DllImport(X11)] public static extern nuint XInternAtom(nint display, byte* name, int onlyIfExists);
 

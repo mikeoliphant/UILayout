@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!--
+		SkiaSharp apps with windows of their own: LayoutWindow draws a UILayout layout with Skia on the CPU, redrawing only
+		what changed, and shows it in a top-level window (UILayout.Windowing). Windows and Linux (X11).
+	-->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<RootNamespace>UILayout</RootNamespace>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+	</PropertyGroup>
+	<ItemGroup>
+		<PackageReference Include="NativeFileDialogNET" Version="2.0.2" />
+		<PackageReference Include="SkiaSharp" Version="4.157.0" />
+		<!-- Skia's Linux library with system fonts (fontconfig): the theme's fonts are found by name -->
+		<PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.157.0" />
+	</ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\UILayout.Windowing\UILayout.Windowing.csproj" />
+	</ItemGroup>
+	<Import Project="..\UILayout\UILayout.projitems" Label="Shared" />
+	<Import Project="..\UILayout.Skia\UILayout.Skia.projitems" Label="Shared" />
+	<Import Project="..\UILayout.CrossPlatform\UILayout.CrossPlatform.projitems" Label="Shared" />
+	<Import Project="..\UILayout.DefaultTextures\UILayout.DefaultTextures.projitems" Label="Shared" />
+</Project>

@@ -96,6 +96,19 @@ internal static unsafe class Win32Api
         public fixed byte Reserved[32];
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BITMAPINFOHEADER
+    {
+        public uint Size;
+        public int Width, Height;
+        public ushort Planes, BitCount;
+        public uint Compression, SizeImage;
+        public int XPelsPerMeter, YPelsPerMeter;
+        public uint ClrUsed, ClrImportant;
+    }
+
+    public const uint BI_RGB = 0, DIB_RGB_COLORS = 0;
+
     private const string User32 = "user32.dll";
 
     // The frame as drawn, without the invisible resize borders.
@@ -158,7 +171,13 @@ internal static unsafe class Win32Api
     [DllImport(User32)] public static extern int EndPaint(nint hwnd, PAINTSTRUCT* paint);
     [DllImport(User32)] public static extern int GetWindowRect(nint hwnd, RECT* rect);
 
+    [DllImport(User32)] public static extern nint GetDC(nint hwnd);
+    [DllImport(User32)] public static extern int ReleaseDC(nint hwnd, nint dc);
+
     [DllImport("gdi32.dll")] public static extern nint GetStockObject(int index);
+    [DllImport("gdi32.dll")]
+    public static extern int SetDIBitsToDevice(nint dc, int xDest, int yDest, uint width, uint height, int xSrc, int ySrc,
+        uint startScan, uint lines, void* bits, BITMAPINFOHEADER* info, uint colorUse);
     [DllImport("kernel32.dll")] public static extern nint GetModuleHandleW(char* name);
     [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
     [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint period);

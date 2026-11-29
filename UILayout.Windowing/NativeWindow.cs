@@ -71,6 +71,17 @@ public abstract class NativeWindow : IDisposable
     public abstract bool SetCursorVisible(bool visible);
 
     /// <summary>
+    /// Shows part of an image in the client area, for content drawn in memory (for example by a CPU renderer): the area
+    /// (<paramref name="x"/>, <paramref name="y"/>, <paramref name="areaWidth"/> x <paramref name="areaHeight"/>, pixels)
+    /// of a <paramref name="width"/> x <paramref name="height"/> image with its top left at the client area's. The image is
+    /// 32-bit BGRA, top row first, <paramref name="stride"/> bytes per row (alpha ignored: the window is opaque). The area
+    /// is clipped to the image. The window keeps what was presented until it's covered, resized or shown again: then
+    /// <see cref="Exposed"/> asks for all of it again. Call on the window's thread. Returns false if not supported.
+    /// </summary>
+    public abstract bool PresentPixels(ReadOnlySpan<byte> pixels, int width, int height, int stride, int x, int y,
+        int areaWidth, int areaHeight);
+
+    /// <summary>
     /// Covers the window's monitor with the window (true), or puts it back (false). A child window leaves its parent
     /// while fullscreen and returns to it, at its previous size. Returns whether the window is fullscreen now.
     /// </summary>
@@ -125,6 +136,10 @@ public abstract class NativeWindow : IDisposable
     /// <summary>The window was closed (destroyed).</summary>
     public event Action? Closed;
 
+    /// <summary>The window needs its content drawn again (it was shown, uncovered or resized): content that presents
+    /// pixels (<see cref="PresentPixels"/>) presents all of them.</summary>
+    public event Action? Exposed;
+
     protected bool RaiseInput(in WindowInputEvent inputEvent) => Input?.Invoke(in inputEvent) ?? false;
 
     protected void RaiseResized(int width, int height) => Resized?.Invoke(width, height);
@@ -134,6 +149,27 @@ public abstract class NativeWindow : IDisposable
     protected bool RaiseCloseRequested() => CloseRequested?.Invoke() ?? true;
 
     protected void RaiseClosed() => Closed?.Invoke();
+
+    protected void RaiseExposed() => Exposed?.Invoke();
+
+    /// <summary>Checks <see cref="PresentPixels"/>'s image and clips its area to it. Returns false if nothing is left to
+    /// show.</summary>
+    protected static bool ClipArea(int length, int width, int height, int stride, ref int x, ref int y, ref int areaWidth,
+        ref int areaHeight)
+    {
+        if ((width <= 0) || (height <= 0) || (stride < width * 4) || (stride % 4 != 0) || ((long)stride * height > length))
+            throw new ArgumentException("The image's size, stride or length don't match");
+
+        int right = Math.Min(x + areaWidth, width);
+        int bottom = Math.Min(y + areaHeight, height);
+
+        x = Math.Max(x, 0);
+        y = Math.Max(y, 0);
+        areaWidth = right - x;
+        areaHeight = bottom - y;
+
+        return (areaWidth > 0) && (areaHeight > 0);
+    }
 
     public abstract void Dispose();
 }

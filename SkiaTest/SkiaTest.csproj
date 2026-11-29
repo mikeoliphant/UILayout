@@ -1,13 +1,12 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-
+	<!-- The test layout in a LayoutWindow (UILayout.Skia.App). -->
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
-		<TargetFramework>net10.0-windows</TargetFramework>
-		<UseWPF>true</UseWPF>
+		<TargetFramework>net10.0</TargetFramework>
 	</PropertyGroup>
 
 	<ItemGroup>
-	  <ProjectReference Include="..\UILayout.Skia.WPF\UILayout.Skia.WPF.csproj" />
+		<ProjectReference Include="..\UILayout.Skia.App\UILayout.Skia.App.csproj" />
 	</ItemGroup>
 
 	<Import Project="..\UILayout.Test\UILayout.Test.projitems" Label="Shared" />

@@ -43,6 +43,7 @@ internal unsafe class Win32Window : NativeWindow
     int buttons;
     uint highSurrogate;
     bool cursorVisible = true;
+    bool presentsPixels;
 
     bool fullscreen;
     nint windowedParent;
@@ -254,6 +255,39 @@ internal unsafe class Win32Window : NativeWindow
             if (!visible) SetCursor(0);
             else SendMessageW(hwnd, WM_SETCURSOR, hwnd, HTCLIENT | ((nint)WM_MOUSEMOVE << 16));
         }
+        return true;
+    }
+
+    public override bool PresentPixels(ReadOnlySpan<byte> pixels, int width, int height, int stride, int x, int y, int areaWidth,
+        int areaHeight)
+    {
+        if (!ClipArea(pixels.Length, width, height, stride, ref x, ref y, ref areaWidth, ref areaHeight)) return true;
+
+        presentsPixels = true;
+
+        // A top-down image of just the area's rows (a negative height): with the source's first row as row 0, its
+        // vertical source position is the same for top-down and bottom-up images
+        BITMAPINFOHEADER info = new()
+        {
+            Size = (uint)sizeof(BITMAPINFOHEADER),
+            Width = stride / 4,
+            Height = -areaHeight,
+            Planes = 1,
+            BitCount = 32,
+            Compression = BI_RGB,
+        };
+
+        nint dc = GetDC(hwnd);
+        if (dc == 0) return false;
+
+        fixed (byte* bits = pixels)
+        {
+            SetDIBitsToDevice(dc, x, y, (uint)areaWidth, (uint)areaHeight, x, 0, 0, (uint)areaHeight, bits + (y * stride),
+                &info, DIB_RGB_COLORS);
+        }
+
+        ReleaseDC(hwnd, dc);
+
         return true;
     }
 
@@ -666,15 +700,19 @@ internal unsafe class Win32Window : NativeWindow
                 return false;
 
             case WM_ERASEBKGND:
-                if (!isChild) return false;
+                // A top-level window shows its background where children don't cover it, unless it shows pixels
+                if (!isChild && !presentsPixels) return false;
                 result = 1; // the content paints everything
                 return true;
 
             case WM_PAINT:
-                if (!isChild) return false;
                 PAINTSTRUCT ps;
                 BeginPaint(hwnd, &ps); // the content draws on its own schedule
                 EndPaint(hwnd, &ps);
+
+                // Content that shows pixels (PresentPixels) shows them again
+                RaiseExposed();
+
                 return true;
 
             case WM_GETDLGCODE:

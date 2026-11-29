@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
-VisualStudioVersion = 18.11.12402.416 oobstable
+VisualStudioVersion = 18.11.12402.416
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{D954291E-2A0B-460D-934E-DC6B0785DB48}") = "UILayout", "UILayout\UILayout.shproj", "{7DA2B397-A39F-4E5B-96ED-F206329982C9}"
 EndProject
@@ -10,11 +10,6 @@ EndProject
 Project("{D954291E-2A0B-460D-934E-DC6B0785DB48}") = "UILayout.Test", "UILayout.Test\UILayout.Test.shproj", "{66D9F9C2-FAED-4C0C-B0A1-EA402D54ACB1}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ImageSheetProcessor", "ImageSheetProcessor\ImageSheetProcessor.csproj", "{867A9020-0073-427A-A29F-275863F6FD94}"
-EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "UILayout.Skia.WPF", "UILayout.Skia.WPF\UILayout.Skia.WPF.csproj", "{DAE5DFB4-D8AA-4D0F-84CD-95098D69CC2D}"
-	ProjectSection(ProjectDependencies) = postProject
-		{3E8B6F14-9C27-4D5A-B1E0-6A2F9D47C835} = {3E8B6F14-9C27-4D5A-B1E0-6A2F9D47C835}
-	EndProjectSection
 EndProject
 Project("{D954291E-2A0B-460D-934E-DC6B0785DB48}") = "UILayout.MonoGame", "UILayout.MonoGame\UILayout.MonoGame.shproj", "{D7307594-237F-43DA-BD6B-D0BC2BD9B276}"
 EndProject
@@ -35,16 +30,14 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "UILayout.MonoGame.Embedded"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DefaultTexturesProcessor", "DefaultTexturesProcessor\DefaultTexturesProcessor.csproj", "{3E8B6F14-9C27-4D5A-B1E0-6A2F9D47C835}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "UILayout.Skia.SDL", "UILayout.Skia.SDL\UILayout.Skia.SDL.csproj", "{1B3B9329-785E-4A17-9132-FBE4A39155BD}"
-	ProjectSection(ProjectDependencies) = postProject
-		{3E8B6F14-9C27-4D5A-B1E0-6A2F9D47C835} = {3E8B6F14-9C27-4D5A-B1E0-6A2F9D47C835}
-	EndProjectSection
-EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "SkiaTestSDL", "SkiaTestSDL\SkiaTestSDL.csproj", "{2CFDD5D3-7757-42AB-8A82-98F3DE15C78C}"
-EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "UILayout.Windowing", "UILayout.Windowing\UILayout.Windowing.csproj", "{3C8A5E21-6B4F-4D2A-9E17-5A0C2F8B7D41}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "UILayout.MonoGame.App", "UILayout.MonoGame.App\UILayout.MonoGame.App.csproj", "{A8D55AE9-898B-49EC-9AF3-159DF0497AA5}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "UILayout.Skia.App", "UILayout.Skia.App\UILayout.Skia.App.csproj", "{6F2B4C8E-1D3A-4E5F-9A7B-3C2D1E0F4A5B}"
+	ProjectSection(ProjectDependencies) = postProject
+		{3E8B6F14-9C27-4D5A-B1E0-6A2F9D47C835} = {3E8B6F14-9C27-4D5A-B1E0-6A2F9D47C835}
+	EndProjectSection
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -60,10 +53,6 @@ Global
 		{867A9020-0073-427A-A29F-275863F6FD94}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{867A9020-0073-427A-A29F-275863F6FD94}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{867A9020-0073-427A-A29F-275863F6FD94}.Release|Any CPU.Build.0 = Release|Any CPU
-		{DAE5DFB4-D8AA-4D0F-84CD-95098D69CC2D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{DAE5DFB4-D8AA-4D0F-84CD-95098D69CC2D}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{DAE5DFB4-D8AA-4D0F-84CD-95098D69CC2D}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{DAE5DFB4-D8AA-4D0F-84CD-95098D69CC2D}.Release|Any CPU.Build.0 = Release|Any CPU
 		{E291A301-7DDD-45A5-B631-DEC5C3A01CC5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{E291A301-7DDD-45A5-B631-DEC5C3A01CC5}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E291A301-7DDD-45A5-B631-DEC5C3A01CC5}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -76,14 +65,6 @@ Global
 		{3E8B6F14-9C27-4D5A-B1E0-6A2F9D47C835}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{3E8B6F14-9C27-4D5A-B1E0-6A2F9D47C835}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{3E8B6F14-9C27-4D5A-B1E0-6A2F9D47C835}.Release|Any CPU.Build.0 = Release|Any CPU
-		{1B3B9329-785E-4A17-9132-FBE4A39155BD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{1B3B9329-785E-4A17-9132-FBE4A39155BD}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{1B3B9329-785E-4A17-9132-FBE4A39155BD}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{1B3B9329-785E-4A17-9132-FBE4A39155BD}.Release|Any CPU.Build.0 = Release|Any CPU
-		{2CFDD5D3-7757-42AB-8A82-98F3DE15C78C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{2CFDD5D3-7757-42AB-8A82-98F3DE15C78C}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{2CFDD5D3-7757-42AB-8A82-98F3DE15C78C}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{2CFDD5D3-7757-42AB-8A82-98F3DE15C78C}.Release|Any CPU.Build.0 = Release|Any CPU
 		{3C8A5E21-6B4F-4D2A-9E17-5A0C2F8B7D41}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{3C8A5E21-6B4F-4D2A-9E17-5A0C2F8B7D41}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{3C8A5E21-6B4F-4D2A-9E17-5A0C2F8B7D41}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -92,6 +73,10 @@ Global
 		{A8D55AE9-898B-49EC-9AF3-159DF0497AA5}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A8D55AE9-898B-49EC-9AF3-159DF0497AA5}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A8D55AE9-898B-49EC-9AF3-159DF0497AA5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6F2B4C8E-1D3A-4E5F-9A7B-3C2D1E0F4A5B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6F2B4C8E-1D3A-4E5F-9A7B-3C2D1E0F4A5B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6F2B4C8E-1D3A-4E5F-9A7B-3C2D1E0F4A5B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6F2B4C8E-1D3A-4E5F-9A7B-3C2D1E0F4A5B}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -100,14 +85,13 @@ Global
 		SolutionGuid = {B3DE844C-79C2-4FC9-9C96-5457339160C3}
 	EndGlobalSection
 	GlobalSection(SharedMSBuildProjectFiles) = preSolution
-		UILayout.CrossPlatform\UILayout.CrossPlatform.projitems*{1b3b9329-785e-4a17-9132-fbe4a39155bd}*SharedItemsImports = 5
-		UILayout.DefaultTextures\UILayout.DefaultTextures.projitems*{1b3b9329-785e-4a17-9132-fbe4a39155bd}*SharedItemsImports = 5
-		UILayout.Skia\UILayout.Skia.projitems*{1b3b9329-785e-4a17-9132-fbe4a39155bd}*SharedItemsImports = 5
-		UILayout\UILayout.projitems*{1b3b9329-785e-4a17-9132-fbe4a39155bd}*SharedItemsImports = 5
 		UILayout.CrossPlatform\UILayout.CrossPlatform.projitems*{1c1b80df-0836-443f-9067-3276336b1ee5}*SharedItemsImports = 13
-		UILayout.Test\UILayout.Test.projitems*{2cfdd5d3-7757-42ab-8a82-98f3de15c78c}*SharedItemsImports = 5
 		UILayout.Skia\UILayout.Skia.projitems*{43920506-574a-4227-9759-5c55c3d54a9a}*SharedItemsImports = 13
 		UILayout.Test\UILayout.Test.projitems*{66d9f9c2-faed-4c0c-b0a1-ea402d54acb1}*SharedItemsImports = 13
+		UILayout.CrossPlatform\UILayout.CrossPlatform.projitems*{6f2b4c8e-1d3a-4e5f-9a7b-3c2d1e0f4a5b}*SharedItemsImports = 5
+		UILayout.DefaultTextures\UILayout.DefaultTextures.projitems*{6f2b4c8e-1d3a-4e5f-9a7b-3c2d1e0f4a5b}*SharedItemsImports = 5
+		UILayout.Skia\UILayout.Skia.projitems*{6f2b4c8e-1d3a-4e5f-9a7b-3c2d1e0f4a5b}*SharedItemsImports = 5
+		UILayout\UILayout.projitems*{6f2b4c8e-1d3a-4e5f-9a7b-3c2d1e0f4a5b}*SharedItemsImports = 5
 		UILayout.CrossPlatform\UILayout.CrossPlatform.projitems*{79e44906-71f9-4c32-bc0b-a678337a6d0a}*SharedItemsImports = 5
 		UILayout.DefaultTextures\UILayout.DefaultTextures.projitems*{79e44906-71f9-4c32-bc0b-a678337a6d0a}*SharedItemsImports = 5
 		UILayout.MonoGame\UILayout.MonoGame.projitems*{79e44906-71f9-4c32-bc0b-a678337a6d0a}*SharedItemsImports = 5
@@ -120,9 +104,6 @@ Global
 		UILayout.Test\UILayout.Test.projitems*{91dec317-23ac-42a0-8a09-6b719b3f8444}*SharedItemsImports = 5
 		UILayout.DefaultTextures\UILayout.DefaultTextures.projitems*{9f1a46c4-bc4c-46f7-b10a-1719d53a5fd3}*SharedItemsImports = 13
 		UILayout.MonoGame\UILayout.MonoGame.projitems*{d7307594-237f-43da-bd6b-d0bc2bd9b276}*SharedItemsImports = 13
-		UILayout.DefaultTextures\UILayout.DefaultTextures.projitems*{dae5dfb4-d8aa-4d0f-84cd-95098d69cc2d}*SharedItemsImports = 5
-		UILayout.Skia\UILayout.Skia.projitems*{dae5dfb4-d8aa-4d0f-84cd-95098d69cc2d}*SharedItemsImports = 5
-		UILayout\UILayout.projitems*{dae5dfb4-d8aa-4d0f-84cd-95098d69cc2d}*SharedItemsImports = 5
 		UILayout.Test\UILayout.Test.projitems*{e291a301-7ddd-45a5-b631-dec5c3a01cc5}*SharedItemsImports = 5
 		UILayout.MonoGame.Game\UILayout.MonoGame.Game.projitems*{f341b5a1-17bc-49b7-881a-5e32619824a3}*SharedItemsImports = 13
 	EndGlobalSection
