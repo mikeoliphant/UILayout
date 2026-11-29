@@ -64,7 +64,7 @@ namespace UILayout
         /// Show file dialogs (GetFolder, GetFile) in a separate program, zenity or kdialog (Linux), instead of the native
         /// dialog in this process. The embedded backend sets it on Linux: there the native dialog is GTK, loaded into the
         /// DAW's process, which crashes when opened from an editor's render thread and leaves the DAW's UI unresponsive
-        /// even when opened on the DAW's own thread (Reaper).
+        /// even when opened on the DAW's own thread (Reaper). Apps' own windows (both LayoutWindows) leave it off.
         /// </summary>
         public bool UseExternalFileDialogs { get; set; }
     }
