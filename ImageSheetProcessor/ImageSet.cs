@@ -47,6 +47,17 @@ namespace ImageSheetProcessor
         Assembly sourceAssembly;
         Dictionary<string, string> sourceResources;
 
+        // A set of image files (ImageSource and ImageFont items): its sources are read by path
+        internal void BeginSet(string setName)
+        {
+            SetName = setName;
+            ForceWhite = false;
+            NamePrefix = null;
+
+            sourceAssembly = null;
+            sourceResources = null;
+        }
+
         internal void BeginSet(ImageSet set)
         {
             SetName = set.GetType().FullName;
@@ -79,10 +90,7 @@ namespace ImageSheetProcessor
         /// <summary>Adds an SVG (the resource name + ".svg") drawn at a size in units, or its own size if null.</summary>
         public void AddSvg(string name, SizeF? size)
         {
-            byte[] data = ReadSource(name + ".svg");
-            string source = SetName + ": " + name + ".svg";
-
-            Add(name, density => ImageRendering.RenderSvg(new MemoryStream(data), size, density, source));
+            AddSvg(name, ReadSource(name + ".svg"), SetName + ": " + name + ".svg", size, ninePatch: false);
         }
 
         /// <summary>
@@ -92,10 +100,14 @@ namespace ImageSheetProcessor
         /// </summary>
         public void AddNinePatch(string name, SizeF? size = null)
         {
-            byte[] data = ReadSource(name + ".svg");
-            string source = SetName + ": " + name + ".svg";
+            AddSvg(name, ReadSource(name + ".svg"), SetName + ": " + name + ".svg", size, ninePatch: true);
+        }
 
-            Add(name, density => ImageRendering.RenderSvg(new MemoryStream(data), size, density, source, evenPixels: true));
+        // An SVG's data, from a resource or a file (source: where it's from, for errors)
+        internal void AddSvg(string name, byte[] data, string source, SizeF? size, bool ninePatch)
+        {
+            Add(name, density => ImageRendering.RenderSvg(new MemoryStream(data), size, density, source,
+                evenPixels: ninePatch));
         }
 
         /// <summary>
@@ -104,8 +116,11 @@ namespace ImageSheetProcessor
         /// </summary>
         public void AddPng(string name, float sourceDensity = 1)
         {
-            byte[] data = ReadSource(name + ".png");
+            AddPng(name, ReadSource(name + ".png"), sourceDensity);
+        }
 
+        internal void AddPng(string name, byte[] data, float sourceDensity)
+        {
             Add(name, density => ImageRendering.Scale(new ProcImage(new MemoryStream(data)), density / sourceDensity));
         }
 
@@ -122,8 +137,12 @@ namespace ImageSheetProcessor
         public void AddFont(string name, string fontResource, float pointSize, UInt16 minChar = 0x20,
             UInt16 maxChar = 0xff, int glyphsPerLine = 16)
         {
-            byte[] data = ReadSource(fontResource);
+            AddFont(name, ReadSource(fontResource), pointSize, minChar, maxChar, glyphsPerLine);
+        }
 
+        internal void AddFont(string name, byte[] data, float pointSize, UInt16 minChar = 0x20, UInt16 maxChar = 0xff,
+            int glyphsPerLine = 16)
+        {
             Register(new ImageSetEntry
             {
                 Name = (NamePrefix ?? "") + name,

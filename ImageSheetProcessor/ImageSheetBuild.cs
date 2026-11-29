@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -43,6 +44,120 @@ namespace ImageSheetProcessor
             }
 
             AddSet((ImageSet)Activator.CreateInstance(setTypes[0]));
+        }
+
+        /// <summary>
+        /// Adds image files from a list (ImageSheets.targets writes it from ImageSource and ImageFont items), in its
+        /// order. A line is tab separated:
+        ///
+        ///   kind (image or font), set (the declaring project: images of different sets may replace each other), path,
+        ///   name (images: optional, default the file name; fonts: required), name prefix, ForceWhite (true or empty),
+        ///   NinePatch (true or empty), size (images: units, "N" or "WxH", default the SVG's own; fonts: points),
+        ///   density (PNGs: pixels per unit they're drawn for, default 1)
+        /// </summary>
+        public void AddSourceList(string listPath)
+        {
+            string currentSet = null;
+
+            foreach (string line in File.ReadAllLines(listPath))
+            {
+                if (string.IsNullOrWhiteSpace(line))
+                    continue;
+
+                string[] fields = line.Split('\t');
+
+                if (fields.Length != 9)
+                    throw new InvalidDataException(listPath + ": expected 9 tab-separated fields: " + line);
+
+                string kind = fields[0];
+                string set = fields[1];
+                string path = fields[2];
+                string name = fields[3];
+
+                if (set != currentSet)
+                {
+                    builder.BeginSet(set);
+
+                    currentSet = set;
+                }
+
+                builder.NamePrefix = (fields[4].Length > 0) ? fields[4] : null;
+                builder.ForceWhite = IsTrue(fields[5]);
+
+                bool ninePatch = IsTrue(fields[6]);
+                string size = fields[7];
+                string source = set + ": " + path;
+
+                byte[] data = File.ReadAllBytes(path);
+
+                if (kind == "font")
+                {
+                    if ((name.Length == 0) || (size.Length == 0))
+                        throw new InvalidDataException(source + ": an ImageFont needs a Name and a Size (points)");
+
+                    builder.AddFont(name, data, ParseFloat(size, source));
+
+                    continue;
+                }
+
+                if (kind != "image")
+                    throw new InvalidDataException(listPath + ": unknown kind \"" + kind + "\"");
+
+                if (name.Length == 0)
+                    name = Path.GetFileNameWithoutExtension(path);
+
+                string extension = Path.GetExtension(path).ToLowerInvariant();
+
+                if (extension == ".svg")
+                {
+                    builder.AddSvg(name, data, source, ParseSize(size, source), ninePatch);
+                }
+                else if (extension == ".png")
+                {
+                    if (ninePatch || (size.Length > 0))
+                        throw new InvalidDataException(source + ": NinePatch and Size are for SVGs");
+
+                    builder.AddPng(name, data, (fields[8].Length > 0) ? ParseFloat(fields[8], source) : 1);
+                }
+                else
+                {
+                    throw new InvalidDataException(source + ": an ImageSource is an SVG or a PNG");
+                }
+            }
+        }
+
+        static bool IsTrue(string value)
+        {
+            return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+        }
+
+        static float ParseFloat(string value, string source)
+        {
+            if (!float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float result) || (result <= 0))
+                throw new InvalidDataException(source + ": \"" + value + "\" isn't a positive number");
+
+            return result;
+        }
+
+        // "N" (square) or "WxH", in units; empty: the SVG's own size
+        static SizeF? ParseSize(string value, string source)
+        {
+            if (value.Length == 0)
+                return null;
+
+            string[] parts = value.Split('x', 'X');
+
+            if (parts.Length == 1)
+            {
+                float size = ParseFloat(parts[0], source);
+
+                return new SizeF(size, size);
+            }
+
+            if (parts.Length != 2)
+                throw new InvalidDataException(source + ": Size is \"N\" or \"WxH\", not \"" + value + "\"");
+
+            return new SizeF(ParseFloat(parts[0], source), ParseFloat(parts[1], source));
         }
 
         /// <summary>

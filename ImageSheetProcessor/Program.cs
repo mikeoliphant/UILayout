@@ -6,10 +6,11 @@ using System.Linq;
 namespace ImageSheetProcessor
 {
     /// <summary>
-    /// The image processor as a tool: renders the image sets of image DLLs (in order: a later one's images replace an
-    /// earlier one's of the same name) into one set of sheets.
+    /// The image processor as a tool: renders image sets into one set of sheets. The sets are image DLLs and lists of
+    /// image files (--sources, written by ImageSheets.targets; see ImageSheetBuild.AddSourceList), in the order given: a
+    /// later set's image replaces an earlier one's of the same name.
     ///
-    ///   dotnet ImageSheetProcessor.dll --out DIR --name SHEETNAME [--densities 1,1.5,2] IMAGES.dll...
+    ///   dotnet ImageSheetProcessor.dll --out DIR --name SHEETNAME [--densities 1,1.5,2] (IMAGES.dll | --sources LIST)...
     /// </summary>
     static class Program
     {
@@ -18,7 +19,8 @@ namespace ImageSheetProcessor
             string destPath = null;
             string sheetName = null;
             List<float> densities = new List<float> { 1 };
-            List<string> setAssemblies = new List<string>();
+            // In order: (true, a list of image files) or (false, an image DLL)
+            List<(bool IsList, string Path)> inputs = new List<(bool, string)>();
 
             try
             {
@@ -38,23 +40,33 @@ namespace ImageSheetProcessor
                             densities = args[++i].Split(',').Select(density => float.Parse(density, CultureInfo.InvariantCulture)).ToList();
                             break;
 
+                        case "--sources":
+                            inputs.Add((true, args[++i]));
+                            break;
+
                         default:
-                            setAssemblies.Add(args[i]);
+                            inputs.Add((false, args[i]));
                             break;
                     }
                 }
 
-                if ((destPath == null) || (sheetName == null) || (setAssemblies.Count == 0))
+                if ((destPath == null) || (sheetName == null) || (inputs.Count == 0))
                 {
-                    Console.Error.WriteLine("Usage: ImageSheetProcessor --out DIR --name SHEETNAME [--densities 1,1.5,2] IMAGES.dll...");
+                    Console.Error.WriteLine("Usage: ImageSheetProcessor --out DIR --name SHEETNAME [--densities 1,1.5,2] " +
+                        "(IMAGES.dll | --sources LIST)...");
 
                     return 2;
                 }
 
                 ImageSheetBuild build = new ImageSheetBuild();
 
-                foreach (string setAssembly in setAssemblies)
-                    build.AddSetAssembly(setAssembly);
+                foreach ((bool isList, string path) in inputs)
+                {
+                    if (isList)
+                        build.AddSourceList(path);
+                    else
+                        build.AddSetAssembly(path);
+                }
 
                 build.Write(destPath, sheetName, densities);
 

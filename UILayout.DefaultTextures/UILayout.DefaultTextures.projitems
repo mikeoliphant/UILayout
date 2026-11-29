@@ -8,14 +8,46 @@
   <PropertyGroup Label="Configuration">
     <Import_RootNamespace>UILayout.DefaultTextures</Import_RootNamespace>
   </PropertyGroup>
-  <!-- The default textures and fonts: sheets and their manifest, rendered in the build from UILayout.DefaultImages
-       (the SVGs in SrcTextures and the Inter font) and embedded as UILayout.Textures.* (TextureLoader) -->
+  <!--
+    The default textures and fonts: sheets and their manifest, rendered in the build from the SVGs in SrcTextures and
+    the Inter font, and embedded as UILayout.Textures.* (TextureLoader puts them in the theme).
+
+    White images, so they tint. Nine-patches (frames, tabs, popups, the scroll thumb, the slider track): corners are
+    (size / 2) - 1 pixels, with a straight pixel between each corner's curve and the 2-pixel middle (see
+    NinePatchWrapper), an even number of pixels at every density. One-pixel outlines are on half pixels, so they're
+    sharp. The slider thumb's parts are the same size, layered and centered.
+  -->
   <PropertyGroup>
     <ImageSheetName>DefaultSheet</ImageSheetName>
     <ImageSheetResourcePrefix>UILayout.Textures.</ImageSheetResourcePrefix>
+    <_UILayoutSrcTextures>$(MSBuildThisFileDirectory)SrcTextures\</_UILayoutSrcTextures>
   </PropertyGroup>
   <ItemGroup>
-    <ImageSetProject Include="$(MSBuildThisFileDirectory)..\UILayout.DefaultImages\UILayout.DefaultImages.csproj" />
+    <!-- UITheme.Font and UITheme.SmallFont (points at 96 DPI) -->
+    <ImageFont Include="$(MSBuildThisFileDirectory)..\Inter\Inter_18pt-Bold.ttf" Name="Font" Size="16" />
+    <ImageFont Include="$(MSBuildThisFileDirectory)..\Inter\Inter_18pt-Bold.ttf" Name="SmallFont" Size="12" />
+
+    <ImageSource Include="$(_UILayoutSrcTextures)FrameFill.svg" ForceWhite="true" NinePatch="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)FrameBorder.svg" ForceWhite="true" NinePatch="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)PopupBorder.svg" ForceWhite="true" NinePatch="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)TabFill.svg" ForceWhite="true" NinePatch="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)TabBorder.svg" ForceWhite="true" NinePatch="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)DropDownArrow.svg" ForceWhite="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)CheckBoxFill.svg" ForceWhite="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)CheckBoxBorder.svg" ForceWhite="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)CheckMark.svg" ForceWhite="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)ScrollThumb.svg" ForceWhite="true" NinePatch="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)ScrollUpArrow.svg" ForceWhite="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)ScrollDownArrow.svg" ForceWhite="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)SliderTrack.svg" ForceWhite="true" NinePatch="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)SliderTrackVertical.svg" ForceWhite="true" NinePatch="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)SliderThumbShadow.svg" ForceWhite="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)SliderThumbBody.svg" ForceWhite="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)SliderThumbHighlight.svg" ForceWhite="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)SliderThumbRing.svg" ForceWhite="true" />
+
+    <!-- As drawn: its fill is white (it tints), its shadow black (a tint multiplies it, so it stays dark) -->
+    <ImageSource Include="$(_UILayoutSrcTextures)PopupFill.svg" NinePatch="true" />
   </ItemGroup>
   <Import Project="$(MSBuildThisFileDirectory)..\ImageSheetProcessor\ImageSheets.targets" />
   <ItemGroup>
