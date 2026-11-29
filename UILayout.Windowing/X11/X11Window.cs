@@ -20,7 +20,10 @@ namespace UILayout.Windowing;
 ///   window asks the window manager.
 /// - Detaching moves a child window to the root as a window of its own, transient for its former top-level window,
 ///   with its client area where it's asked to be (StaticGravity); it's withdrawn (ICCCM) before it goes back.
-/// - The display scale is 1: X11 has no standard one (Xft.dpi, GDK_SCALE, ... are toolkit conventions).
+/// - The display scale is the desktop's: X11 has no standard one, so it's the toolkits' convention, Xft.dpi in the
+///   X resources (RESOURCE_MANAGER on the root window; KDE and GNOME set it, 96 x the scale) divided by 96, else
+///   GDK_SCALE, else 1. One scale for every window and monitor; when the resources change (the user changes the
+///   desktop's scale), every window raises ScaleChanged.
 /// - A window of its own (top-level, or detached) gets the application's icon, as on Windows (_NET_WM_ICON, from
 ///   <see cref="ApplicationIcon"/>).
 /// </summary>
@@ -37,6 +40,8 @@ internal unsafe class X11Window : NativeWindow
     static nuint root;
     static nuint wmProtocols, wmDeleteWindow, netWmName, utf8String, netWmState, netWmStateFullscreen;
     static nuint netWmStateMaximizedVert, netWmStateMaximizedHorz, netFrameExtents, netWorkarea, netWmIcon;
+    static nuint resourceManager;
+    static double desktopScale = 1;
     const nuint XA_WM_TRANSIENT_FOR = 68;
     static readonly Dictionary<nuint, X11Window> windows = new();
     static int wakeRead = -1, wakeWrite = -1;
@@ -71,6 +76,70 @@ internal unsafe class X11Window : NativeWindow
         netFrameExtents = Atom("_NET_FRAME_EXTENTS");
         netWorkarea = Atom("_NET_WORKAREA");
         netWmIcon = Atom("_NET_WM_ICON");
+        resourceManager = Atom("RESOURCE_MANAGER");
+
+        // The desktop's scale, and its changes (the root's RESOURCE_MANAGER property)
+        desktopScale = ReadDesktopScale();
+
+        XSelectInput(display, root, PropertyChangeMask);
+    }
+
+    // Xft.dpi from the X resources (as the window manager has them now, not as they were when the connection opened)
+    // divided by 96; else GDK_SCALE (a whole number); else 1
+    static double ReadDesktopScale()
+    {
+        double dpi = ReadXftDpi();
+
+        if (dpi > 0)
+            return dpi / 96.0;
+
+        if (int.TryParse(Environment.GetEnvironmentVariable("GDK_SCALE"), out int gdkScale) && (gdkScale > 0))
+            return gdkScale;
+
+        return 1;
+    }
+
+    // The "Xft.dpi:" line of the resources (RESOURCE_MANAGER on the root, a string of "name: value" lines), or 0
+    static double ReadXftDpi()
+    {
+        nuint type, count, after;
+        int format;
+        byte* data = null;
+
+        // AnyPropertyType (0); up to 1 MB (the length is in 32-bit units)
+        if ((XGetWindowProperty(display, root, resourceManager, 0, 1 << 18, 0, 0, &type, &format, &count, &after, &data) != 0) ||
+            (data == null))
+            return 0;
+
+        string resources = (format == 8) ? Encoding.UTF8.GetString(data, (int)count) : "";
+
+        XFree(data);
+
+        foreach (string line in resources.Split('\n'))
+        {
+            if (!line.StartsWith("Xft.dpi:", StringComparison.Ordinal))
+                continue;
+
+            if (double.TryParse(line.Substring("Xft.dpi:".Length).Trim(), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out double dpi) && (dpi > 0))
+                return dpi;
+        }
+
+        return 0;
+    }
+
+    // The resources changed: if the desktop's scale did, every window follows it
+    static void DesktopResourcesChanged()
+    {
+        double scale = ReadDesktopScale();
+
+        if (scale == desktopScale)
+            return;
+
+        desktopScale = scale;
+
+        foreach (X11Window w in windows.Values.ToArray())
+            w.RaiseScaleChanged(scale);
     }
 
     // The application's icon as _NET_WM_ICON's data (each image: width, height, then its pixels as 0xAARRGGBB), or
@@ -256,7 +325,7 @@ internal unsafe class X11Window : NativeWindow
 
     public override NativeWindowType WindowType => NativeWindowType.X11;
 
-    public override double Scale => 1;
+    public override double Scale => desktopScale;
 
     public override int ClientWidth
     {
@@ -766,6 +835,21 @@ internal unsafe class X11Window : NativeWindow
 
     static void Dispatch(XEvent* e)
     {
+        if ((e->Window == root) && (e->Type == PropertyNotify))
+        {
+            try
+            {
+                if (e->PropertyAtom == resourceManager)
+                    DesktopResourcesChanged();
+            }
+            catch (Exception exception)
+            {
+                WindowLoop.Fail(exception);
+            }
+
+            return;
+        }
+
         if (!windows.TryGetValue(e->Window, out X11Window? w)) return;
         try
         {

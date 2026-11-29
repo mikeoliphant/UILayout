@@ -11,13 +11,13 @@ internal static unsafe class X11Api
     // Event types
     public const int KeyPress = 2, KeyRelease = 3, ButtonPress = 4, ButtonRelease = 5, MotionNotify = 6,
         EnterNotify = 7, LeaveNotify = 8, FocusIn = 9, FocusOut = 10, Expose = 12, DestroyNotify = 17,
-        UnmapNotify = 18, ConfigureNotify = 22, ClientMessage = 33;
+        UnmapNotify = 18, ConfigureNotify = 22, PropertyNotify = 28, ClientMessage = 33;
 
     // Event masks
     public const long KeyPressMask = 1L << 0, KeyReleaseMask = 1L << 1, ButtonPressMask = 1L << 2,
         ButtonReleaseMask = 1L << 3, EnterWindowMask = 1L << 4, LeaveWindowMask = 1L << 5, PointerMotionMask = 1L << 6,
         ExposureMask = 1L << 15, StructureNotifyMask = 1L << 17, SubstructureNotifyMask = 1L << 19,
-        SubstructureRedirectMask = 1L << 20, FocusChangeMask = 1L << 21;
+        SubstructureRedirectMask = 1L << 20, FocusChangeMask = 1L << 21, PropertyChangeMask = 1L << 22;
 
     // Window attribute flags
     public const ulong CWBackPixmap = 1 << 0, CWBackPixel = 1 << 1, CWOverrideRedirect = 1 << 9, CWEventMask = 1 << 11;
@@ -61,6 +61,9 @@ internal static unsafe class X11Api
 
         // XExposeEvent: how many more Expose events follow for the window
         [FieldOffset(56)] public int ExposeCount;
+
+        // XPropertyEvent: the property that changed
+        [FieldOffset(40)] public nuint PropertyAtom;
 
         // XClientMessageEvent
         [FieldOffset(40)] public nuint MessageType;
@@ -169,6 +172,7 @@ internal static unsafe class X11Api
     public static extern int XTranslateCoordinates(nint display, nuint from, nuint to, int x, int y, int* toX, int* toY,
         nuint* child);
     [DllImport(X11)] public static extern void XSetWMNormalHints(nint display, nuint window, XSizeHints* hints);
+    [DllImport(X11)] public static extern int XSelectInput(nint display, nuint window, long eventMask);
     [DllImport(X11)] public static extern int XSetInputFocus(nint display, nuint window, int revertTo, nuint time);
     [DllImport(X11)] public static extern int XSendEvent(nint display, nuint window, int propagate, long eventMask, XEvent* e);
 
