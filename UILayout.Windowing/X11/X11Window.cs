@@ -21,6 +21,8 @@ namespace UILayout.Windowing;
 /// - Detaching moves a child window to the root as a window of its own, transient for its former top-level window,
 ///   with its client area where it's asked to be (StaticGravity); it's withdrawn (ICCCM) before it goes back.
 /// - The display scale is 1: X11 has no standard one (Xft.dpi, GDK_SCALE, ... are toolkit conventions).
+/// - A window of its own (top-level, or detached) gets the application's icon, as on Windows (_NET_WM_ICON, from
+///   <see cref="ApplicationIcon"/>).
 /// </summary>
 internal unsafe class X11Window : NativeWindow
 {
@@ -34,7 +36,7 @@ internal unsafe class X11Window : NativeWindow
     static int screen;
     static nuint root;
     static nuint wmProtocols, wmDeleteWindow, netWmName, utf8String, netWmState, netWmStateFullscreen;
-    static nuint netWmStateMaximizedVert, netWmStateMaximizedHorz, netFrameExtents, netWorkarea;
+    static nuint netWmStateMaximizedVert, netWmStateMaximizedHorz, netFrameExtents, netWorkarea, netWmIcon;
     const nuint XA_WM_TRANSIENT_FOR = 68;
     static readonly Dictionary<nuint, X11Window> windows = new();
     static int wakeRead = -1, wakeWrite = -1;
@@ -68,6 +70,54 @@ internal unsafe class X11Window : NativeWindow
         netWmStateMaximizedHorz = Atom("_NET_WM_STATE_MAXIMIZED_HORZ");
         netFrameExtents = Atom("_NET_FRAME_EXTENTS");
         netWorkarea = Atom("_NET_WORKAREA");
+        netWmIcon = Atom("_NET_WM_ICON");
+    }
+
+    // The application's icon as _NET_WM_ICON's data (each image: width, height, then its pixels as 0xAARRGGBB), or
+    // empty without one. In C longs, as Xlib takes format-32 properties (64 bits on 64-bit Linux): nint.
+    static nint[]? iconData;
+
+    static nint[] IconData
+    {
+        get
+        {
+            if (iconData == null)
+            {
+                var images = ApplicationIcon.Images;
+                int length = 0;
+
+                foreach (var image in images)
+                    length += 2 + image.Argb.Length;
+
+                iconData = new nint[length];
+
+                int pos = 0;
+
+                foreach (var image in images)
+                {
+                    iconData[pos++] = image.Width;
+                    iconData[pos++] = image.Height;
+
+                    foreach (uint pixel in image.Argb)
+                        iconData[pos++] = (nint)pixel;
+                }
+            }
+
+            return iconData;
+        }
+    }
+
+    // The application's icon (its ApplicationIcon, as Windows shows it) on a window of its own: the window manager
+    // shows it in the title bar and the task switcher. Nothing without one.
+    void SetIcon()
+    {
+        nint[] data = IconData;
+
+        if (data.Length == 0)
+            return;
+
+        fixed (nint* p = data)
+            XChangeProperty(display, window, netWmIcon, XA_CARDINAL, 32, PropModeReplace, (byte*)p, data.Length);
     }
 
     static nuint Atom(string name)
@@ -124,6 +174,7 @@ internal unsafe class X11Window : NativeWindow
         XSetWMProtocols(d, w.window, &delete, 1); // the close button sends a message instead of killing the connection
         w.SetSizeHints(width, height);
         w.SetTitle(title);
+        w.SetIcon();
         return w;
     }
 
@@ -374,6 +425,7 @@ internal unsafe class X11Window : NativeWindow
         XSetWMProtocols(display, window, &delete, 1); // the close button sends a message (CloseDetached)
 
         SetTitle(title);
+        SetIcon();
 
         XMapRaised(display, window);
         XSync(display, 0);
