@@ -131,9 +131,9 @@ namespace UILayout
                 return process.StandardOutput.ReadToEndAsync();
             }
             catch { }
-#endif
 
             return null;
+#endif
         }
 
         public override void SetBounds(in RectF bounds)
