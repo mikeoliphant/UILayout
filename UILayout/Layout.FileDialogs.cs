@@ -1,4 +1,7 @@
-﻿using System;
+﻿// The desktop's file dialogs: NativeFileDialogNET, or zenity / kdialog. Not on Android (no such dialogs, nor the
+// package there).
+#if !ANDROID
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -165,3 +168,4 @@ namespace UILayout
         }
     }
 }
+#endif
