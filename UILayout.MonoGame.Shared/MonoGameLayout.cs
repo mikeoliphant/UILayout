@@ -58,9 +58,15 @@ namespace UILayout
 
             UILayout.DefaultTextures.TextureLoader.LoadDefaultTextures(loader);
 
-            // The default sheet's white pixel is the fallback (GraphicsContext2D.AddWhitePixel); a texture of its own
-            // only if the sheet was made before sheets had one.
-            if (GraphicsContext.SingleWhitePixelImage == null)
+            // The default sheet's white pixel is the fallback, by its handle: a scale change points that at the sheet
+            // of the new density, so the fallback stays on the sheet the other images now draw from (code drawing them
+            // all with its texture, as a 3D scene can, relies on it). A texture of its own only if the sheet was made
+            // before sheets had one.
+            if (GraphicsContext.SingleWhitePixelImage != null)
+            {
+                GraphicsContext.SingleWhitePixelImage = GetImage(ImageManifest.WhitePixelName);
+            }
+            else
             {
                 UIImage singleWhitePixelImage = new UIImage(1, 1);
 

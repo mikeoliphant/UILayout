@@ -10,7 +10,10 @@ namespace ImageSheetProcessor
     /// image files (--sources, written by ImageSheets.targets; see ImageSheetBuild.AddSourceList), in the order given: a
     /// later set's image replaces an earlier one's of the same name.
     ///
-    ///   dotnet UILayout.ImageSheetProcessor.dll --out DIR --name SHEETNAME [--densities 1,1.5,2] (IMAGES.dll | --sources LIST)...
+    ///   dotnet UILayout.ImageSheetProcessor.dll --out DIR --name SHEETNAME [--densities 1,1.5,2] [--max-size 1024]
+    ///     (IMAGES.dll | --sources LIST)...
+    ///
+    /// --max-size is a sheet's largest width and height in pixels.
     /// </summary>
     static class Program
     {
@@ -19,6 +22,7 @@ namespace ImageSheetProcessor
             string destPath = null;
             string sheetName = null;
             List<float> densities = new List<float> { 1 };
+            int maxSheetSize = 1024;
             // In order: (true, a list of image files) or (false, an image DLL)
             List<(bool IsList, string Path)> inputs = new List<(bool, string)>();
 
@@ -40,6 +44,10 @@ namespace ImageSheetProcessor
                             densities = args[++i].Split(',').Select(density => float.Parse(density, CultureInfo.InvariantCulture)).ToList();
                             break;
 
+                        case "--max-size":
+                            maxSheetSize = int.Parse(args[++i], CultureInfo.InvariantCulture);
+                            break;
+
                         case "--sources":
                             inputs.Add((true, args[++i]));
                             break;
@@ -53,12 +61,12 @@ namespace ImageSheetProcessor
                 if ((destPath == null) || (sheetName == null) || (inputs.Count == 0))
                 {
                     Console.Error.WriteLine("Usage: UILayout.ImageSheetProcessor --out DIR --name SHEETNAME [--densities 1,1.5,2] " +
-                        "(IMAGES.dll | --sources LIST)...");
+                        "[--max-size 1024] (IMAGES.dll | --sources LIST)...");
 
                     return 2;
                 }
 
-                ImageSheetBuild build = new ImageSheetBuild();
+                ImageSheetBuild build = new ImageSheetBuild { MaxSheetSize = maxSheetSize };
 
                 foreach ((bool isList, string path) in inputs)
                 {

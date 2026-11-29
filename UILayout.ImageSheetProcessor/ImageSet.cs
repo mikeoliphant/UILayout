@@ -185,7 +185,11 @@ namespace ImageSheetProcessor
             entries[entry.Name] = entry;
         }
 
-        byte[] ReadSource(string fileName)
+        /// <summary>
+        /// A source's data: the set assembly's embedded resource of that file name ("GuitarRed.png"), for an image the
+        /// set draws from a source (<see cref="AddGenerated"/>).
+        /// </summary>
+        public byte[] ReadSource(string fileName)
         {
             List<string> matches = sourceResources.Keys.Where(name =>
                 name.Equals(fileName, StringComparison.OrdinalIgnoreCase) ||

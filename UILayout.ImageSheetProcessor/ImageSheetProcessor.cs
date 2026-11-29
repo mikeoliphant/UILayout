@@ -218,18 +218,7 @@ namespace ImageSheetProcessor
 
         public void ToBlack(ProcImage srcBitmap)
         {
-            for (int x = 0; x < srcBitmap.ImageWidth; x++)
-            {
-                for (int y = 0; y < srcBitmap.ImageHeight; y++)
-                {
-                    UIColor color = srcBitmap.GetPixel(x, y);
-
-                    if (color.A == 255)
-                    {
-                        srcBitmap.SetPixel(x, y, UIColor.Black);
-                    }
-                }
-            }
+            ImageRendering.ToBlack(srcBitmap);
         }
 
         public void ToWhite(ProcImage srcBitmap)
@@ -285,14 +274,7 @@ namespace ImageSheetProcessor
                     return;
             }
 
-            ProcImage original = new(srcFile);
-
-            int imageWidth = original.ImageWidth;
-            int imageHeight = original.ImageHeight;
-
-            ProcImage newBitmap = new (original.ImageWidth, (original.ImageHeight + (VerticalPadding * 2)));
-
-            AddShadow(original, newBitmap, new Rectangle(0, 0, imageWidth, imageHeight), new Point(0, VerticalPadding));
+            ProcImage newBitmap = ImageRendering.WithShadow(new ProcImage(srcFile), VerticalPadding);
 
             SaveAndManifest(newBitmap, destFile);
         }
@@ -313,17 +295,7 @@ namespace ImageSheetProcessor
 
         public void AddShadow(ProcImage srcBitmap, ProcImage destBitmap, Rectangle srcRect, Point destOffset)
         {
-            ProcImage blurredImage = new (srcRect.Width, srcRect.Height);
-            GaussianBlur blur = new GaussianBlur(3, 1.0f / 1.5f);
-
-            destBitmap.Draw(srcBitmap, srcRect, srcRect);
-
-            ToBlack(destBitmap);
-
-            blur.Apply(destBitmap, blurredImage);
-
-            destBitmap.Draw(blurredImage, new Rectangle(destOffset.X, destOffset.Y, srcRect.Width, srcRect.Height), new Rectangle(0, 0, srcRect.Width, srcRect.Height));
-            destBitmap.DrawBlend(srcBitmap, new Rectangle(destOffset.X, destOffset.Y, srcRect.Width, srcRect.Height), new Rectangle(0, 0, srcRect.Width, srcRect.Height));
+            ImageRendering.AddShadow(srcBitmap, destBitmap, srcRect, destOffset);
         }
 
         public void FillVertical(ProcImage bitmap, int padding)

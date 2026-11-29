@@ -29,6 +29,8 @@
 		                               (UILayout's defaults, AudioPlugSharpUILayout's, ...) come first, then its own. The
 		                               app sets Layout.ImageAssembly to its assembly, and the libraries' prebuilt sheets
 		                               aren't loaded. Default false: a library's sheets of its own images.
+		  ImageSheetMaxSize            a sheet's largest width and height in pixels (default 1024). Larger when images
+		                               must share one sheet (drawn with one texture) and don't fit in 1024
 
 		The sheets and ImageManifest.xml are written to obj/ (ImageSheets/), and only rendered again when an image, an
 		image DLL, the processor or the settings change. Unknown metadata on the items is an error (a misspelling would
@@ -38,6 +40,7 @@
 	<PropertyGroup>
 		<ImageSheetDensities Condition="'$(ImageSheetDensities)' == ''">1,1.25,1.5,2</ImageSheetDensities>
 		<ImageSheetName Condition="'$(ImageSheetName)' == ''">ImageSheet</ImageSheetName>
+		<ImageSheetMaxSize Condition="'$(ImageSheetMaxSize)' == ''">1024</ImageSheetMaxSize>
 		<ImageSheetIncludeReferences Condition="'$(ImageSheetIncludeReferences)' == ''">false</ImageSheetIncludeReferences>
 		<ImageSheetProcessorProject>$(MSBuildThisFileDirectory)UILayout.ImageSheetProcessor.csproj</ImageSheetProcessorProject>
 		<_ImageSheetDotnet>$(DOTNET_HOST_PATH)</_ImageSheetDotnet>
@@ -174,7 +177,7 @@
 			Lines="@(_OwnImageLine)" />
 
 		<WriteLinesToFile File="$(ImageSheetOutputDir)settings.txt" Overwrite="true" WriteOnlyWhenDifferent="true"
-			Lines="$(ImageSheetName);$(ImageSheetDensities);@(_UniqueReferenceImageSetAssembly);@(_OwnImageSetAssembly)" />
+			Lines="$(ImageSheetName);$(ImageSheetDensities);$(ImageSheetMaxSize);@(_UniqueReferenceImageSetAssembly);@(_OwnImageSetAssembly)" />
 
 		<!-- The processor's inputs, in order: the references' images and image DLLs, then this project's -->
 		<PropertyGroup>
@@ -196,6 +199,6 @@
 
 		<Delete Files="@(_OldImageSheetFile)" />
 
-		<Exec Command="&quot;$(_ImageSheetDotnet)&quot; &quot;@(ImageSheetProcessorAssembly)&quot; --out &quot;$(ImageSheetOutputDir.TrimEnd('\'))&quot; --name $(ImageSheetName) --densities $(ImageSheetDensities) $(_ImageSheetInputs)" />
+		<Exec Command="&quot;$(_ImageSheetDotnet)&quot; &quot;@(ImageSheetProcessorAssembly)&quot; --out &quot;$(ImageSheetOutputDir.TrimEnd('\'))&quot; --name $(ImageSheetName) --densities $(ImageSheetDensities) --max-size $(ImageSheetMaxSize) $(_ImageSheetInputs)" />
 	</Target>
 </Project>

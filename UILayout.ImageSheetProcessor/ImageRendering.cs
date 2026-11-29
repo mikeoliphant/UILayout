@@ -120,6 +120,52 @@ namespace ImageSheetProcessor
             }
         }
 
+        /// <summary>Makes an image's opaque pixels black.</summary>
+        public static void ToBlack(ProcImage image)
+        {
+            for (int x = 0; x < image.ImageWidth; x++)
+            {
+                for (int y = 0; y < image.ImageHeight; y++)
+                {
+                    UIColor color = image.GetPixel(x, y);
+
+                    if (color.A == 255)
+                    {
+                        image.SetPixel(x, y, UIColor.Black);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// An image with a drop shadow (its opaque pixels in black, blurred) behind it, and verticalPadding more pixels
+        /// at the top and the bottom.
+        /// </summary>
+        public static ProcImage WithShadow(ProcImage image, int verticalPadding = 0)
+        {
+            ProcImage shadowed = new ProcImage(image.ImageWidth, image.ImageHeight + (verticalPadding * 2));
+
+            AddShadow(image, shadowed, new Rectangle(0, 0, image.ImageWidth, image.ImageHeight), new Point(0, verticalPadding));
+
+            return shadowed;
+        }
+
+        /// <summary>Draws srcRect of an image, with a drop shadow behind it, into destImage at destOffset.</summary>
+        public static void AddShadow(ProcImage srcImage, ProcImage destImage, Rectangle srcRect, Point destOffset)
+        {
+            ProcImage blurredImage = new ProcImage(srcRect.Width, srcRect.Height);
+            GaussianBlur blur = new GaussianBlur(3, 1.0f / 1.5f);
+
+            destImage.Draw(srcImage, srcRect, srcRect);
+
+            ToBlack(destImage);
+
+            blur.Apply(destImage, blurredImage);
+
+            destImage.Draw(blurredImage, new Rectangle(destOffset.X, destOffset.Y, srcRect.Width, srcRect.Height), new Rectangle(0, 0, srcRect.Width, srcRect.Height));
+            destImage.DrawBlend(srcImage, new Rectangle(destOffset.X, destOffset.Y, srcRect.Width, srcRect.Height), new Rectangle(0, 0, srcRect.Width, srcRect.Height));
+        }
+
         /// <summary>
         /// Renders a font's characters minChar to maxChar - 1 into one image (white, coverage in alpha), in rows of
         /// glyphsPerLine, and its definition (glyph positions in that image).
