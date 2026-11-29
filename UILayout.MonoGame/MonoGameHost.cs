@@ -350,9 +350,13 @@ namespace UILayout
         /// it believes this one is already current, but other OpenGL users on the thread change the real current
         /// context without SDL knowing (a DAW that draws with OpenGL, or SDL itself while another editor's
         /// context is being created). So the real current context is checked, and SDL's cache reset when stale.
+        /// Also called by the layout before work outside a frame that creates textures (a scale change loads another
+        /// density's sheets): on a thread several hosts share, another host's context may be current.
         /// </summary>
-        void MakeCurrent()
+        internal void MakeCurrent()
         {
+            if (sdlWindow == IntPtr.Zero) return;
+
             bool sdlThinksCurrent = SDL_GL_GetCurrentContext() == glContext;
             if (sdlThinksCurrent && GetNativeCurrentContext != null && GetNativeCurrentContext() == glContext) return;
             if (sdlThinksCurrent) SDL_GL_MakeCurrent(sdlWindow, IntPtr.Zero);

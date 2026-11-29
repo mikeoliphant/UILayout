@@ -18,9 +18,13 @@ namespace UILayout
 
         public RectF UnscaledBounds { get; private set; } = RectF.Empty;
 
-        // Drawing and the layout's size in units follow the scale; then the images (Layout.OnScaleChanged)
+        // Drawing and the layout's size in units follow the scale; then the images (Layout.OnScaleChanged). That can
+        // load another density's sheets, so outside a frame (a scale set by the window or the plugin host) this host's
+        // context must be current, not another host's on the same thread.
         protected override void OnScaleChanged()
         {
+            Host?.MakeCurrent();
+
             float total = TotalScale;
 
             if (GraphicsContext != null)

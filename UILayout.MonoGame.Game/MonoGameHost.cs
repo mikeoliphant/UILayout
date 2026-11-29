@@ -99,6 +99,11 @@ namespace UILayout
             IsMouseVisible = true;
         }
 
+        /// <summary>For the shared layout code: a Game has one context, always current on its thread.</summary>
+        internal void MakeCurrent()
+        {
+        }
+
         protected override void Initialize()
         {
             Layout.DisplayScale = WindowDisplayScale;
