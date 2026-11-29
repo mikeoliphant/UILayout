@@ -506,6 +506,24 @@ internal unsafe class Win32Window : NativeWindow
         frame.Bottom += dy;
     }
 
+    public override void SetDetachedOwner(NativeWindow? owner)
+    {
+        if (!detached)
+            return;
+
+        nint ownerHwnd = (owner is Win32Window ownerWindow) ? ownerWindow.hwnd : GetAncestor(attachedParent, GA_ROOT);
+
+        if (ownerHwnd == detachedOwner)
+            return;
+
+        SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, ownerHwnd);
+
+        detachedOwner = ownerHwnd;
+
+        // Above the new owner now (an owned window is kept above its owner from its next change on)
+        SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+
     public override void Attach(int x, int y)
     {
         if (!detached)

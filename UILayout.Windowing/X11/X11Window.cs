@@ -14,10 +14,11 @@ namespace UILayout.Windowing;
 ///   the window keep reporting.
 /// - A click takes keyboard focus. Keys are translated to Windows virtual-key codes; text comes from the keysym
 ///   (Latin-1 and Unicode keysyms; no input method yet).
-/// - The cursor is hidden with a blank cursor. A child window goes fullscreen as an override-redirect window on the
-///   root covering the monitor it's mostly on (no window manager round trips), and back into its parent. Monitors come
-///   from XRandR (libXrandr, loaded if it's there); without it, the whole screen, which spans every monitor. A top-level
-///   window asks the window manager.
+/// - The cursor is hidden with a blank cursor. A child window goes fullscreen as a window of its own on the root, which
+///   the window manager shows fullscreen on the monitor it's mostly on (_NET_WM_STATE_FULLSCREEN, set before it's
+///   mapped), so windows it owns can stay above it; it's withdrawn (ICCCM) before it goes back into its parent. Monitors
+///   come from XRandR (libXrandr, loaded if it's there); without it, the whole screen, which spans every monitor. A
+///   top-level window asks the window manager.
 /// - Detaching moves a child window to the root as a window of its own, transient for its former top-level window,
 ///   with its client area where it's asked to be (StaticGravity); it's withdrawn (ICCCM) before it goes back.
 /// - The display scale is the desktop's: X11 has no standard one, so it's the toolkits' convention, Xft.dpi in the
@@ -40,6 +41,7 @@ internal unsafe class X11Window : NativeWindow
     static nuint root;
     static nuint wmProtocols, wmDeleteWindow, netWmName, utf8String, netWmState, netWmStateFullscreen;
     static nuint netWmStateMaximizedVert, netWmStateMaximizedHorz, netFrameExtents, netWorkarea, netWmIcon;
+    static nuint netWmStateSkipTaskbar, netWmStateSkipPager;
     static nuint resourceManager;
     static double desktopScale = 1;
     const nuint XA_WM_TRANSIENT_FOR = 68;
@@ -73,6 +75,8 @@ internal unsafe class X11Window : NativeWindow
         netWmStateFullscreen = Atom("_NET_WM_STATE_FULLSCREEN");
         netWmStateMaximizedVert = Atom("_NET_WM_STATE_MAXIMIZED_VERT");
         netWmStateMaximizedHorz = Atom("_NET_WM_STATE_MAXIMIZED_HORZ");
+        netWmStateSkipTaskbar = Atom("_NET_WM_STATE_SKIP_TASKBAR");
+        netWmStateSkipPager = Atom("_NET_WM_STATE_SKIP_PAGER");
         netFrameExtents = Atom("_NET_FRAME_EXTENTS");
         netWorkarea = Atom("_NET_WORKAREA");
         netWmIcon = Atom("_NET_WM_ICON");
@@ -502,14 +506,29 @@ internal unsafe class X11Window : NativeWindow
         return true;
     }
 
-    public override void Attach(int x, int y)
+    public override void SetDetachedOwner(NativeWindow? owner)
     {
         if (!detached)
             return;
 
-        // Withdrawn (ICCCM 4.1.4): unmapped, and a synthetic UnmapNotify for the window manager, which then takes its
-        // frame away and puts the window back on the root. Waited for (briefly): it could otherwise do that after the
-        // window is back in its parent.
+        nuint ownerWindow = (owner is X11Window x11Owner) ? x11Owner.window : attachedParent;
+
+        if (ownerWindow == detachedOwner)
+            return;
+
+        detachedOwner = ownerWindow;
+
+        // The window manager follows the property, and keeps the window above its new owner
+        XSetTransientForHint(display, window, detachedOwner);
+        XRaiseWindow(display, window);
+        XFlush(display);
+    }
+
+    // Withdrawn (ICCCM 4.1.4): unmapped, and a synthetic UnmapNotify for the window manager, which then takes its frame
+    // away and puts the window back on the root. Waited for (briefly): it could otherwise do that after the window is
+    // back in its parent.
+    void Withdraw()
+    {
         XUnmapWindow(display, window);
 
         XEvent e = default;
@@ -525,6 +544,14 @@ internal unsafe class X11Window : NativeWindow
             Thread.Sleep(10);
             XSync(display, 0);
         }
+    }
+
+    public override void Attach(int x, int y)
+    {
+        if (!detached)
+            return;
+
+        Withdraw();
 
         XDeleteProperty(display, window, XA_WM_TRANSIENT_FOR);
         XReparentWindow(display, window, attachedParent, x, y);
@@ -705,16 +732,17 @@ internal unsafe class X11Window : NativeWindow
         if (fullscreen == this.fullscreen) return fullscreen;
         if (!isChild) return SetTopLevelFullscreen(fullscreen);
 
+        // Not while detached: it has a window of its own already
+        if (detached) return this.fullscreen;
+
         XWindowAttributes a;
         if (XGetWindowAttributes(display, window, &a) == 0) return this.fullscreen;
-        XSetWindowAttributes change = default;
+
         if (fullscreen)
         {
-            nuint rootWindow, parent;
-            nuint* children = null;
-            uint count;
-            if (XQueryTree(display, window, &rootWindow, &parent, &children, &count) == 0) return false;
-            if (children != null) XFree(children);
+            nuint parent = Parent(window);
+            if (parent == 0) return false;
+
             windowedParent = parent;
             windowedWidth = a.Width;
             windowedHeight = a.Height;
@@ -722,30 +750,56 @@ internal unsafe class X11Window : NativeWindow
             // While it's still where it was
             MonitorOf(window, a.Width, a.Height, out int x, out int y, out int width, out int height);
 
-            // override_redirect can only change while unmapped.
+            // A window of its own on the root, covering the monitor, which the window manager shows fullscreen (the state
+            // set before it's mapped): windows it owns (a detached window, SetDetachedOwner) then stay above it, where an
+            // override-redirect window would cover them. No taskbar entry of its own. The close button (Alt+F4) must send
+            // a message, or the window manager would kill the connection: it's ignored (the app leaves fullscreen).
             XUnmapWindow(display, window);
-            change.OverrideRedirect = 1;
-            XChangeWindowAttributes(display, window, CWOverrideRedirect, &change);
             XReparentWindow(display, window, root, x, y);
             XMoveResizeWindow(display, window, x, y, (uint)width, (uint)height);
+
+            XSizeHints hints = new() { Flags = USPosition | USSize, X = x, Y = y, Width = width, Height = height };
+            XSetWMNormalHints(display, window, &hints);
+
+            nuint* state = stackalloc nuint[] { netWmStateFullscreen, netWmStateSkipTaskbar, netWmStateSkipPager };
+            XChangeProperty(display, window, netWmState, XA_ATOM, 32, PropModeReplace, (byte*)state, 3);
+
+            nuint delete = wmDeleteWindow;
+            XSetWMProtocols(display, window, &delete, 1);
+
             XMapRaised(display, window);
             XSync(display, 0);
+
             this.fullscreen = true;
-            if (Viewable) XSetInputFocus(display, window, RevertToPointerRoot, 0);
+
+            // The window manager maps it, a moment later: the focus once it's viewable
+            for (int i = 0; (i < 50) && !Viewable; i++)
+            {
+                Thread.Sleep(10);
+                XSync(display, 0);
+            }
+
+            if (Viewable) XSetInputFocus(display, window, RevertToParent, 0);
         }
         else
         {
-            XUnmapWindow(display, window);
-            change.OverrideRedirect = 0;
-            XChangeWindowAttributes(display, window, CWOverrideRedirect, &change);
+            Withdraw();
+
+            XDeleteProperty(display, window, netWmState);
+            XDeleteProperty(display, window, wmProtocols);
+
             XReparentWindow(display, window, windowedParent, 0, 0);
             XResizeWindow(display, window, (uint)Math.Max(windowedWidth, 1), (uint)Math.Max(windowedHeight, 1));
             XMapWindow(display, window);
             XSync(display, 0);
+
             this.fullscreen = false;
+
             if (Viewable) XSetInputFocus(display, window, RevertToParent, 0);
         }
+
         XFlush(display);
+
         return this.fullscreen;
     }
 
@@ -950,6 +1004,10 @@ internal unsafe class X11Window : NativeWindow
                 break;
 
             case ClientMessage:
+                // A fullscreen child's close button (Alt+F4): the app leaves fullscreen, not the window manager
+                if (isChild && fullscreen && e->MessageType == wmProtocols && (nuint)e->Data0 == wmDeleteWindow)
+                    break;
+
                 if (detached && e->MessageType == wmProtocols && (nuint)e->Data0 == wmDeleteWindow)
                     CloseDetached();
                 else if (e->MessageType == wmProtocols && (nuint)e->Data0 == wmDeleteWindow && RaiseCloseRequested())
