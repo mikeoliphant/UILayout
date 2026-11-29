@@ -84,11 +84,27 @@ namespace UILayout
         object dragObject = null;
         int dragTouchID;
         UIElement dragInitiator = null;
-        UIImage dragImage = null;
-        UIColor dragImageColor;
-        float dragImageXOffset = 0;
-        float dragImageYOffset = 0;
-        Vector2 dragImagePosition;
+
+        // What follows the touch while dragging: an element drawn over everything, its top left at the touch plus the
+        // offset, at the size it had when the drag began
+        UIElement dragVisual = null;
+        Vector2 dragVisualOffset;
+        float dragVisualWidth;
+        float dragVisualHeight;
+
+        // The default drag visual (UIElement.BeginDrag), reused
+        Frame dragGhost;
+
+        /// <summary>
+        /// The position of the touch being handled (layout units): where a drag begun while handling it starts.
+        /// </summary>
+        public Vector2 TouchPosition { get; private set; }
+
+        /// <summary>
+        /// Where the last touch was pressed (layout units): a drag begun after the touch moved a little keeps what was
+        /// grabbed under it from there.
+        /// </summary>
+        public Vector2 TouchPressPosition { get; private set; }
 
         // Sized up front, so the first capture doesn't allocate during a frame
         Dictionary<int, UIElement> touchCapture = new Dictionary<int, UIElement>(4);
@@ -379,10 +395,8 @@ namespace UILayout
                 popup.Draw();
             }
 
-            if ((dragImage != null) && (dragImagePosition.X != float.MinValue))
-            {
-                GraphicsContext.DrawImage(dragImage, (int)(dragImagePosition.X + dragImageXOffset), (int)(dragImagePosition.Y + dragImageYOffset), dragImageColor, 1.0f);
-            }
+            if (dragVisual != null)
+                dragVisual.Draw();
 
             ClearDirtyRect();
         }
@@ -441,15 +455,17 @@ namespace UILayout
 
             UIElement activeElement = ActiveUIElement;
 
+            TouchPosition = touch.Position;
+
+            if (touch.TouchState == ETouchState.Pressed)
+                TouchPressPosition = touch.Position;
+
             if ((dragObject != null) && (dragTouchID == touch.TouchID))
             {
                 switch (touch.TouchState)
                 {
                     case ETouchState.Moved:
-                        if (dragImagePosition.X != float.MinValue)
-                            UpdateDragDirty();
-                        dragImagePosition = touch.Position;
-                        UpdateDragDirty();
+                        MoveDragVisual(touch.Position);
 
                         //activeElement.DragHover(dragInitiator, dragObject, touch);
                         break;
@@ -465,22 +481,16 @@ namespace UILayout
                             dragInitiator.HandleDragCancelled(dragObject);
                         }
 
-                        UpdateDragDirty();
-
-                        dragObject = null;
-                        dragImage = null;
+                        EndDrag();
 
                         break;
                     case ETouchState.Held:
                         //activeElement.DragHover(dragInitiator, dragObject, touch);
                         break;
                     case ETouchState.Invalid:
-                        UpdateDragDirty();
-
                         dragInitiator.HandleDragCancelled(dragObject);
 
-                        dragImage = null;
-                        dragObject = null;
+                        EndDrag();
 
                         break;
                 }
@@ -531,20 +541,71 @@ namespace UILayout
         public void BeginDrag(UIElement initiator, int touchID, object obj, UIImage image, float offsetX, float offsetY,
             UIColor color)
         {
+            BeginDrag(initiator, touchID, obj, new ImageElement(image) { Color = color }, offsetX, offsetY);
+        }
+
+        /// <summary>
+        /// Starts dragging the object, with the element following the touch: drawn over everything (it takes no input),
+        /// its top left at the touch plus the offset (layout units), at the size it has now. Begin it while handling the
+        /// touch (it shows at <see cref="TouchPosition"/> right away).
+        /// </summary>
+        public void BeginDrag(UIElement initiator, int touchID, object obj, UIElement visual, float offsetX, float offsetY)
+        {
+            if (dragVisual != null)
+                AddDirtyRect(dragVisual.LayoutBounds);
+
             dragInitiator = initiator;
             dragTouchID = touchID;
             dragObject = obj;
-            dragImage = image;
-            dragImageColor = color;
-            dragImageXOffset = offsetX;
-            dragImageYOffset = offsetY;
-            dragImagePosition = new Vector2(float.MinValue);
+            dragVisual = visual;
+            dragVisualOffset = new Vector2(offsetX, offsetY);
+
+            visual.GetSize(out dragVisualWidth, out dragVisualHeight);
+
+            PlaceDragVisual(TouchPosition);
         }
 
-        void UpdateDragDirty()
+        /// <summary>
+        /// The default drag visual: the theme's frame, the size of the bounds, with a faint accent fill and the accent
+        /// border (it shows the size of what's dragged, not its content).
+        /// </summary>
+        internal UIElement DragGhost(in RectF bounds)
         {
-            AddDirtyRect(new RectF(dragImagePosition.X + dragImageXOffset, dragImagePosition.Y + dragImageYOffset,
-                dragImage.LogicalWidth, dragImage.LogicalHeight));
+            UITheme theme = Theme;
+
+            if (dragGhost == null)
+                dragGhost = new Frame();
+
+            dragGhost.DesiredWidth = bounds.Width;
+            dragGhost.DesiredHeight = bounds.Height;
+            dragGhost.FillColor = new UIColor(theme.Accent.R, theme.Accent.G, theme.Accent.B, (byte)64);
+            dragGhost.BorderColor = theme.Accent;
+
+            return dragGhost;
+        }
+
+        // The drag visual's old place and its new one are redrawn
+        void MoveDragVisual(in Vector2 position)
+        {
+            AddDirtyRect(dragVisual.LayoutBounds);
+
+            PlaceDragVisual(position);
+        }
+
+        void PlaceDragVisual(in Vector2 position)
+        {
+            dragVisual.SetBounds(new RectF(position.X + dragVisualOffset.X, position.Y + dragVisualOffset.Y,
+                dragVisualWidth, dragVisualHeight), null);
+
+            AddDirtyRect(dragVisual.LayoutBounds);
+        }
+
+        void EndDrag()
+        {
+            AddDirtyRect(dragVisual.LayoutBounds);
+
+            dragObject = null;
+            dragVisual = null;
         }
 
         internal bool CaptureTouch(int touchID, UIElement captureElement)

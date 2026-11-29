@@ -403,14 +403,18 @@ namespace UILayout
         {
         }
 
-        /// <summary>Starts dragging the object, shown by the theme's frame fill in its accent color.</summary>
+        /// <summary>
+        /// Starts dragging the object, shown by a ghost of what's dragged: the theme's frame with the accent border, the
+        /// size of the object when it's an element (as a list's dragged child), otherwise of this element. It keeps
+        /// where it was grabbed (where the touch was pressed on it), so begin the drag while handling the touch.
+        /// </summary>
         public void BeginDrag(int touchID, object obj)
         {
-            UITheme theme = Layout.Current.Theme;
-            UIImage image = theme.FrameFill;
+            Layout layout = Layout.Current;
+            RectF bounds = (obj is UIElement element) ? element.LayoutBounds : LayoutBounds;
 
-            Layout.Current.BeginDrag(this, touchID, obj, image, -image.LogicalWidth / 2, -image.LogicalHeight / 2,
-                theme.Accent);
+            layout.BeginDrag(this, touchID, obj, layout.DragGhost(bounds), bounds.X - layout.TouchPressPosition.X,
+                bounds.Y - layout.TouchPressPosition.Y);
         }
 
         public void BeginDrag(int touchID, object obj, UIImage image)
