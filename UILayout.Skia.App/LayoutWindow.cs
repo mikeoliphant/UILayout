@@ -54,8 +54,11 @@ namespace UILayout
 
             try
             {
-                // The layout snaps it (with its own zoom) to an image density, so images are drawn at their own size
+                // The layout snaps it (with its own zoom) to an image density, so images are drawn at their own size;
+                // then its images load at that density
                 layout.DisplayScale = (float)window.Scale;
+
+                layout.LoadImages();
 
                 scale = layout.TotalScale;
 

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Reflection;
 
 namespace UILayout
 {
@@ -107,6 +108,15 @@ namespace UILayout
         }
 
         /// <summary>
+        /// An app's own image sheets, combined with its libraries' (UILayout's defaults, AudioPlugSharpUILayout's,
+        /// ...) by ImageSheets.targets with ImageSheetIncludeReferences: the assembly they're embedded in (as
+        /// "&lt;AssemblyName&gt;.Textures."). Set it before the layout loads its images (before the host or window is
+        /// attached; a plugin editor's in CreateEditorLayout): the layout loads them instead of the libraries' prebuilt
+        /// sheets, which aren't loaded at all. Null (the default): the prebuilt sheets.
+        /// </summary>
+        public Assembly ImageAssembly { get; set; }
+
+        /// <summary>
         /// The density of the images in use: each image uses the sheet whose density is nearest (the larger on a
         /// tie: shrinking looks better than stretching). It follows <see cref="TotalScale"/>.
         /// </summary>
@@ -158,8 +168,9 @@ namespace UILayout
         }
 
         /// <summary>
-        /// Adds a manifest's images and fonts, by name. A name already added (from another manifest, or by AddImage)
-        /// is replaced.
+        /// Adds a manifest's images and fonts, by name. A name already added is replaced: an image or font from an
+        /// earlier manifest keeps its handle (what GetImage and GetFont returned, and the theme holds), which now draws
+        /// from this manifest's sheets; one added otherwise (AddImage) gets a new handle.
         /// </summary>
         public void AddImageManifest(ContentLoader loader, ImageManifest manifest)
         {
@@ -173,12 +184,19 @@ namespace UILayout
                 {
                     if (!handles.TryGetValue(entry.ImageName, out UIImage handle))
                     {
-                        handle = new UIImage();
+                        if (images.TryGetValue(entry.ImageName, out UIImage existing) && imageVariants.ContainsKey(existing))
+                        {
+                            handle = existing;
+                        }
+                        else
+                        {
+                            handle = new UIImage();
+
+                            AddImage(entry.ImageName, handle);
+                        }
 
                         handles[entry.ImageName] = handle;
                         imageVariants[handle] = new List<ImageVariant>();
-
-                        AddImage(entry.ImageName, handle);
                     }
 
                     imageVariants[handle].Add(new ImageVariant { Source = source, Entry = entry });
@@ -208,6 +226,16 @@ namespace UILayout
 
             foreach (KeyValuePair<string, List<FontVariant>> definitions in fontDefinitions)
             {
+                // A font from an earlier manifest keeps its handle
+                if (fonts.TryGetValue(definitions.Key, out UIFont existing) && fontVariants.ContainsKey(existing))
+                {
+                    fontVariants[existing] = definitions.Value;
+
+                    ApplyDensity(existing, definitions.Value);
+
+                    continue;
+                }
+
                 FontVariant variant = Nearest(definitions.Value, font => font.Density);
 
                 // (Backends that draw text their own way, as Skia, have no bitmap fonts)

@@ -7,11 +7,15 @@
 		  ImageSetProject (items)      image DLL projects, in order (a later set's image replaces an earlier one's of
 		                               the same name); they're built first, like project references
 		  ImageSetAssembly (items)     or image DLLs directly (from packages)
-		  ImageSheetName               the sheets' base name ("DefaultSheet")
-		  ImageSheetResourcePrefix     the embedded resources' name prefix ("UILayout.Textures."), as the content
-		                               loader looks them up
+		  ImageSheetName               optional: the sheets' base name (default "ImageSheet"; UILayout's: "DefaultSheet")
+		  ImageSheetResourcePrefix     optional: the embedded resources' name prefix, as the content loader looks them up
+		                               (default "<AssemblyName>.Textures.", as Layout.ImageAssembly loads them)
 		  ImageSheetDensities          optional: pixels per unit, comma separated (default 1,1.25,1.5,2: the scales a
 		                               layout snaps to, Layout.ScaleSteps)
+		  ImageSheetIncludeReferences  optional: true for an app's combined sheets: the image sets of all its project
+		                               references (UILayout's defaults, AudioPlugSharpUILayout's, ...) come first, then
+		                               its own. The app sets Layout.ImageAssembly to its assembly, and the libraries'
+		                               prebuilt sheets aren't loaded. Default false: a library's sheets of its own sets.
 
 		The sheets and ImageManifest.xml are written to obj/ (ImageSheets/), and only rendered again when an image DLL,
 		the processor or the settings change.
@@ -19,6 +23,8 @@
 
 	<PropertyGroup>
 		<ImageSheetDensities Condition="'$(ImageSheetDensities)' == ''">1,1.25,1.5,2</ImageSheetDensities>
+		<ImageSheetName Condition="'$(ImageSheetName)' == ''">ImageSheet</ImageSheetName>
+		<ImageSheetIncludeReferences Condition="'$(ImageSheetIncludeReferences)' == ''">false</ImageSheetIncludeReferences>
 		<ImageSheetProcessorProject>$(MSBuildThisFileDirectory)ImageSheetProcessor.csproj</ImageSheetProcessorProject>
 		<_ImageSheetDotnet>$(DOTNET_HOST_PATH)</_ImageSheetDotnet>
 		<_ImageSheetDotnet Condition="'$(_ImageSheetDotnet)' == ''">dotnet</_ImageSheetDotnet>
@@ -45,26 +51,50 @@
 		</ItemGroup>
 	</Target>
 
-	<!-- The settings are an input too, so changing the densities or the name renders again -->
-	<Target Name="_WriteImageSheetSettings" DependsOnTargets="ResolveProjectReferences">
-		<!-- Set here: IntermediateOutputPath isn't defined yet where this file is imported (from a shared project) -->
+	<!-- This project's own image sets, for an app that includes its references' (ImageSheetIncludeReferences) -->
+	<Target Name="GetOwnImageSetAssemblies" DependsOnTargets="ResolveProjectReferences" Returns="@(ImageSetAssembly)" />
+
+	<!--
+		The image sets to render: an app's references' first (every project reference, transitive ones too, asked as
+		ResolveProjectReferences asks for their outputs; projects without image sheets are skipped), then its own
+	-->
+	<Target Name="_CollectImageSets" DependsOnTargets="ResolveProjectReferences">
+		<MSBuild Projects="@(_MSBuildProjectReferenceExistent)"
+			Targets="GetOwnImageSetAssemblies"
+			BuildInParallel="$(BuildInParallel)"
+			Properties="%(_MSBuildProjectReferenceExistent.SetConfiguration); %(_MSBuildProjectReferenceExistent.SetPlatform); %(_MSBuildProjectReferenceExistent.SetTargetFramework)"
+			RemoveProperties="%(_MSBuildProjectReferenceExistent.GlobalPropertiesToRemove)$(_GlobalPropertiesToRemoveFromProjectReferences)"
+			SkipNonexistentTargets="true"
+			Condition="'$(ImageSheetIncludeReferences)' == 'true' and '@(_MSBuildProjectReferenceExistent)' != ''">
+
+			<Output TaskParameter="TargetOutputs" ItemName="_ReferenceImageSetAssembly" />
+		</MSBuild>
+
+		<RemoveDuplicates Inputs="@(_ReferenceImageSetAssembly->'%(FullPath)');@(ImageSetAssembly->'%(FullPath)')">
+			<Output TaskParameter="Filtered" ItemName="_ImageSetAssemblyToRender" />
+		</RemoveDuplicates>
+	</Target>
+
+	<!-- The settings are an input too, so changing the densities, the name or the image sets renders again -->
+	<Target Name="_WriteImageSheetSettings" DependsOnTargets="_CollectImageSets">
+		<!-- Set here: IntermediateOutputPath and AssemblyName aren't defined yet where this file is imported (from a
+		     shared project, or a project's body) -->
 		<PropertyGroup>
 			<ImageSheetOutputDir>$([System.IO.Path]::Combine($(MSBuildProjectDirectory), $(IntermediateOutputPath), 'ImageSheets'))\</ImageSheetOutputDir>
+			<ImageSheetResourcePrefix Condition="'$(ImageSheetResourcePrefix)' == ''">$(AssemblyName).Textures.</ImageSheetResourcePrefix>
 		</PropertyGroup>
 
-		<Error Condition="'$(ImageSheetName)' == '' or '$(ImageSheetResourcePrefix)' == ''"
-			Text="ImageSheets.targets needs ImageSheetName and ImageSheetResourcePrefix" />
-
-		<Error Condition="'@(ImageSetAssembly)' == ''" Text="ImageSheets.targets: no ImageSetProject or ImageSetAssembly" />
+		<Error Condition="'@(_ImageSetAssemblyToRender)' == ''"
+			Text="ImageSheets.targets: no image sets (ImageSetProject or ImageSetAssembly, or references' with ImageSheetIncludeReferences)" />
 
 		<MakeDir Directories="$(ImageSheetOutputDir)" />
 
 		<WriteLinesToFile File="$(ImageSheetOutputDir)settings.txt" Overwrite="true" WriteOnlyWhenDifferent="true"
-			Lines="$(ImageSheetName);$(ImageSheetDensities);@(ImageSetAssembly)" />
+			Lines="$(ImageSheetName);$(ImageSheetDensities);@(_ImageSetAssemblyToRender)" />
 	</Target>
 
 	<Target Name="_RenderImageSheets" DependsOnTargets="_WriteImageSheetSettings"
-		Inputs="@(ImageSheetProcessorAssembly);@(ImageSetAssembly);$(ImageSheetOutputDir)settings.txt"
+		Inputs="@(ImageSheetProcessorAssembly);@(_ImageSetAssemblyToRender);$(ImageSheetOutputDir)settings.txt"
 		Outputs="$(ImageSheetOutputDir)ImageManifest.xml">
 
 		<!-- Sheets of an earlier run (other densities, more sheets) mustn't be embedded -->
@@ -74,6 +104,6 @@
 
 		<Delete Files="@(_OldImageSheetFile)" />
 
-		<Exec Command="&quot;$(_ImageSheetDotnet)&quot; &quot;@(ImageSheetProcessorAssembly)&quot; --out &quot;$(ImageSheetOutputDir.TrimEnd('\'))&quot; --name $(ImageSheetName) --densities $(ImageSheetDensities) @(ImageSetAssembly->'&quot;%(FullPath)&quot;', ' ')" />
+		<Exec Command="&quot;$(_ImageSheetDotnet)&quot; &quot;@(ImageSheetProcessorAssembly)&quot; --out &quot;$(ImageSheetOutputDir.TrimEnd('\'))&quot; --name $(ImageSheetName) --densities $(ImageSheetDensities) @(_ImageSetAssemblyToRender->'&quot;%(FullPath)&quot;', ' ')" />
 	</Target>
 </Project>

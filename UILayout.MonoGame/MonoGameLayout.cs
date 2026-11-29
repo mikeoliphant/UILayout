@@ -52,7 +52,9 @@ namespace UILayout
 
             GraphicsContext = new GraphicsContext2D(new SpriteBatch(Host.GraphicsDevice)) { Scale = TotalScale };
 
-            var loader = new AssemblyResourceContentLoader(typeof(UILayout.DefaultTextures.TextureLoader).Assembly, DefaultTextureNamespace);
+            // The app's combined sheets (ImageAssembly), or UILayout's prebuilt ones
+            var loader = (ImageAssembly != null) ? new AssemblyResourceContentLoader(ImageAssembly) :
+                new AssemblyResourceContentLoader(typeof(UILayout.DefaultTextures.TextureLoader).Assembly, DefaultTextureNamespace);
 
             UILayout.DefaultTextures.TextureLoader.LoadDefaultTextures(loader);
 
