@@ -32,6 +32,9 @@ namespace UILayout
                     uiImage.Density = sheet.Density;
 
                     layout.AddImage(image.ImageName, uiImage);
+
+                    if (image.ImageName == WhitePixelName)
+                        layout.AddSheetWhitePixel(uiImage);
                 }
             }
 

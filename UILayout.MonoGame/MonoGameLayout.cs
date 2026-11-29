@@ -86,18 +86,25 @@ namespace UILayout
 
             GraphicsContext = new GraphicsContext2D(new SpriteBatch(Host.GraphicsDevice)) { Scale = TotalScale };
 
-            UIImage singleWhitePixelImage = new UIImage(1, 1);
-
-            UIColor[] data = new UIColor[1];
-            data[0] = UIColor.White;
-
-            singleWhitePixelImage.SetData(data);
-
-            GraphicsContext.SingleWhitePixelImage = singleWhitePixelImage;
-
             var loader = new AssemblyResourceContentLoader(typeof(UILayout.DefaultTextures.TextureLoader).Assembly, DefaultTextureNamespace);
 
             UILayout.DefaultTextures.TextureLoader.LoadDefaultTextures(loader);
+
+            // The default sheet's white pixel is the fallback (GraphicsContext2D.AddWhitePixel); a texture of its own
+            // only if the sheet was made before sheets had one.
+            if (GraphicsContext.SingleWhitePixelImage == null)
+            {
+                UIImage singleWhitePixelImage = new UIImage(1, 1);
+
+                singleWhitePixelImage.SetData(new UIColor[] { UIColor.White });
+
+                GraphicsContext.SingleWhitePixelImage = singleWhitePixelImage;
+            }
+        }
+
+        protected internal override void AddSheetWhitePixel(UIImage image)
+        {
+            GraphicsContext?.AddWhitePixel(image);
         }
 
         public void LoadImageManifest(ContentLoader loader, string manifestName)

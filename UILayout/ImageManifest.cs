@@ -30,6 +30,12 @@ namespace UILayout
 
     public partial class ImageManifest
     {
+        /// <summary>
+        /// The name of the white pixel ImageSheetProcessor puts on every sheet (with white around it, so it can be
+        /// stretched). Plain rectangles draw with it.
+        /// </summary>
+        public const string WhitePixelName = "SingleWhitePixel";
+
         public List<ImageManifestSheet> SpriteSheets { get; set; } = new List<ImageManifestSheet>();
     }
 }

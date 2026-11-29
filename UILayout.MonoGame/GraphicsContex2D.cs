@@ -10,7 +10,17 @@ namespace UILayout
     {
         SpriteBatch spriteBatch;
 
+        /// <summary>
+        /// The white pixel rectangles draw with after drawing from a texture that has none of its own (one not from a
+        /// sheet, or from a sheet made before every sheet had one): the first sheet's (UILayout's default sheet)
+        /// unless set.
+        /// </summary>
         public UIImage SingleWhitePixelImage { get; set; }
+
+        // Each sheet's white pixel, by its texture, and the texture last drawn from: a rectangle uses that texture's
+        // pixel, so it doesn't break the sprite batch.
+        Dictionary<Texture2D, UIImage> whitePixels = new Dictionary<Texture2D, UIImage>();
+        Texture2D lastTexture;
         public float Scale { get; set; } = 1.0f;
         // Linear: smooth when an image is drawn at another size than its own, and, at its own size on whole pixels,
         // the same as point sampling.
@@ -24,9 +34,22 @@ namespace UILayout
             this.spriteBatch = spriteBatch;
         }
 
+        /// <summary>
+        /// Adds a sheet's white pixel (done as its manifest loads).
+        /// </summary>
+        public void AddWhitePixel(UIImage image)
+        {
+            whitePixels[image.Texture] = image;
+
+            if (SingleWhitePixelImage == null)
+                SingleWhitePixelImage = image;
+        }
+
         public void BeginDraw()
         {
             clips.Clear();
+
+            lastTexture = null;
 
             spriteBatch.Begin(SpriteSortMode.Deferred, BlendState, SamplerState, null, null, null, Matrix.CreateScale(Scale));
         }
@@ -152,6 +175,8 @@ namespace UILayout
 
             if (clips.Count == 0)
             {
+                lastTexture = texture;
+
                 spriteBatch.Draw(texture, new Vector2(Snap(destination.X), Snap(destination.Y)), source, color, 0,
                     Vector2.Zero, scale, SpriteEffects.None, 0);
 
@@ -163,6 +188,8 @@ namespace UILayout
 
             Vector2 position = new Vector2(Snap(destination.X), Snap(destination.Y));
             Vector2 drawScale = new Vector2(destination.Width / source.Width, destination.Height / source.Height);
+
+            lastTexture = texture;
 
             spriteBatch.Draw(texture, position, source, color, 0, Vector2.Zero, drawScale, SpriteEffects.None, 0);
         }
@@ -185,6 +212,8 @@ namespace UILayout
                 return;
 
             Vector2 drawScale = new Vector2((right - left) / source.Width, (bottom - top) / source.Height);
+
+            lastTexture = texture;
 
             spriteBatch.Draw(texture, new Vector2(left, top), source, color, 0, Vector2.Zero, drawScale,
                 SpriteEffects.None, 0);
@@ -254,13 +283,20 @@ namespace UILayout
         public void DrawImage(UIImage image, float x, float y, in UIColor color, float rotation,
             in System.Numerics.Vector2 origin, float scale)
         {
+            lastTexture = image.Texture;
+
             spriteBatch.Draw(image.Texture, new Vector2(x, y), Source(image), color.NativeColor, rotation,
                 new Vector2(origin.X, origin.Y), scale / image.Density, SpriteEffects.None, 0);
         }
 
         public void DrawRectangle(in RectF rectangle, in UIColor color)
         {
-            DrawInto(SingleWhitePixelImage.Texture, rectangle, Source(SingleWhitePixelImage), color.NativeColor);
+            UIImage whitePixel;
+
+            if ((lastTexture == null) || !whitePixels.TryGetValue(lastTexture, out whitePixel))
+                whitePixel = SingleWhitePixelImage;
+
+            DrawInto(whitePixel.Texture, rectangle, Source(whitePixel), color.NativeColor);
         }
 
         public void DrawText(ReadOnlySpan<char> text, UIFont font, float x, float y, in UIColor color)

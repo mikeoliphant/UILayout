@@ -187,28 +187,70 @@ namespace ImageSheetProcessor
             imageSheet = new ImageManifestSheet();
         }
 
+        const string WhitePixelName = ImageManifest.WhitePixelName;
+
+        // At least one pixel of white around the white pixel, so a stretched draw of it with linear sampling stays white.
+        int WhitePixelGutter => Math.Max(ImageGutterSize, 1);
+
+        // Every sheet starts with a white pixel: the MonoGame backend draws plain rectangles with the one on the sheet
+        // it last drew from, so they don't break the sprite batch.
+        void AddWhitePixel(MaxRectsBinPack binPack, ProcImage outBitmap, ImageManifestSheet sheet)
+        {
+            int gutter = WhitePixelGutter;
+            int size = 1 + (gutter * 2);
+
+            Rectangle outRect = binPack.Insert(size, size, MaxRectsBinPack.FreeRectChoiceHeuristic.RectContactPointRule);
+
+            for (int y = outRect.Y; y < outRect.Bottom; y++)
+            {
+                for (int x = outRect.X; x < outRect.Right; x++)
+                {
+                    outBitmap.SetPixel(x, y, UIColor.White);
+                }
+            }
+
+            sheet.Images.Add(new ImageManifestSheetImage
+            {
+                ImageName = WhitePixelName,
+                XOffset = outRect.X + gutter,
+                YOffset = outRect.Y + gutter,
+                Width = 1,
+                Height = 1
+            });
+        }
+
         public void EndSpriteSheetGroup()
         {
             int sheetNum = 0;
 
             MaxRectsBinPack binPack = new MaxRectsBinPack(MaxImageSheetSize, MaxImageSheetSize, false);
 
+            // Each sheet has its own white pixel, so one an app added itself isn't needed
             List<string> images = new List<string>(imageSheetGroupImages.Keys);
+
+            if (images.RemoveAll(image => Path.GetFileNameWithoutExtension(image) == WhitePixelName) > 0)
+            {
+                Console.WriteLine("Warning: " + imageSheetGroupName + ": \"" + WhitePixelName + "\" is added to every " +
+                    "sheet; remove Add(\"" + WhitePixelName + "\")");
+            }
 
             ProcImage outBitmap = new (MaxImageSheetSize, MaxImageSheetSize);
 
             images.Sort(delegate (string s1, string s2) { return Math.Max(imageSheetGroupImages[s2].Image.ImageHeight, imageSheetGroupImages[s2].Image.ImageWidth).
                 CompareTo(Math.Max(imageSheetGroupImages[s1].Image.ImageHeight, imageSheetGroupImages[s1].Image.ImageWidth)); });
 
+            AddWhitePixel(binPack, outBitmap, imageSheet);
+
             do
             {
-                string filename;
-                ImageSheetEntry imageBitmap;
-                Rectangle outRect;
+                string filename = null;
+                ImageSheetEntry imageBitmap = null;
+                Rectangle outRect = Rectangle.Empty;
 
                 int pos = 0;
 
-                do
+                // (No images left only in a group of just the white pixel: the sheet holds it alone.)
+                while (pos < images.Count)
                 {
                     filename = images[pos];
 
@@ -221,7 +263,6 @@ namespace ImageSheetProcessor
 
                     pos++;
                 }
-                while (pos < images.Count);
 
                 if (outRect.Height > 0)
                 {
@@ -273,6 +314,9 @@ namespace ImageSheetProcessor
 
                     outBitmap = new (MaxImageSheetSize, MaxImageSheetSize);
                     imageSheet = new ImageManifestSheet();
+
+                    if (images.Count > 0)
+                        AddWhitePixel(binPack, outBitmap, imageSheet);
                 }
             }
             while (images.Count > 0);
@@ -360,8 +404,15 @@ namespace ImageSheetProcessor
                 int gutterWidth = ImageGutterSize;
                 int gutterHeight = ImageGutterSize;
 
-                if (sprite.Width == width)
+                if (sprite.ImageName == WhitePixelName)
+                {
+                    gutterWidth = WhitePixelGutter;
+                    gutterHeight = WhitePixelGutter;
+                }
+                else if (sprite.Width == width)
+                {
                     gutterWidth = 0;
+                }
 
                 Rectangle outRect = binPack.Insert(sprite.Width + (gutterWidth * 2), sprite.Height + (gutterHeight * 2), MaxRectsBinPack.FreeRectChoiceHeuristic.RectContactPointRule);
 

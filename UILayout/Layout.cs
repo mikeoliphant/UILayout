@@ -159,6 +159,14 @@ namespace UILayout
             return images[name];
         }
 
+        /// <summary>
+        /// A sheet's white pixel (<see cref="ImageManifest.WhitePixelName"/>), as its manifest loads. Backends that draw
+        /// rectangles from textures use it.
+        /// </summary>
+        protected internal virtual void AddSheetWhitePixel(UIImage image)
+        {
+        }
+
         public UIImage GetImage(string name)
         {
             return images[name];
