@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="10" height="6" viewBox="0 0 10 6">
-  <!-- A drop-down's arrow. -->
-  <path d="M 0.5 0.5 L 5 6 L 9.5 0.5 Z" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8" viewBox="0 0 12 8">
+  <!-- A drop-down's arrow. 12 x 8 units (multiples of 4: whole pixels at every density), the flat edge on a
+       whole unit so it's crisp at 1x and 2x, the point at the far edge so it looks centered. -->
+  <path d="M 0.5 1 L 6 8 L 11.5 1 Z" fill="#ffffff"/>
 </svg>
