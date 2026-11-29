@@ -384,6 +384,11 @@ internal unsafe class Win32Window : NativeWindow
         SetWindowLongPtrW(hwnd, GWL_STYLE, (nint)style);
         SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, ownerHwnd);
 
+        // Hidden from the compositor until its content has drawn at its new size (Exposed, below): a new top-level
+        // window otherwise shows its empty surface (white) for a moment.
+        int cloak = 1;
+        DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, &cloak, sizeof(int));
+
         detached = true;
         detachedOwner = ownerHwnd;
         movedByUser = false;
@@ -414,6 +419,13 @@ internal unsafe class Win32Window : NativeWindow
         MoveOntoWorkArea(ownerHwnd, ref target);
 
         SetWindowPos(hwnd, HWND_TOP, window.Left + target.Left - visible.Left, window.Top + target.Top - visible.Top, 0, 0, SWP_NOSIZE);
+
+        // The content draws, the compositor takes the frame, then the window shows
+        RaiseExposed();
+        DwmFlush();
+
+        cloak = 0;
+        DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, &cloak, sizeof(int));
 
         SetForegroundWindow(hwnd);
 

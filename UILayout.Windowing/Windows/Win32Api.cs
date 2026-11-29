@@ -113,9 +113,11 @@ internal static unsafe class Win32Api
     private const string User32 = "user32.dll";
 
     // The frame as drawn, without the invisible resize borders.
-    public const uint DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+    public const uint DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAK = 13;
 
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(nint hwnd, uint attribute, void* value, uint size);
+    [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(nint hwnd, uint attribute, void* value, uint size);
+    [DllImport("dwmapi.dll")] public static extern int DwmFlush();
 
     [DllImport(User32, SetLastError = true)] public static extern ushort RegisterClassExW(WNDCLASSEXW* wc);
     [DllImport(User32, SetLastError = true)]
