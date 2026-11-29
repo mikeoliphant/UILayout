@@ -117,13 +117,6 @@ public abstract class NativeWindow : IDisposable
     /// <summary>Where a detached window is, as for <see cref="Detach"/>, if the user moved it; otherwise false.</summary>
     public abstract bool TryGetDetachedPosition(out int x, out int y);
 
-    /// <summary>
-    /// Gives a detached window another owner (null: the parent's top-level window, the default of <see cref="Detach"/>),
-    /// for example the window that's in front now: a child window that went fullscreen, or back from it. The window
-    /// stays where it is. <see cref="TryGetDetachedPosition"/> is from the new owner after this.
-    /// </summary>
-    public abstract void SetDetachedOwner(NativeWindow? owner);
-
     /// <summary>Puts a detached window back into its parent at (x, y) in the parent's client area, at its size.</summary>
     public abstract void Attach(int x, int y);
 

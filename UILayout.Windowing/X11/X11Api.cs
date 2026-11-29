@@ -31,10 +31,9 @@ internal static unsafe class X11Api
     public const int RevertToPointerRoot = 1, RevertToParent = 2;
     public const int InputOutput = 1;
     public const int PropModeReplace = 0;
-    public const long USPosition = 1 << 0, USSize = 1 << 1, PPosition = 1 << 2, PMinSize = 1 << 4, PMaxSize = 1 << 5,
-        PWinGravity = 1 << 9;
+    public const long USPosition = 1 << 0, PPosition = 1 << 2, PMinSize = 1 << 4, PMaxSize = 1 << 5, PWinGravity = 1 << 9;
     public const int StaticGravity = 10;
-    public const nuint XA_ATOM = 4, XA_CARDINAL = 6;
+    public const nuint XA_CARDINAL = 6;
 
     /// <summary>XEvent: a union of 24 longs. Fields are read at their offsets in the event structure of each type.</summary>
     [StructLayout(LayoutKind.Explicit, Size = 192)]
@@ -104,8 +103,6 @@ internal static unsafe class X11Api
         [FieldOffset(0)] public long Flags;
         [FieldOffset(8)] public int X;
         [FieldOffset(12)] public int Y;
-        [FieldOffset(16)] public int Width;
-        [FieldOffset(20)] public int Height;
         [FieldOffset(24)] public int MinWidth;
         [FieldOffset(28)] public int MinHeight;
         [FieldOffset(32)] public int MaxWidth;
@@ -151,7 +148,6 @@ internal static unsafe class X11Api
     [DllImport(X11)] public static extern int XDestroyWindow(nint display, nuint window);
     [DllImport(X11)] public static extern int XMapWindow(nint display, nuint window);
     [DllImport(X11)] public static extern int XMapRaised(nint display, nuint window);
-    [DllImport(X11)] public static extern int XRaiseWindow(nint display, nuint window);
     [DllImport(X11)] public static extern int XUnmapWindow(nint display, nuint window);
     [DllImport(X11)] public static extern int XResizeWindow(nint display, nuint window, uint width, uint height);
     [DllImport(X11)] public static extern int XMoveWindow(nint display, nuint window, int x, int y);
