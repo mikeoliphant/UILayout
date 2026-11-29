@@ -22,10 +22,9 @@ namespace UILayout
         int selected = -1;
 
         // The open list, kept for the next opening (built again when the items or the font change), with the wrapper
-        // placing it and the action closing it, so opening allocates nothing once it has been opened
+        // placing it (whose close action the list is given), so opening allocates nothing once it has been opened
         DropDownList list;
         ContextUIElementWrapper listWrapper;
-        Action closeList;
 
         public DropDown()
         {
@@ -157,9 +156,15 @@ namespace UILayout
             Layout.Current.AddDirtyRect(ContentBounds);
         }
 
-        bool IsOpen
+        // Whether its list is shown: set as the list opens and closes (however it closes: chosen, Escape, a click
+        // outside it)
+        bool isOpen;
+
+        void SetOpen(bool open)
         {
-            get { return (list != null) && (Layout.Current.ActiveUIElement is UIElementWrapper wrapper) && (wrapper.Child == list); }
+            isOpen = open;
+
+            UpdateColors();
         }
 
         public override void HandleInput(InputManager inputManager)
@@ -189,7 +194,7 @@ namespace UILayout
         {
             UITheme theme = Layout.Current.Theme;
 
-            frame.BorderColor = (IsMouseOver || IsOpen) ? theme.Accent : theme.Border;
+            frame.BorderColor = (IsMouseOver || isOpen) ? theme.Accent : theme.Border;
         }
 
         public override bool HandleTouch(in Touch touch)
@@ -209,15 +214,11 @@ namespace UILayout
             {
                 list = new DropDownList(this);
 
+                // At least as wide as the drop-down
                 if (listWrapper == null)
-                {
-                    listWrapper = new ContextUIElementWrapper(RectF.Empty);
-
-                    closeList = delegate { Layout.Current.ClosePopup(listWrapper); };
-                }
+                    listWrapper = new ContextUIElementWrapper(RectF.Empty) { MinWidthFromAnchor = true };
 
                 listWrapper.Child = list;
-                list.CloseAction = closeList;
             }
 
             list.Prepare();
@@ -274,7 +275,8 @@ namespace UILayout
 
                 // Placed by the popup at its top left. Not Absolute: an Absolute element reports no size to its parent, so
                 // the popup couldn't move it above the drop-down when it doesn't fit below, or find what's under the mouse.
-                HorizontalAlignment = EHorizontalAlignment.Left;
+                // Stretched across: it takes the drop-down's width when its items are narrower (MinWidthFromAnchor).
+                HorizontalAlignment = EHorizontalAlignment.Stretch;
                 VerticalAlignment = EVerticalAlignment.Top;
                 SetPopupStyle();
 
@@ -310,6 +312,12 @@ namespace UILayout
 
             public void Opened()
             {
+                owner.SetOpen(true);
+            }
+
+            public void Closed()
+            {
+                owner.SetOpen(false);
             }
 
             /// <summary>The rows it was built with (the items it shows at once).</summary>
@@ -321,9 +329,9 @@ namespace UILayout
             /// <summary>Brings it up to date for an opening: its width, the chosen item in view.</summary>
             public void Prepare()
             {
-                // At least as wide as the drop-down, and as the widest item, but no wider than the layout (items
-                // that don't fit are cut short with "...").
-                float width = owner.ContentBounds.Width;
+                // As wide as the widest item, but no wider than the layout (items that don't fit are cut short with
+                // "..."). The popup makes it at least as wide as the drop-down.
+                float width = 0;
 
                 foreach (var item in owner.items)
                 {

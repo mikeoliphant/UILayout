@@ -8,10 +8,20 @@ using System.Threading.Tasks;
 
 namespace UILayout
 {
+    /// <summary>
+    /// A popup that wants to know it's shown and closed. However it's shown (<see cref="Layout.ShowPopup(UIElement)"/>,
+    /// light dismiss or at an anchor), it's given its <see cref="CloseAction"/> and told <see cref="Opened"/> once laid
+    /// out; however it closes (its close action, a click outside it, <see cref="Layout.ClosePopup"/>), it's told
+    /// <see cref="Closed"/>, after it has left the popups.
+    /// </summary>
     public interface IPopup
     {
         Action CloseAction { get; set; }
         void Opened();
+
+        void Closed()
+        {
+        }
     }
 
     /// <summary>
@@ -44,6 +54,14 @@ namespace UILayout
             if (Content is IPopup)
             {
                 (Content as IPopup).Opened();
+            }
+        }
+
+        public void Closed()
+        {
+            if (Content is IPopup)
+            {
+                (Content as IPopup).Closed();
             }
         }
     }
@@ -635,7 +653,12 @@ namespace UILayout
 
             popup.SetBounds(Bounds, null);
 
-            if (popup is IPopup)
+            if (popup is LightDismissWrapper wrapper)
+            {
+                // A wrapper made by its owner (kept to show again): the popup in it is told, as when ShowPopup wraps it
+                PopupShown(wrapper);
+            }
+            else if (popup is IPopup)
             {
                 (popup as IPopup).CloseAction = CloseActionFor(popup);
 
@@ -643,6 +666,17 @@ namespace UILayout
             }
 
             AddDirtyRect(PopupArea(popup));
+        }
+
+        // The popup in the wrapper, shown: it closes with the wrapper, and is told it's open
+        static void PopupShown(LightDismissWrapper wrapper)
+        {
+            if (wrapper.Child is IPopup popup)
+            {
+                popup.CloseAction = wrapper.CloseAction;
+
+                popup.Opened();
+            }
         }
 
         /// <summary>
@@ -704,10 +738,7 @@ namespace UILayout
 
             wrapper.SetBounds(Bounds, null);
 
-            if (popup is IPopup)
-            {
-                (popup as IPopup).CloseAction = delegate { ClosePopup(wrapper); };
-            }
+            PopupShown(wrapper);
 
             AddDirtyRect(popup.layoutBounds);
         }
@@ -814,7 +845,10 @@ namespace UILayout
 #endif
         }
 
-        /// <summary>Closes the popup: the element given to ShowPopup (also when it was shown in a wrapper).</summary>
+        /// <summary>
+        /// Closes the popup: the element given to ShowPopup (also when it was shown in a wrapper). An
+        /// <see cref="IPopup"/> is told (<see cref="IPopup.Closed"/>). Nothing happens if it isn't shown.
+        /// </summary>
         public void ClosePopup(UIElement popup)
         {
             // Keys don't go on to an element in the closed popup
@@ -836,9 +870,16 @@ namespace UILayout
                 }
             }
 
-            popupStack.Remove(shown);
+            if (!popupStack.Remove(shown))
+                return;
 
             AddDirtyRect(PopupArea(shown));
+
+            // The popup itself, not the wrapper showing it
+            UIElement closed = (shown is LightDismissWrapper shownWrapper) ? shownWrapper.Child : shown;
+
+            if (closed is IPopup closedPopup)
+                closedPopup.Closed();
         }
 
         public void GetKeyboardInput(string title, string defaultText, Action<string, object> callback, object userData)
@@ -864,6 +905,23 @@ namespace UILayout
         {
             HorizontalAlignment = EHorizontalAlignment.Stretch;
             VerticalAlignment = EVerticalAlignment.Stretch;
+        }
+
+        Action closeAction;
+
+        /// <summary>
+        /// Closes this wrapper (and so the popup in it): the popup's <see cref="IPopup.CloseAction"/>. Made once, so a
+        /// wrapper shown again allocates nothing.
+        /// </summary>
+        public Action CloseAction
+        {
+            get
+            {
+                if (closeAction == null)
+                    closeAction = delegate { Layout.Current.ClosePopup(this); };
+
+                return closeAction;
+            }
         }
 
         public override bool HandleTouch(in Touch touch)
@@ -936,6 +994,13 @@ namespace UILayout
             }
         }
 
+        /// <summary>
+        /// Anchored to bounds: the child gets at least the anchor's width (a drop-down's list, as wide as the
+        /// drop-down). The child takes it if it stretches across (HorizontalAlignment Stretch); its own size (its
+        /// content, or DesiredWidth) still counts when it's wider.
+        /// </summary>
+        public bool MinWidthFromAnchor { get; set; }
+
         public override void SetBounds(in RectF bounds, UIElement parent)
         {
             float horizontalOffset = anchorBounds.X - bounds.X;
@@ -943,7 +1008,16 @@ namespace UILayout
 
             float width, height;
 
+            // The child's size (DesiredWidth here is the room this wrapper gave it last time: not counted)
+            DesiredWidth = 0;
+
             base.GetContentSize(out width, out height);
+
+            if (anchoredToBounds && MinWidthFromAnchor)
+                width = Math.Min(Math.Max(width, anchorBounds.Width), bounds.Width);
+
+            // The room the child is given (Absolute: this wrapper's size is its content's, or this)
+            DesiredWidth = width;
 
             if ((horizontalOffset + width) > bounds.Width)
             {
