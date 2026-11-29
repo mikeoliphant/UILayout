@@ -6,23 +6,11 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-	  <Content Remove="C:\Users\oliph\.nuget\packages\sharpfont.dependencies\2.6.0\build\..\bin\msvc10\x86\freetype6.dll" />
-	</ItemGroup>
-
-	<ItemGroup>
-	  <None Remove="freetype6.dll" />
-	</ItemGroup>
-
-	<ItemGroup>
-	  <Content Include="freetype6.dll">
-	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-	  </Content>
-	</ItemGroup>
-
-	<ItemGroup>
+		<!-- FreeType for the fonts: bundled for Windows, Linux x64 and macOS; on Linux arm64 the system's
+		     libfreetype.so.6 (FreeTypeFace) -->
+		<PackageReference Include="FreeTypeSharp" Version="3.1.0" />
 		<PackageReference Include="SkiaSharp" Version="4.157.0" />
 		<PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.157.0" />
-		<PackageReference Include="SpaceWizards.SharpFont" Version="1.0.2" />
 		<PackageReference Include="StbImageSharp" Version="2.30.15" />
 		<PackageReference Include="StbImageWriteSharp" Version="1.16.7" />
 		<PackageReference Include="Svg.Skia" Version="5.2.4" />

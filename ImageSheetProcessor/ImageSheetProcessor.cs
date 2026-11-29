@@ -6,7 +6,6 @@ using Svg.Skia;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Xml.Serialization;
-using SharpFont;
 using UILayout;
 
 namespace ImageSheetProcessor
@@ -629,20 +628,21 @@ namespace ImageSheetProcessor
 
         public void AddFont(string name, string fontPath, float emSize, UInt16 minChar, UInt16 maxChar, int glphsPerLine)
         {
-            Library library = new();
+            AddFont(name, File.ReadAllBytes(fontPath), emSize, minChar, maxChar, glphsPerLine);
+        }
 
-            Face face = library.NewFace(fontPath, 0);
+        public void AddFont(string name, byte[] fontData, float emSize, UInt16 minChar, UInt16 maxChar, int glphsPerLine)
+        {
+            using FreeTypeFace face = new FreeTypeFace(fontData);
 
-            //face.SetCharSize(0, 62, 96, 96);
-
-            face.SetPixelSizes(0, (uint)Math.Round((emSize * 96.0f) / 72.0f));
+            face.SetPixelSize((uint)Math.Round((emSize * 96.0f) / 72.0f));
 
             string destFile = Path.Combine(DestPath, name) + ".png";
 
             SpriteFontDefinition fontEntry = new SpriteFontDefinition();
 
             fontEntry.Name = name;
-            fontEntry.LineHeight = (int)face.Size.Metrics.Height;
+            fontEntry.LineHeight = face.LineHeight;
 
             var ascentDescent = GetMaxDescent(face, minChar, maxChar);
 
@@ -654,13 +654,23 @@ namespace ImageSheetProcessor
 
                 for (UInt16 kern1 = minChar; kern1 <= maxChar; kern1++)
                 {
+                    uint glyph1 = face.GetGlyphIndex((char)kern1);
+
+                    if (glyph1 == 0)
+                        continue;
+
                     for (UInt16 kern2 = 0; kern2 <= maxChar; kern2++)
                     {
-                        float kern = (float)face.GetKerning(kern1, kern2, KerningMode.Default).X;
+                        uint glyph2 = face.GetGlyphIndex((char)kern2);
+
+                        if (glyph2 == 0)
+                            continue;
+
+                        int kern = face.GetKerning(glyph1, glyph2);
 
                         if (kern != 0)
                         {
-                            fontEntry.KernPairs.Add(new SpriteFontKernPair { Ch1 = kern1, Ch2 = kern2, Kern = (int)kern });
+                            fontEntry.KernPairs.Add(new SpriteFontKernPair { Ch1 = kern1, Ch2 = kern2, Kern = kern });
                         }
                     }
                 }
@@ -733,26 +743,26 @@ namespace ImageSheetProcessor
             SaveAndManifest(bitmap, destFile);
         }
 
-        (int MaxAscent, int MaxDescent) GetMaxDescent(Face face, UInt16 minChar, UInt16 maxChar)
+        (int MaxAscent, int MaxDescent) GetMaxDescent(FreeTypeFace face, UInt16 minChar, UInt16 maxChar)
         {
             int maxDescent = 0;
             int maxAscent = 0;
 
             for (char ch = (char)minChar; ch < maxChar; ch++)
             {
-                uint glyphIndex = face.GetCharIndex(ch);
+                uint glyphIndex = face.GetGlyphIndex(ch);
 
                 if (glyphIndex == 0)
                     continue;    // no glyph
 
-                face.LoadGlyph(glyphIndex, LoadFlags.Default, LoadTarget.Normal);
+                FreeTypeGlyphMetrics metrics = face.LoadGlyph(glyphIndex);
 
-                int descent = (int)face.Glyph.Metrics.Height - (int)face.Glyph.Metrics.HorizontalBearingY;
+                int descent = metrics.Height - metrics.BearingY;
 
                 if (descent > maxDescent)
                     maxDescent = descent;
 
-                int ascent = (int)face.Glyph.Metrics.HorizontalBearingY;
+                int ascent = metrics.BearingY;
 
                 if (ascent > maxAscent)
                     maxAscent = ascent;
@@ -761,40 +771,26 @@ namespace ImageSheetProcessor
             return (maxAscent, maxDescent);
         }
 
-        ProcImage RasterizeCharacter(char ch, Face face, int maxHeight, int maxDescent)
+        ProcImage RasterizeCharacter(char ch, FreeTypeFace face, int maxHeight, int maxDescent)
         {
-            uint glyphIndex = face.GetCharIndex(ch);
+            uint glyphIndex = face.GetGlyphIndex(ch);
 
             if (glyphIndex == 0)
                 return null;    // no glyph
 
-            face.LoadGlyph(glyphIndex, LoadFlags.Default, LoadTarget.Normal);
-            face.Glyph.RenderGlyph(RenderMode.Normal);
+            FreeTypeGlyphMetrics metrics = face.LoadGlyph(glyphIndex);
 
-            int width = (int)face.Glyph.Metrics.Width;
-            int height = (int)face.Glyph.Metrics.Height;
+            FreeTypeGlyphBitmap glyph = face.RenderGlyph();
 
-            if (face.Glyph.Bitmap.PixelMode == PixelMode.Mono)
+            int yOffset = maxHeight - maxDescent - glyph.Top;
+
+            ProcImage bitmap = new(metrics.Advance, maxHeight);
+
+            for (int y = 0; y < glyph.Height; y++)
             {
-                throw new InvalidDataException("Mono fonts not supported");
-            }
-
-            int yOffset = maxHeight - maxDescent - face.Glyph.BitmapTop;
-
-            ProcImage bitmap = new((int)face.Glyph.Metrics.HorizontalAdvance, maxHeight);
-
-            if ((width > 0) && (height > 0))
-            {
-                byte[] buffer = face.Glyph.Bitmap.BufferData;
-
-                int bufPos = 0;
-
-                for (int y = 0; y < height; y++)
+                for (int x = 0; x < glyph.Width; x++)
                 {
-                    for (int x = 0; x < width; x++)
-                    {
-                        bitmap.SetPixel(x + face.Glyph.BitmapLeft, y + yOffset, new UIColor((byte)255, (byte)255, (byte)255, buffer[bufPos++]));
-                    }
+                    bitmap.SetPixel(x + glyph.Left, y + yOffset, new UIColor((byte)255, (byte)255, (byte)255, glyph.Coverage[(y * glyph.Pitch) + x]));
                 }
             }
 
