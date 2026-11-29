@@ -241,11 +241,17 @@ namespace UILayout
         }
 
         /// <summary>
-        /// The open list: an <see cref="Frame"/> with the accent border, holding a row per visible item. The row
-        /// under the mouse has the active background; the chosen item's text is in the accent color. Scrolls with the
-        /// mouse wheel when there are more items than it shows, with the theme's scroll thumb at the right showing
-        /// where.
+        /// The open list: an <see cref="Frame"/> with the accent border, holding a row per visible item. The
+        /// highlighted item's row has the active background; the chosen item's text is in the accent color. Scrolls
+        /// with the mouse wheel when there are more items than it shows, with the theme's scroll thumb at the right
+        /// showing where.
         /// </summary>
+        /// <remarks>
+        /// The highlight starts on the chosen item and follows the mouse when it moves over a row. Keys: Up and Down
+        /// (repeating), Page Up and Page Down, Home and End move the highlight, scrolling it into view; Enter chooses
+        /// the highlighted item; Escape closes the list. Escape and the Page, Home and End keys are read directly,
+        /// without key mappings, so a plugin editor doesn't claim them from its host while no list is open.
+        /// </remarks>
         class DropDownList : Frame, IPopup
         {
             const float RowPadY = 4;
@@ -257,6 +263,8 @@ namespace UILayout
             Dock content;
             float rowHeight;
             int top;
+            int highlighted;
+            Vector2 lastMousePosition;
 
             public DropDownList(DropDown<T> owner)
             {
@@ -326,8 +334,10 @@ namespace UILayout
 
                 DesiredWidth = Math.Min(width, Layout.Current.Bounds.Width);
 
-                // Opens with the chosen item in view.
+                // Opens with the chosen item in view and highlighted. The mouse only moves the highlight once it moves.
                 top = Math.Clamp(owner.selected - (Shown / 2), 0, owner.items.Count - Shown);
+                highlighted = owner.selected;
+                lastMousePosition = Layout.Current.InputManager.MousePosition;
 
                 ShowRows();
             }
@@ -359,16 +369,76 @@ namespace UILayout
                 }
 
                 content.UpdateContentLayout();
+
+                ShowHighlight();
+            }
+
+            // The highlighted item's row gets the active background. Setting a background doesn't mark it dirty, so
+            // the list is redrawn.
+            void ShowHighlight()
+            {
+                UITheme theme = Layout.Current.Theme;
+
+                for (int i = 0; i < rows.Count; i++)
+                    rows[i].BackgroundColor = ((top + i) == highlighted) ? theme.Active : UIColor.Transparent;
+
+                Layout.Current.AddDirtyRect(LayoutBounds);
+            }
+
+            void Highlight(int index, bool scrollIntoView)
+            {
+                if (scrollIntoView)
+                {
+                    int newTop = top;
+
+                    if (index < top)
+                        newTop = index;
+                    else if (index >= (top + Shown))
+                        newTop = index - Shown + 1;
+
+                    if (newTop != top)
+                    {
+                        top = newTop;
+                        highlighted = index;
+
+                        ShowRows();
+
+                        return;
+                    }
+                }
+
+                if (index == highlighted)
+                    return;
+
+                highlighted = index;
+
+                ShowHighlight();
             }
 
             public override void HandleInput(InputManager inputManager)
             {
                 base.HandleInput(inputManager);
 
-                UITheme theme = Layout.Current.Theme;
+                if (inputManager.WasPressed(InputKey.Escape))
+                {
+                    if (CloseAction != null)
+                        CloseAction();
 
-                foreach (Row row in rows)
-                    row.BackgroundColor = row.IsMouseOver ? theme.Active : UIColor.Transparent;
+                    return;
+                }
+
+                if (inputManager.WasPressed("Enter"))
+                {
+                    ChooseItem(highlighted);
+
+                    return;
+                }
+
+                // The row under the mouse is highlighted once the mouse moves, or the wheel scrolls another item under it
+                Vector2 mousePosition = inputManager.MousePosition;
+                bool followMouse = mousePosition != lastMousePosition;
+
+                lastMousePosition = mousePosition;
 
                 int wheel = inputManager.MouseWheelDelta;
 
@@ -381,19 +451,66 @@ namespace UILayout
                         top = newTop;
 
                         ShowRows();
+
+                        followMouse = true;
                     }
                 }
+
+                if (followMouse)
+                {
+                    for (int i = 0; i < rows.Count; i++)
+                    {
+                        if (rows[i].IsMouseOver)
+                            Highlight(top + i, scrollIntoView: false);
+                    }
+                }
+
+                int? target = KeyTarget(inputManager);
+
+                if (target != null)
+                    Highlight(Math.Clamp(target.Value, 0, owner.items.Count - 1), scrollIntoView: true);
+            }
+
+            // Where a key moves the highlight to (unclamped), or null for no key
+            int? KeyTarget(InputManager inputManager)
+            {
+                int page = Math.Max(1, Shown - 1);
+
+                if (inputManager.WasPressed("UpArrow"))
+                    return highlighted - 1;
+
+                if (inputManager.WasPressed("DownArrow"))
+                    return highlighted + 1;
+
+                if (inputManager.WasPressed(InputKey.PageUp))
+                    return highlighted - page;
+
+                if (inputManager.WasPressed(InputKey.PageDown))
+                    return highlighted + page;
+
+                if (inputManager.WasPressed(InputKey.Home))
+                    return 0;
+
+                if (inputManager.WasPressed(InputKey.End))
+                    return owner.items.Count - 1;
+
+                return null;
             }
 
             void Choose(int row)
             {
+                ChooseItem(top + row);
+            }
+
+            void ChooseItem(int index)
+            {
                 if (CloseAction != null)
                     CloseAction();
 
-                owner.Choose(top + row);
+                owner.Choose(index);
             }
 
-            /// <summary>One item's row: its text, with the active background when the mouse is over it.</summary>
+            /// <summary>One item's row: its text, with the active background when its item is highlighted.</summary>
             class Row : UIElementWrapper
             {
                 public const float TextMarginX = 5;
@@ -420,12 +537,6 @@ namespace UILayout
                 }
 
                 public FittedTextBlock Text { get; private set; }
-
-                // Its background changes (the list sets it, in its input after this): redrawn
-                public override void HandleMouseOverChanged(bool isOver, in Vector2 lastPosition, in Vector2 position)
-                {
-                    Layout.Current.AddDirtyRect(LayoutBounds);
-                }
 
                 public override bool HandleTouch(in Touch touch)
                 {
