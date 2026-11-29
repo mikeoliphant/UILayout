@@ -1,8 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
-using SkiaSharp;
-using Svg.Skia;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Xml.Serialization;
@@ -22,13 +20,23 @@ namespace ImageSheetProcessor
         {
             using (Stream pngStream = File.OpenRead(imageFileName))
             {
-                var image = StbImageSharp.ImageResult.FromStream(pngStream, StbImageSharp.ColorComponents.RedGreenBlueAlpha);
-
-                this.imageWidth = image.Width;
-                this.imageHeight = image.Height;
-
-                canvasData = MemoryMarshal.Cast<byte, UIColor>(image.Data).ToArray();
+                Load(pngStream);
             }
+        }
+
+        public ProcImage(Stream imageStream)
+        {
+            Load(imageStream);
+        }
+
+        void Load(Stream imageStream)
+        {
+            var image = StbImageSharp.ImageResult.FromStream(imageStream, StbImageSharp.ColorComponents.RedGreenBlueAlpha);
+
+            this.imageWidth = image.Width;
+            this.imageHeight = image.Height;
+
+            canvasData = MemoryMarshal.Cast<byte, UIColor>(image.Data).ToArray();
         }
 
         public ProcImage(int imageWidth, int imageHeight)
@@ -49,6 +57,13 @@ namespace ImageSheetProcessor
     {
         public ProcImage Image { get; set; }
         public string NamePrefix { get; set; }
+        public string FileName { get; set; }
+
+        /// <summary>The image's name in the manifest: the file name without extension, after the prefix.</summary>
+        public string Name
+        {
+            get { return (NamePrefix ?? "") + Path.GetFileNameWithoutExtension(FileName); }
+        }
     }
 
     public class ImageSheetProcessor
@@ -186,271 +201,19 @@ namespace ImageSheetProcessor
             imageSheet = new ImageManifestSheet();
         }
 
-        const string WhitePixelName = ImageManifest.WhitePixelName;
-
-        // At least one pixel of white around the white pixel, so a stretched draw of it with linear sampling stays white.
-        int WhitePixelGutter => Math.Max(ImageGutterSize, 1);
-
-        // Every sheet starts with a white pixel: the MonoGame backend draws plain rectangles with the one on the sheet
-        // it last drew from, so they don't break the sprite batch.
-        void AddWhitePixel(MaxRectsBinPack binPack, ProcImage outBitmap, ImageManifestSheet sheet)
-        {
-            int gutter = WhitePixelGutter;
-            int size = 1 + (gutter * 2);
-
-            Rectangle outRect = binPack.Insert(size, size, MaxRectsBinPack.FreeRectChoiceHeuristic.RectContactPointRule);
-
-            for (int y = outRect.Y; y < outRect.Bottom; y++)
-            {
-                for (int x = outRect.X; x < outRect.Right; x++)
-                {
-                    outBitmap.SetPixel(x, y, UIColor.White);
-                }
-            }
-
-            sheet.Images.Add(new ImageManifestSheetImage
-            {
-                ImageName = WhitePixelName,
-                XOffset = outRect.X + gutter,
-                YOffset = outRect.Y + gutter,
-                Width = 1,
-                Height = 1
-            });
-        }
-
         public void EndSpriteSheetGroup()
         {
-            int sheetNum = 0;
+            List<SheetImage> images = new List<SheetImage>();
 
-            MaxRectsBinPack binPack = new MaxRectsBinPack(MaxImageSheetSize, MaxImageSheetSize, false);
+            foreach (ImageSheetEntry entry in imageSheetGroupImages.Values)
+                images.Add(new SheetImage { Name = entry.Name, Image = entry.Image });
 
-            // Each sheet has its own white pixel, so one an app added itself isn't needed
-            List<string> images = new List<string>(imageSheetGroupImages.Keys);
+            SheetPacker packer = new SheetPacker { MaxSheetSize = MaxImageSheetSize, GutterSize = ImageGutterSize };
 
-            if (images.RemoveAll(image => Path.GetFileNameWithoutExtension(image) == WhitePixelName) > 0)
-            {
-                Console.WriteLine("Warning: " + imageSheetGroupName + ": \"" + WhitePixelName + "\" is added to every " +
-                    "sheet; remove Add(\"" + WhitePixelName + "\")");
-            }
-
-            ProcImage outBitmap = new (MaxImageSheetSize, MaxImageSheetSize);
-
-            images.Sort(delegate (string s1, string s2) { return Math.Max(imageSheetGroupImages[s2].Image.ImageHeight, imageSheetGroupImages[s2].Image.ImageWidth).
-                CompareTo(Math.Max(imageSheetGroupImages[s1].Image.ImageHeight, imageSheetGroupImages[s1].Image.ImageWidth)); });
-
-            AddWhitePixel(binPack, outBitmap, imageSheet);
-
-            do
-            {
-                string filename = null;
-                ImageSheetEntry imageBitmap = null;
-                Rectangle outRect = Rectangle.Empty;
-
-                int pos = 0;
-
-                // (No images left only in a group of just the white pixel: the sheet holds it alone.)
-                while (pos < images.Count)
-                {
-                    filename = images[pos];
-
-                    imageBitmap = imageSheetGroupImages[filename];
-
-                    outRect = binPack.Insert(imageBitmap.Image.ImageWidth + (ImageGutterSize * 2), imageBitmap.Image.ImageHeight + (ImageGutterSize * 2), MaxRectsBinPack.FreeRectChoiceHeuristic.RectContactPointRule);
-
-                    if (outRect.Height > 0)
-                        break;
-
-                    pos++;
-                }
-
-                if (outRect.Height > 0)
-                {
-                    DrawImageWithGutter(imageBitmap.Image, outBitmap, outRect);
-
-                    outRect.X += ImageGutterSize;
-                    outRect.Y += ImageGutterSize;
-                    outRect.Width -= (ImageGutterSize * 2);
-                    outRect.Height -= (ImageGutterSize * 2);
-
-                    ImageManifestSheetImage imageEntry = new ImageManifestSheetImage();
-                    imageEntry.ImageName = Path.GetFileNameWithoutExtension(filename);
-
-                    if (!String.IsNullOrEmpty(imageBitmap.NamePrefix))
-                        imageEntry.ImageName = imageBitmap.NamePrefix + imageEntry.ImageName;
-
-                    imageEntry.XOffset = outRect.X;
-                    imageEntry.YOffset = outRect.Y;
-                    imageEntry.Width = outRect.Width;
-                    imageEntry.Height = outRect.Height;
-
-                    imageSheet.Images.Add(imageEntry);
-
-                    images.RemoveAt(pos);
-                }
-
-                if ((outRect.Height == 0) || (images.Count == 0))
-                {
-                    imageSheet.SheetName = imageSheetGroupName + sheetNum;
-                    imageSheet.SheetWidth = MaxImageSheetSize;
-                    imageSheet.SheetHeight = MaxImageSheetSize;
-                    imageManifest.SpriteSheets.Add(imageSheet);
-
-                    if (images.Count == 0)
-                    {
-                        ProcImage shrunk = AttemptShrink(imageSheet, outBitmap);
-
-                        if (shrunk != null)
-                        {
-                            outBitmap = shrunk;
-                        }
-                    }
-
-                    SaveImage(outBitmap, Path.Combine(DestPath, imageSheetGroupName + sheetNum + ".png"));
-
-                    sheetNum++;
-
-                    binPack.Init(MaxImageSheetSize, MaxImageSheetSize, false);
-
-                    outBitmap = new (MaxImageSheetSize, MaxImageSheetSize);
-                    imageSheet = new ImageManifestSheet();
-
-                    if (images.Count > 0)
-                        AddWhitePixel(binPack, outBitmap, imageSheet);
-                }
-            }
-            while (images.Count > 0);
+            imageManifest.SpriteSheets.AddRange(packer.Pack(imageSheetGroupName, images, imageSheet.Fonts, imageSheet.Density, DestPath));
 
             this.imageSheetGroupName = null;
             this.imageSheet = null;
-        }
-
-        void DrawImageWithGutter(ProcImage imageBitmap, ProcImage outBitmap, Rectangle outRect)
-        {
-            Rectangle srcRect;
-            Rectangle destRect;
-
-            // Top
-            srcRect = new Rectangle(0, 0, imageBitmap.ImageWidth, 1);
-            destRect = new Rectangle(outRect.X + ImageGutterSize, outRect.Y, outRect.Width - (ImageGutterSize * 2), ImageGutterSize);
-            outBitmap.Draw(imageBitmap, destRect, srcRect);
-
-            // Bottom
-            srcRect = new Rectangle(0, imageBitmap.ImageHeight - 1, imageBitmap.ImageWidth, 1);
-            destRect = new Rectangle(outRect.X + ImageGutterSize, outRect.Bottom - ImageGutterSize, outRect.Width - (ImageGutterSize * 2), ImageGutterSize);
-            outBitmap.Draw(imageBitmap, destRect, srcRect);
-
-            // Left
-            srcRect = new Rectangle(0, 0, 1, imageBitmap.ImageHeight);
-            destRect = new Rectangle(outRect.X, outRect.Y + ImageGutterSize, ImageGutterSize, outRect.Height - (ImageGutterSize * 2));
-            outBitmap.Draw(imageBitmap, destRect, srcRect);
-
-            // Right
-            srcRect = new Rectangle(imageBitmap.ImageWidth - 1, 0, 1, imageBitmap.ImageHeight);
-            destRect = new Rectangle(outRect.Right - ImageGutterSize, outRect.Y + ImageGutterSize, ImageGutterSize, outRect.Height - (ImageGutterSize * 2));
-            outBitmap.Draw(imageBitmap, destRect, srcRect);
-
-            // TopLeft
-            srcRect = new Rectangle(0, 0, 1, 1);
-            destRect = new Rectangle(outRect.X, outRect.Y, ImageGutterSize, ImageGutterSize);
-            outBitmap.Draw(imageBitmap, destRect, srcRect);
-
-            // TopRight
-            srcRect = new Rectangle(imageBitmap.ImageWidth - 1, 0, 1, 1);
-            destRect = new Rectangle(outRect.Right - ImageGutterSize, outRect.Y, ImageGutterSize, ImageGutterSize);
-            outBitmap.Draw(imageBitmap, destRect, srcRect);
-
-            // BottomLeft
-            srcRect = new Rectangle(0, imageBitmap.ImageHeight - 1, 1, 1);
-            destRect = new Rectangle(outRect.X, outRect.Bottom - ImageGutterSize, ImageGutterSize, ImageGutterSize);
-            outBitmap.Draw(imageBitmap, destRect, srcRect);
-
-            // BottomLeft
-            srcRect = new Rectangle(imageBitmap.ImageWidth - 1, imageBitmap.ImageHeight - 1, 1, 1);
-            destRect = new Rectangle(outRect.Right - ImageGutterSize, outRect.Bottom - ImageGutterSize, ImageGutterSize, ImageGutterSize);
-            outBitmap.Draw(imageBitmap, destRect, srcRect);
-
-            outRect.X += ImageGutterSize;
-            outRect.Y += ImageGutterSize;
-            outRect.Width -= (ImageGutterSize * 2);
-            outRect.Height -= (ImageGutterSize * 2);
-
-            outBitmap.Draw(imageBitmap, outRect, new Rectangle(0, 0, imageBitmap.ImageWidth, imageBitmap.ImageHeight));
-        }
-
-        ProcImage AttemptShrink(ImageManifestSheet imageSheet, ProcImage sourceBitmap)
-        {
-            int width = imageSheet.SheetWidth;
-            int height = imageSheet.SheetHeight;
-
-            List<ImageManifestSheetImage> newImages = new List<ImageManifestSheetImage>();
-
-            if (width > height)
-            {
-                width /= 2;
-            }
-            else
-            {
-                height /= 2;
-            }
-
-            MaxRectsBinPack binPack = new MaxRectsBinPack(width, height, false);
-            ProcImage outBitmap = new (width, height);
-
-            newImages.Clear();
-
-            foreach (ImageManifestSheetImage sprite in imageSheet.Images)
-            {
-                int gutterWidth = ImageGutterSize;
-                int gutterHeight = ImageGutterSize;
-
-                if (sprite.ImageName == WhitePixelName)
-                {
-                    gutterWidth = WhitePixelGutter;
-                    gutterHeight = WhitePixelGutter;
-                }
-                else if (sprite.Width == width)
-                {
-                    gutterWidth = 0;
-                }
-
-                Rectangle outRect = binPack.Insert(sprite.Width + (gutterWidth * 2), sprite.Height + (gutterHeight * 2), MaxRectsBinPack.FreeRectChoiceHeuristic.RectContactPointRule);
-
-                if (outRect.Height == 0)
-                {
-                    return null;
-                }
-
-                outBitmap.Draw(sourceBitmap, outRect, new Rectangle(sprite.XOffset - gutterWidth, sprite.YOffset - gutterHeight, sprite.Width + (gutterWidth * 2), sprite.Height + (gutterHeight * 2)));
-
-                outRect.X += gutterWidth;
-                outRect.Y += gutterHeight;
-                outRect.Width -= (gutterWidth * 2);
-                outRect.Height -= (gutterHeight * 2);
-
-                ImageManifestSheetImage spriteEntry = new ImageManifestSheetImage();
-                spriteEntry.ImageName = sprite.ImageName;
-                spriteEntry.XOffset = outRect.X;
-                spriteEntry.YOffset = outRect.Y;
-                spriteEntry.Width = outRect.Width;
-                spriteEntry.Height = outRect.Height;
-
-                newImages.Add(spriteEntry);
-            }
-
-            imageSheet.SheetWidth = width;
-            imageSheet.SheetHeight = height;
-            imageSheet.Images = newImages;
-
-            ProcImage shrunk = AttemptShrink(imageSheet, outBitmap);
-
-            if (shrunk != null)
-            {
-                return shrunk;
-            }
-            else
-            {
-                return outBitmap;
-            }
         }
 
         public void ToBlack(ProcImage srcBitmap)
@@ -471,15 +234,7 @@ namespace ImageSheetProcessor
 
         public void ToWhite(ProcImage srcBitmap)
         {
-            for (int x = 0; x < srcBitmap.ImageWidth; x++)
-            {
-                for (int y = 0; y < srcBitmap.ImageHeight; y++)
-                {
-                    UIColor color = srcBitmap.GetPixel(x, y);
-
-                    srcBitmap.SetPixel(x, y, new UIColor((byte)255, (byte)255, (byte)255, color.A));
-                }
-            }
+            ImageRendering.ToWhite(srcBitmap);
         }
 
         public void Add(string textureName, ProcImage bitmap)
@@ -518,7 +273,7 @@ namespace ImageSheetProcessor
 
                     if (File.Exists(tmpFile) && (new FileInfo(srcFile).LastWriteTime < new FileInfo(tmpFile).LastWriteTime))
                     {
-                        imageSheetGroupImages[destFile] = new ImageSheetEntry { Image = new (tmpFile), NamePrefix = ImageNamePrefix };
+                        imageSheetGroupImages[destFile] = new ImageSheetEntry { Image = new (tmpFile), NamePrefix = ImageNamePrefix, FileName = destFile };
 
                         return;
                     }
@@ -599,21 +354,12 @@ namespace ImageSheetProcessor
             string srcFile = Path.Combine(GetSourcePath(), svgName) + ".svg";
             string destFile = Path.Combine(DestPath, svgName) + ".png";
 
-            using SKSvg svg = new SKSvg();
+            ProcImage image;
 
-            SKPicture picture = svg.Load(srcFile);
-
-            if (picture == null)
-                throw new InvalidDataException("Could not load " + srcFile);
-
-            SKRect bounds = picture.CullRect;
-
-            if (size == null)
+            using (Stream svgStream = File.OpenRead(srcFile))
             {
-                size = new SizeF(MathF.Round(bounds.Width), MathF.Round(bounds.Height));
+                image = ImageRendering.RenderSvg(svgStream, size, 1, srcFile);
             }
-
-            ProcImage image = RenderPicture(picture, bounds, (int)size.Value.Width, (int)size.Value.Height);
 
             if (ForceWhite)
                 ToWhite(image);
@@ -633,216 +379,20 @@ namespace ImageSheetProcessor
 
         public void AddFont(string name, byte[] fontData, float emSize, UInt16 minChar, UInt16 maxChar, int glphsPerLine)
         {
-            using FreeTypeFace face = new FreeTypeFace(fontData);
-
-            face.SetPixelSize((uint)Math.Round((emSize * 96.0f) / 72.0f));
-
             string destFile = Path.Combine(DestPath, name) + ".png";
 
-            SpriteFontDefinition fontEntry = new SpriteFontDefinition();
+            var font = ImageRendering.RenderFont(name, fontData, (int)Math.Round((emSize * 96.0f) / 72.0f), minChar, maxChar, glphsPerLine);
 
-            fontEntry.Name = name;
-            fontEntry.LineHeight = face.LineHeight;
+            imageSheet.Fonts.Add(font.Definition);
 
-            var ascentDescent = GetMaxDescent(face, minChar, maxChar);
-
-            fontEntry.GlyphHeight = ascentDescent.MaxAscent + ascentDescent.MaxDescent;
-
-            if (face.HasKerning)
-            {
-                fontEntry.KernPairs = new List<SpriteFontKernPair>();
-
-                for (UInt16 kern1 = minChar; kern1 <= maxChar; kern1++)
-                {
-                    uint glyph1 = face.GetGlyphIndex((char)kern1);
-
-                    if (glyph1 == 0)
-                        continue;
-
-                    for (UInt16 kern2 = 0; kern2 <= maxChar; kern2++)
-                    {
-                        uint glyph2 = face.GetGlyphIndex((char)kern2);
-
-                        if (glyph2 == 0)
-                            continue;
-
-                        int kern = face.GetKerning(glyph1, glyph2);
-
-                        if (kern != 0)
-                        {
-                            fontEntry.KernPairs.Add(new SpriteFontKernPair { Ch1 = kern1, Ch2 = kern2, Kern = kern });
-                        }
-                    }
-                }
-            }
-
-            List<int> charVals = new();
-            List<ProcImage> bitmaps = new();
-            List<Rectangle> cropRects = new();
-            List<int> xPositions = new();
-            List<int> yPositions = new();
-
-            const int padding = 1;
-
-            int width = padding;
-            int height = padding;
-            int lineWidth = padding;
-            int lineHeight = padding;
-            int count = 0;
-
-            for (char ch = (char)minChar; ch < maxChar; ch++)
-            {
-                ProcImage charBitmap = RasterizeCharacter(ch, face, fontEntry.GlyphHeight, ascentDescent.MaxDescent);
-
-                if (charBitmap == null)
-                    continue;
-
-                Rectangle cropRect = new Rectangle(0, 0, charBitmap.ImageWidth, charBitmap.ImageHeight);
-
-                charVals.Add(ch);
-                bitmaps.Add(charBitmap);
-                xPositions.Add(lineWidth);
-                yPositions.Add(height);
-                cropRects.Add(cropRect);
-
-                lineWidth += cropRect.Width + padding;
-                lineHeight = Math.Max(lineHeight, cropRect.Height + padding);
-
-                count++;
-
-                if ((count == glphsPerLine) || (ch == maxChar - 1))
-                {
-                    width = Math.Max(width, lineWidth);
-                    height += lineHeight;
-                    lineWidth = padding;
-                    lineHeight = padding;
-                    count = 0;
-                }
-            }
-
-            fontEntry.Glyphs = new SpriteFontGlyph[cropRects.Count];
-
-            for (int i = 0; i < cropRects.Count; i++)
-            {
-                fontEntry.Glyphs[i].Character = (ushort)(charVals[i]);
-                fontEntry.Glyphs[i].X = xPositions[i];
-                fontEntry.Glyphs[i].Y = yPositions[i];
-                fontEntry.Glyphs[i].Width = cropRects[i].Width;
-                fontEntry.Glyphs[i].Height = cropRects[i].Height;
-            }
-
-            imageSheet.Fonts.Add(fontEntry);
-
-            ProcImage bitmap = new (width, height);
-
-            for (int i = 0; i < bitmaps.Count; i++)
-            {
-                bitmap.Draw(bitmaps[i], new Rectangle(xPositions[i], yPositions[i], cropRects[i].Width, cropRects[i].Height), cropRects[i]);
-            }
-
-            SaveAndManifest(bitmap, destFile);
-        }
-
-        (int MaxAscent, int MaxDescent) GetMaxDescent(FreeTypeFace face, UInt16 minChar, UInt16 maxChar)
-        {
-            int maxDescent = 0;
-            int maxAscent = 0;
-
-            for (char ch = (char)minChar; ch < maxChar; ch++)
-            {
-                uint glyphIndex = face.GetGlyphIndex(ch);
-
-                if (glyphIndex == 0)
-                    continue;    // no glyph
-
-                FreeTypeGlyphMetrics metrics = face.LoadGlyph(glyphIndex);
-
-                int descent = metrics.Height - metrics.BearingY;
-
-                if (descent > maxDescent)
-                    maxDescent = descent;
-
-                int ascent = metrics.BearingY;
-
-                if (ascent > maxAscent)
-                    maxAscent = ascent;
-            }
-
-            return (maxAscent, maxDescent);
-        }
-
-        ProcImage RasterizeCharacter(char ch, FreeTypeFace face, int maxHeight, int maxDescent)
-        {
-            uint glyphIndex = face.GetGlyphIndex(ch);
-
-            if (glyphIndex == 0)
-                return null;    // no glyph
-
-            FreeTypeGlyphMetrics metrics = face.LoadGlyph(glyphIndex);
-
-            FreeTypeGlyphBitmap glyph = face.RenderGlyph();
-
-            int yOffset = maxHeight - maxDescent - glyph.Top;
-
-            ProcImage bitmap = new(metrics.Advance, maxHeight);
-
-            for (int y = 0; y < glyph.Height; y++)
-            {
-                for (int x = 0; x < glyph.Width; x++)
-                {
-                    bitmap.SetPixel(x + glyph.Left, y + yOffset, new UIColor((byte)255, (byte)255, (byte)255, glyph.Coverage[(y * glyph.Pitch) + x]));
-                }
-            }
-
-            return bitmap;
-        }
-
-        private static bool BitmapIsEmpty(ProcImage bitmap, int x)
-        {
-            for (int y = 0; y < bitmap.ImageHeight; y++)
-            {
-                if (bitmap.GetPixel(x, y).A != 0)
-                    return false;
-            }
-
-            return true;
-        }
-
-        // Draws an SVG's picture stretched to width x height (as Svg's SvgDocument.Draw did), in straight alpha.
-        ProcImage RenderPicture(SKPicture picture, SKRect bounds, int width, int height)
-        {
-            using SKBitmap bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
-
-            using (SKCanvas canvas = new SKCanvas(bitmap))
-            {
-                canvas.Clear(SKColors.Transparent);
-                canvas.Scale(width / bounds.Width, height / bounds.Height);
-                canvas.Translate(-bounds.Left, -bounds.Top);
-
-                canvas.DrawPicture(picture);
-            }
-
-            ProcImage image = new ProcImage(width, height);
-
-            // GetPixel gives straight (unpremultiplied) color
-            for (int y = 0; y < height; y++)
-            {
-                for (int x = 0; x < width; x++)
-                {
-                    SKColor color = bitmap.GetPixel(x, y);
-
-                    image.SetPixel(x, y, new UIColor(color.Red, color.Green, color.Blue, color.Alpha));
-                }
-            }
-
-            return image;
+            SaveAndManifest(font.Image, destFile);
         }
 
         public void SaveAndManifest(ProcImage bitmap, string destFile)
         {
             if (imageSheetGroupName != null)
             {
-                imageSheetGroupImages[destFile] = new ImageSheetEntry { Image = bitmap, NamePrefix = ImageNamePrefix };
+                imageSheetGroupImages[destFile] = new ImageSheetEntry { Image = bitmap, NamePrefix = ImageNamePrefix, FileName = destFile };
 
                 string tmpFile = Path.Combine(tmpDir, Path.GetFileName(destFile));
 
@@ -876,13 +426,7 @@ namespace ImageSheetProcessor
 
         public void SaveImage(ProcImage image, string destFile)
         {
-            // File.Create, not File.OpenWrite: a smaller image must not leave the end of the old file behind
-            using (Stream stream = File.Create(destFile))
-            {
-                StbImageWriteSharp.ImageWriter writer = new ();
-
-                writer.WritePng(image.GetByteData().ToArray(), image.ImageWidth, image.ImageHeight, StbImageWriteSharp.ColorComponents.RedGreenBlueAlpha, stream);
-            }
+            SheetPacker.SaveImage(image, destFile);
         }
 
         public void DeleteFile(string textureName)

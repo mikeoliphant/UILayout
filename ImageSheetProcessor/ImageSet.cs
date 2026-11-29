@@ -1,0 +1,195 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UILayout;
+
+namespace ImageSheetProcessor
+{
+    /// <summary>
+    /// A library's (or an app's) images: the processing code of an image DLL, which holds the sources (SVGs, fonts,
+    /// PNGs) as embedded resources. An image DLL has one public ImageSet subclass. The processor calls
+    /// <see cref="AddImages"/> on every set first, then renders them at each density and packs them into sheets, so
+    /// a set registers images rather than drawing them, and never deals with pixel sizes or sheets.
+    /// </summary>
+    public abstract class ImageSet
+    {
+        public abstract void AddImages(ImageSetBuilder images);
+    }
+
+    /// <summary>
+    /// What an <see cref="ImageSet"/> registers its images with. Sizes are in layout units (1 unit is 1 pixel at
+    /// density 1); sources are the set assembly's embedded resources, found by file name ("FrameFill.svg"). An image
+    /// with the name of one an earlier set registered replaces it.
+    /// </summary>
+    public class ImageSetBuilder
+    {
+        /// <summary>
+        /// Make the images added from now on white, keeping their alpha, so they can be tinted (icons drawn in black,
+        /// for example). Images shaded in gray, whose shading a tint should multiply, leave it off.
+        /// </summary>
+        public bool ForceWhite { get; set; }
+
+        /// <summary>Put before the names of the images and fonts added from now on ("Audio.").</summary>
+        public string NamePrefix { get; set; }
+
+        internal string SetName { get; private set; }
+
+        internal IEnumerable<ImageSetEntry> Entries
+        {
+            get { return entries.Values; }
+        }
+
+        // In the order added (an image that replaces another keeps its place)
+        Dictionary<string, ImageSetEntry> entries = new Dictionary<string, ImageSetEntry>();
+        Assembly sourceAssembly;
+        Dictionary<string, string> sourceResources;
+
+        internal void BeginSet(ImageSet set)
+        {
+            SetName = set.GetType().FullName;
+            ForceWhite = false;
+            NamePrefix = null;
+
+            sourceAssembly = set.GetType().Assembly;
+            sourceResources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            // By file name: a logical name with folders ("Icons/Play.svg") or a default one ("Namespace.Icons.Play.svg")
+            // both end with it.
+            foreach (string resource in sourceAssembly.GetManifestResourceNames())
+            {
+                sourceResources[resource.Replace('\\', '/')] = resource;
+            }
+        }
+
+        /// <summary>Adds an SVG at its own size.</summary>
+        public void AddSvg(string name)
+        {
+            AddSvg(name, null);
+        }
+
+        /// <summary>Adds an SVG drawn size x size units.</summary>
+        public void AddSvg(string name, float size)
+        {
+            AddSvg(name, new SizeF(size, size));
+        }
+
+        /// <summary>Adds an SVG (the resource name + ".svg") drawn at a size in units, or its own size if null.</summary>
+        public void AddSvg(string name, SizeF? size)
+        {
+            byte[] data = ReadSource(name + ".svg");
+            string source = SetName + ": " + name + ".svg";
+
+            Add(name, density => ImageRendering.RenderSvg(new MemoryStream(data), size, density, source));
+        }
+
+        /// <summary>
+        /// Adds a PNG (the resource name + ".png") drawn for a density (pixels per unit), scaled for other densities.
+        /// Prefer SVGs: a scaled PNG is blurred.
+        /// </summary>
+        public void AddPng(string name, float sourceDensity = 1)
+        {
+            byte[] data = ReadSource(name + ".png");
+
+            Add(name, density => ImageRendering.Scale(new ProcImage(new MemoryStream(data)), density / sourceDensity));
+        }
+
+        /// <summary>Adds an image the set draws itself at a density (pixels per unit).</summary>
+        public void AddGenerated(string name, Func<float, ProcImage> render)
+        {
+            Add(name, render);
+        }
+
+        /// <summary>
+        /// Adds a bitmap font from a font resource (its full file name, "Inter_18pt-Bold.ttf") at a size in points (at
+        /// 96 DPI and density 1), with the characters minChar to maxChar - 1.
+        /// </summary>
+        public void AddFont(string name, string fontResource, float pointSize, UInt16 minChar = 0x20,
+            UInt16 maxChar = 0xff, int glyphsPerLine = 16)
+        {
+            byte[] data = ReadSource(fontResource);
+
+            Register(new ImageSetEntry
+            {
+                Name = (NamePrefix ?? "") + name,
+                SetName = SetName,
+                RenderFont = (fontName, density) => ImageRendering.RenderFont(fontName, data,
+                    (int)Math.Round((pointSize * 96.0f * density) / 72.0f), minChar, maxChar, glyphsPerLine)
+            });
+        }
+
+        void Add(string name, Func<float, ProcImage> render)
+        {
+            bool forceWhite = ForceWhite;
+
+            Register(new ImageSetEntry
+            {
+                Name = (NamePrefix ?? "") + name,
+                SetName = SetName,
+                Render = density =>
+                {
+                    ProcImage image = render(density);
+
+                    if (forceWhite)
+                        ImageRendering.ToWhite(image);
+
+                    return image;
+                }
+            });
+        }
+
+        void Register(ImageSetEntry entry)
+        {
+            if (entries.TryGetValue(entry.Name, out ImageSetEntry existing))
+            {
+                if (existing.SetName == entry.SetName)
+                    throw new InvalidOperationException(entry.SetName + " adds \"" + entry.Name + "\" twice");
+
+                Console.WriteLine("Note: \"" + entry.Name + "\" from " + entry.SetName + " replaces " + existing.SetName + "'s");
+            }
+
+            entries[entry.Name] = entry;
+        }
+
+        byte[] ReadSource(string fileName)
+        {
+            List<string> matches = sourceResources.Keys.Where(name =>
+                name.Equals(fileName, StringComparison.OrdinalIgnoreCase) ||
+                name.EndsWith("/" + fileName, StringComparison.OrdinalIgnoreCase) ||
+                name.EndsWith("." + fileName, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            if (matches.Count == 0)
+            {
+                throw new FileNotFoundException(SetName + ": no embedded resource \"" + fileName + "\" in " +
+                    sourceAssembly.GetName().Name + " (it has: " + string.Join(", ", sourceResources.Keys) + ")");
+            }
+
+            if (matches.Count > 1)
+            {
+                throw new InvalidOperationException(SetName + ": \"" + fileName + "\" matches several embedded resources (" +
+                    string.Join(", ", matches) + ")");
+            }
+
+            string resource = matches[0];
+
+            using (Stream stream = sourceAssembly.GetManifestResourceStream(sourceResources[resource]))
+            using (MemoryStream memory = new MemoryStream())
+            {
+                stream.CopyTo(memory);
+
+                return memory.ToArray();
+            }
+        }
+    }
+
+    /// <summary>A registered image or font: rendered at each density once every set has registered.</summary>
+    internal class ImageSetEntry
+    {
+        public string Name;
+        public string SetName;
+        public Func<float, ProcImage> Render;
+        public Func<string, float, (ProcImage Image, SpriteFontDefinition Definition)> RenderFont;
+    }
+}

@@ -1,6 +1,12 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+	<!--
+		The image processor. As a tool (Program.cs), it renders image DLLs' image sets (ImageSet) into sheets at each
+		density. As a library, image DLLs compile their ImageSet against it, and older processors use its
+		ImageSheetProcessor class directly.
+	-->
 	<PropertyGroup>
+		<OutputType>Exe</OutputType>
 		<TargetFramework>net10.0</TargetFramework>
 		<AllowUnsafeBlocks>True</AllowUnsafeBlocks>
 	</PropertyGroup>
