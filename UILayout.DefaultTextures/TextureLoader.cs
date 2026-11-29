@@ -4,9 +4,9 @@ using UILayout;
 namespace UILayout.DefaultTextures
 {
     /// <summary>
-    /// Loads UILayout's default textures and fonts into the current layout and its theme: one sheet and its manifest
-    /// (Textures/), rendered by DefaultTexturesProcessor from the images in SrcTextures/ and the Inter font. Images
-    /// and fonts are also registered by name (Layout.GetImage, GetFont).
+    /// Loads UILayout's default textures and fonts into the current layout and its theme: sheets and their manifest
+    /// (Textures/), rendered in the build from the images in SrcTextures/ and the Inter font (DefaultImageSet, in
+    /// UILayout.DefaultImages). Images and fonts are also registered by name (Layout.GetImage, GetFont).
     /// </summary>
     public class TextureLoader
     {

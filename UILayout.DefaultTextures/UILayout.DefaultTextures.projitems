@@ -8,12 +8,16 @@
   <PropertyGroup Label="Configuration">
     <Import_RootNamespace>UILayout.DefaultTextures</Import_RootNamespace>
   </PropertyGroup>
-  <!-- The default textures and fonts: a sheet and its manifest, rendered from SrcTextures and Inter by
-       DefaultTexturesProcessor -->
+  <!-- The default textures and fonts: sheets and their manifest, rendered in the build from UILayout.DefaultImages
+       (the SVGs in SrcTextures and the Inter font) and embedded as UILayout.Textures.* (TextureLoader) -->
+  <PropertyGroup>
+    <ImageSheetName>DefaultSheet</ImageSheetName>
+    <ImageSheetResourcePrefix>UILayout.Textures.</ImageSheetResourcePrefix>
+  </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="$(MSBuildThisFileDirectory)Textures\*.png" />
-    <EmbeddedResource Include="$(MSBuildThisFileDirectory)Textures\*.xml" />
+    <ImageSetProject Include="$(MSBuildThisFileDirectory)..\UILayout.DefaultImages\UILayout.DefaultImages.csproj" />
   </ItemGroup>
+  <Import Project="$(MSBuildThisFileDirectory)..\ImageSheetProcessor\ImageSheets.targets" />
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)TextureLoader.cs" />
   </ItemGroup>
