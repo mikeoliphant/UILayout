@@ -45,6 +45,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)UITheme.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Layout.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Layout.FileDialogs.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Layout.ImageDensities.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)InputKey.cs" />
   </ItemGroup>
 </Project>

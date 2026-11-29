@@ -14,27 +14,27 @@ namespace UILayout.DefaultImages
 
         const string FontResource = "Inter_18pt-Bold.ttf";
 
-        // SVGs in UILayout.DefaultTextures/SrcTextures
-        static readonly string[] Images =
+        // SVGs in UILayout.DefaultTextures/SrcTextures, and whether each is a nine-patch
+        static readonly (string Name, bool NinePatch)[] Images =
         {
-            "FrameFill",
-            "FrameBorder",
-            "PopupBorder",
-            "TabFill",
-            "TabBorder",
-            "DropDownArrow",
-            "CheckBoxFill",
-            "CheckBoxBorder",
-            "CheckMark",
-            "ScrollThumb",
-            "ScrollUpArrow",
-            "ScrollDownArrow",
-            "SliderTrack",
-            "SliderTrackVertical",
-            "SliderThumbShadow",
-            "SliderThumbBody",
-            "SliderThumbHighlight",
-            "SliderThumbRing",
+            ("FrameFill", true),
+            ("FrameBorder", true),
+            ("PopupBorder", true),
+            ("TabFill", true),
+            ("TabBorder", true),
+            ("DropDownArrow", false),
+            ("CheckBoxFill", false),
+            ("CheckBoxBorder", false),
+            ("CheckMark", false),
+            ("ScrollThumb", true),
+            ("ScrollUpArrow", false),
+            ("ScrollDownArrow", false),
+            ("SliderTrack", true),
+            ("SliderTrackVertical", true),
+            ("SliderThumbShadow", false),
+            ("SliderThumbBody", false),
+            ("SliderThumbHighlight", false),
+            ("SliderThumbRing", false),
         };
 
         public override void AddImages(ImageSetBuilder images)
@@ -45,16 +45,21 @@ namespace UILayout.DefaultImages
             // Nine-patches (frames, tabs, the scroll thumb, the slider track): corners are (size / 2) - 1 pixels, with
             // a straight pixel between each corner's curve and the 2-pixel middle (see NinePatchWrapper). One-pixel
             // outlines are on half pixels, so they're sharp. The slider thumb's parts are the same size, layered and
-            // centered.
+            // centered. Nine-patches are an even number of pixels at every density.
             images.ForceWhite = true;
 
-            foreach (string name in Images)
-                images.AddSvg(name);
+            foreach ((string name, bool ninePatch) in Images)
+            {
+                if (ninePatch)
+                    images.AddNinePatch(name);
+                else
+                    images.AddSvg(name);
+            }
 
             images.ForceWhite = false;
 
             // As drawn: its fill is white (it tints), its shadow black (a tint multiplies it, so it stays dark)
-            images.AddSvg("PopupFill");
+            images.AddNinePatch("PopupFill");
         }
     }
 }

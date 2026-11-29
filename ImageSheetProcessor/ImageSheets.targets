@@ -10,14 +10,15 @@
 		  ImageSheetName               the sheets' base name ("DefaultSheet")
 		  ImageSheetResourcePrefix     the embedded resources' name prefix ("UILayout.Textures."), as the content
 		                               loader looks them up
-		  ImageSheetDensities          optional: pixels per unit, comma separated (default 1)
+		  ImageSheetDensities          optional: pixels per unit, comma separated (default 1,1.25,1.5,2: the scales a
+		                               layout snaps to, Layout.ScaleSteps)
 
 		The sheets and ImageManifest.xml are written to obj/ (ImageSheets/), and only rendered again when an image DLL,
 		the processor or the settings change.
 	-->
 
 	<PropertyGroup>
-		<ImageSheetDensities Condition="'$(ImageSheetDensities)' == ''">1</ImageSheetDensities>
+		<ImageSheetDensities Condition="'$(ImageSheetDensities)' == ''">1,1.25,1.5,2</ImageSheetDensities>
 		<ImageSheetProcessorProject>$(MSBuildThisFileDirectory)ImageSheetProcessor.csproj</ImageSheetProcessorProject>
 		<_ImageSheetDotnet>$(DOTNET_HOST_PATH)</_ImageSheetDotnet>
 		<_ImageSheetDotnet Condition="'$(_ImageSheetDotnet)' == ''">dotnet</_ImageSheetDotnet>

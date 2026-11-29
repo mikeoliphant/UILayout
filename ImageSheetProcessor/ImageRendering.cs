@@ -15,9 +15,11 @@ namespace ImageSheetProcessor
     public static class ImageRendering
     {
         /// <summary>
-        /// Renders an SVG to width x height pixels; null sizes use the SVG's own size (rounded) times the density.
+        /// Renders an SVG at a size in units (null: its own size) times the density, rounded to whole pixels, or to even
+        /// ones for a nine-patch (its 2-pixel middle needs an even size; see UILayout's NinePatchWrapper).
         /// </summary>
-        public static ProcImage RenderSvg(Stream svgStream, SizeF? unitSize, float density, string sourceName)
+        public static ProcImage RenderSvg(Stream svgStream, SizeF? unitSize, float density, string sourceName,
+            bool evenPixels = false)
         {
             using SKSvg svg = new SKSvg();
 
@@ -30,10 +32,16 @@ namespace ImageSheetProcessor
 
             SizeF size = unitSize ?? new SizeF(bounds.Width, bounds.Height);
 
-            int width = (int)MathF.Round(size.Width * density);
-            int height = (int)MathF.Round(size.Height * density);
+            int width = evenPixels ? EvenPixels(size.Width * density) : (int)MathF.Round(size.Width * density);
+            int height = evenPixels ? EvenPixels(size.Height * density) : (int)MathF.Round(size.Height * density);
 
             return RenderPicture(picture, bounds, width, height);
+        }
+
+        // The nearest even number of pixels (the larger on a tie), at least 2
+        static int EvenPixels(float pixels)
+        {
+            return Math.Max(2, 2 * (int)MathF.Round(pixels / 2, MidpointRounding.AwayFromZero));
         }
 
         // Draws an SVG's picture stretched to width x height (as Svg's SvgDocument.Draw did), in straight alpha.

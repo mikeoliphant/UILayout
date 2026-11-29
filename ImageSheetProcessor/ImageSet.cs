@@ -86,6 +86,19 @@ namespace ImageSheetProcessor
         }
 
         /// <summary>
+        /// Adds a nine-patch SVG (the resource name + ".svg") at its own size in units, or a size: as AddSvg, but always
+        /// an even number of pixels wide and high, as nine-patches need. At a density where its size isn't a whole,
+        /// even number of pixels, it's a little larger or smaller than its size in units.
+        /// </summary>
+        public void AddNinePatch(string name, SizeF? size = null)
+        {
+            byte[] data = ReadSource(name + ".svg");
+            string source = SetName + ": " + name + ".svg";
+
+            Add(name, density => ImageRendering.RenderSvg(new MemoryStream(data), size, density, source, evenPixels: true));
+        }
+
+        /// <summary>
         /// Adds a PNG (the resource name + ".png") drawn for a density (pixels per unit), scaled for other densities.
         /// Prefer SVGs: a scaled PNG is blurred.
         /// </summary>

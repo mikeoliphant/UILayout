@@ -46,9 +46,10 @@ namespace UILayout
         }
 
         /// <summary>
-        /// The scale drawing and input use: Scale x DisplayScale (window pixels per layout unit).
+        /// The scale drawing and input use (window pixels per layout unit): Scale x DisplayScale, snapped to the
+        /// nearest image density (<see cref="Layout.SnapScale"/>), so images are drawn at their own size.
         /// </summary>
-        public float TotalScale => scale * displayScale;
+        public float TotalScale => SnapScale(scale * displayScale);
 
         public RectF UnscaledBounds { get; private set; } = RectF.Empty;
 
@@ -66,6 +67,8 @@ namespace UILayout
             {
                 base.SetBounds(new RectF(UnscaledBounds.X, UnscaledBounds.Y, UnscaledBounds.Width / total, UnscaledBounds.Height / total));
             }
+
+            SetImageDensity(total);
         }
 
         public override bool InputIsActive

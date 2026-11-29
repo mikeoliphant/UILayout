@@ -51,6 +51,12 @@ namespace UILayout
             Bitmap = baseImage.Bitmap;
         }
 
+        /// <summary>Draws from another image's bitmap (a sheet); the caller sets the offsets, size and density.</summary>
+        internal void UseSheet(UIImage sheet)
+        {
+            bitmap = sheet.Bitmap;
+        }
+
         public void SetPixel(int x, int y, SKColor color)
         {
             Bitmap.SetPixel(x, y, color);

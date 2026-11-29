@@ -112,6 +112,12 @@ namespace UILayout
             Density = baseImage.Density;
         }
 
+        /// <summary>Draws from another image's texture (a sheet); the caller sets the offsets, size and density.</summary>
+        internal void UseSheet(UIImage sheet)
+        {
+            Texture = sheet.Texture;
+        }
+
         UIColor[] premultipliedData;
 
         /// <summary>The image's pixels, with straight (not premultiplied) alpha.</summary>

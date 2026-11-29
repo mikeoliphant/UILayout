@@ -53,7 +53,10 @@ namespace UILayout
 
             try
             {
-                scale = window.Scale;
+                // The display scale snapped to an image density, so images are drawn at their own size
+                scale = global::UILayout.Layout.SnapScale((float)window.Scale);
+
+                layout.SetImageDensity((float)scale);
 
                 window.SetClientSize(Pixels(width), Pixels(height));
 
@@ -273,12 +276,16 @@ namespace UILayout
         // layout units (a top-level window keeps its pixels).
         void ScaleChanged(double newScale)
         {
-            if (closed || (newScale == scale)) return;
+            double snapped = global::UILayout.Layout.SnapScale((float)newScale);
+
+            if (closed || (snapped == scale)) return;
 
             double units = window.ClientWidth / scale;
             double unitsHigh = window.ClientHeight / scale;
 
-            scale = newScale;
+            scale = snapped;
+
+            Layout.SetImageDensity((float)scale);
 
             if (!window.IsFullscreen)
                 window.SetClientSize(Pixels(units), Pixels(unitsHigh));

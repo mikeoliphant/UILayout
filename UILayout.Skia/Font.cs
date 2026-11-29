@@ -77,6 +77,11 @@ namespace UILayout
             return null;
         }
 
+        // No bitmap fonts here (FromSpriteFont), so nothing to switch
+        internal void UseSpriteFont(SpriteFontDefinition spriteFont)
+        {
+        }
+
         void UpdateMetrics()
         {
             font.GetFontMetrics(out SKFontMetrics metrics);

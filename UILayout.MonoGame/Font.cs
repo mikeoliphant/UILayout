@@ -15,6 +15,14 @@ namespace UILayout
             return new UIFont { SpriteFont = SpriteFont.CreateFromDefinition(spriteFont) };
         }
 
+        /// <summary>
+        /// Uses another definition's glyphs (the font at another density), drawing from the image of its name.
+        /// </summary>
+        internal void UseSpriteFont(SpriteFontDefinition spriteFont)
+        {
+            SpriteFont = SpriteFont.CreateFromDefinition(spriteFont);
+        }
+
         public float TextHeight
         {
             get { return SpriteFont.LineHeight / SpriteFont.FontImage.Density; }

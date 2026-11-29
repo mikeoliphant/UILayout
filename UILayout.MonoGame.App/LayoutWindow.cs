@@ -124,7 +124,9 @@ namespace UILayout
 
             Layout.RootUIElement.GetSize(out float width, out float height);
 
-            window.SetClientSize(Pixels(width * Layout.Scale), Pixels(height * Layout.Scale));
+            // At the layout's own scale (its zoom), as it draws
+            window.SetClientSize(Math.Max(1, (int)Math.Round(width * Layout.TotalScale)),
+                Math.Max(1, (int)Math.Round(height * Layout.TotalScale)));
         }
 
         /// <summary>
@@ -203,8 +205,8 @@ namespace UILayout
         {
             if (newScale == scale) return;
 
-            double units = window.ClientWidth / scale;
-            double unitsHigh = window.ClientHeight / scale;
+            double units = window.ClientWidth / PixelScale;
+            double unitsHigh = window.ClientHeight / PixelScale;
 
             scale = newScale;
 
@@ -216,7 +218,11 @@ namespace UILayout
             Layout.UpdateLayout();
         }
 
-        int Pixels(double units) => Math.Max(1, (int)Math.Round(units * scale));
+        // Window pixels per layout unit: the display scale snapped as the layout snaps it, so the window fits what's
+        // drawn
+        double PixelScale => global::UILayout.Layout.SnapScale((float)scale);
+
+        int Pixels(double units) => Math.Max(1, (int)Math.Round(units * PixelScale));
 
         // As plugin editors' input (AudioPlugSharpUILayout's ApplyInput): the layout polls the host's input state.
         bool OnInput(in WindowInputEvent e)
