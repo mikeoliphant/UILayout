@@ -35,10 +35,10 @@ namespace UILayout
 
             Frame.SetImages(theme.TabFill, theme.TabBorder);
 
-            // No bottom edge: no room for it below the text.
+            // No bottom edge, so less room below the text than the image's padding - but a little, so it isn't tight.
             LayoutPadding padding = Frame.ContentPadding;
 
-            Frame.ContentPadding = new LayoutPadding(padding.Left, padding.Top, padding.Right, 1);
+            Frame.ContentPadding = new LayoutPadding(padding.Left, padding.Top, padding.Right, 3);
 
             VerticalAlignment = EVerticalAlignment.Stretch;
 
