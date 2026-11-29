@@ -18,6 +18,5 @@
 		<ProjectReference Include="..\UILayout.Windowing\UILayout.Windowing.csproj" />
 	</ItemGroup>
 	<Import Project="..\UILayout\UILayout.projitems" Label="Shared" />
-	<Import Project="..\UILayout.Skia\UILayout.Skia.projitems" Label="Shared" />
 	<Import Project="..\UILayout.DefaultTextures\UILayout.DefaultTextures.projitems" Label="Shared" />
 </Project>

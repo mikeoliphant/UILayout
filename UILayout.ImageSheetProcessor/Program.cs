@@ -10,7 +10,7 @@ namespace ImageSheetProcessor
     /// image files (--sources, written by ImageSheets.targets; see ImageSheetBuild.AddSourceList), in the order given: a
     /// later set's image replaces an earlier one's of the same name.
     ///
-    ///   dotnet ImageSheetProcessor.dll --out DIR --name SHEETNAME [--densities 1,1.5,2] (IMAGES.dll | --sources LIST)...
+    ///   dotnet UILayout.ImageSheetProcessor.dll --out DIR --name SHEETNAME [--densities 1,1.5,2] (IMAGES.dll | --sources LIST)...
     /// </summary>
     static class Program
     {
@@ -52,7 +52,7 @@ namespace ImageSheetProcessor
 
                 if ((destPath == null) || (sheetName == null) || (inputs.Count == 0))
                 {
-                    Console.Error.WriteLine("Usage: ImageSheetProcessor --out DIR --name SHEETNAME [--densities 1,1.5,2] " +
+                    Console.Error.WriteLine("Usage: UILayout.ImageSheetProcessor --out DIR --name SHEETNAME [--densities 1,1.5,2] " +
                         "(IMAGES.dll | --sources LIST)...");
 
                     return 2;

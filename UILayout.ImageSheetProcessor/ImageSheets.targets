@@ -39,7 +39,7 @@
 		<ImageSheetDensities Condition="'$(ImageSheetDensities)' == ''">1,1.25,1.5,2</ImageSheetDensities>
 		<ImageSheetName Condition="'$(ImageSheetName)' == ''">ImageSheet</ImageSheetName>
 		<ImageSheetIncludeReferences Condition="'$(ImageSheetIncludeReferences)' == ''">false</ImageSheetIncludeReferences>
-		<ImageSheetProcessorProject>$(MSBuildThisFileDirectory)ImageSheetProcessor.csproj</ImageSheetProcessorProject>
+		<ImageSheetProcessorProject>$(MSBuildThisFileDirectory)UILayout.ImageSheetProcessor.csproj</ImageSheetProcessorProject>
 		<_ImageSheetDotnet>$(DOTNET_HOST_PATH)</_ImageSheetDotnet>
 		<_ImageSheetDotnet Condition="'$(_ImageSheetDotnet)' == ''">dotnet</_ImageSheetDotnet>
 	</PropertyGroup>

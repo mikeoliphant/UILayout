@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The test layout in a LayoutWindow (UILayout.MonoGame.App). -->
+  <!-- The test layout in a LayoutWindow (UILayout.MonoGame). -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -16,7 +16,7 @@
     <None Remove="Icon.bmp" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\UILayout.MonoGame.App\UILayout.MonoGame.App.csproj" />
+    <ProjectReference Include="..\UILayout.MonoGame\UILayout.MonoGame.csproj" />
   </ItemGroup>
   <Import Project="..\UILayout.Test\UILayout.Test.projitems" Label="Shared" />
 </Project>

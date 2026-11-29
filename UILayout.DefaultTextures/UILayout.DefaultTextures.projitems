@@ -49,7 +49,7 @@
     <!-- As drawn: its fill is white (it tints), its shadow black (a tint multiplies it, so it stays dark) -->
     <ImageSource Include="$(_UILayoutSrcTextures)PopupFill.svg" NinePatch="true" />
   </ItemGroup>
-  <Import Project="$(MSBuildThisFileDirectory)..\ImageSheetProcessor\ImageSheets.targets" />
+  <Import Project="$(MSBuildThisFileDirectory)..\UILayout.ImageSheetProcessor\ImageSheets.targets" />
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)TextureLoader.cs" />
   </ItemGroup>
