@@ -51,18 +51,23 @@ namespace UILayout
         }
 
         /// <summary>
-        /// The window's display scale (its DPI; 1 = 96 DPI), or 1 where it is not known.
+        /// The window's display scale (its DPI; 1 = 96 DPI; on Android the display's density, 1 = 160 DPI), or 1 where
+        /// it is not known.
         /// </summary>
         public float WindowDisplayScale
         {
             get
             {
+#if ANDROID
+                return Android.App.Application.Context.Resources.DisplayMetrics.Density;
+#else
                 if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 14393) || (Window == null) || (Window.Handle == IntPtr.Zero))
                     return 1.0f;
 
                 uint dpi = GetDpiForWindowNative(Window.Handle);
 
                 return (dpi > 0) ? (dpi / 96.0f) : 1.0f;
+#endif
             }
         }
 

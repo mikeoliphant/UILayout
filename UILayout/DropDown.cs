@@ -106,12 +106,30 @@ namespace UILayout
             }
         }
 
-        string ShownText
+        /// <summary>The text shown while no item is chosen (no items, or a selection of -1).</summary>
+        public string NoSelectionText
         {
-            get { return (selected >= 0) ? Text : "(none)"; }
+            get { return noSelectionText; }
+
+            set
+            {
+                noSelectionText = value;
+
+                ShowSelected();
+            }
         }
 
-        /// <summary>The items, as the text shown for each and its value. Selects the item at <paramref name="select"/>.</summary>
+        string noSelectionText = "(none)";
+
+        string ShownText
+        {
+            get { return (selected >= 0) ? Text : noSelectionText; }
+        }
+
+        /// <summary>
+        /// The items, as the text shown for each and its value. Selects the item at <paramref name="select"/> (clamped
+        /// to the items), or none if it is negative.
+        /// </summary>
         public void SetItems(IEnumerable<(string Text, T Value)> newItems, int select = 0)
         {
             items.Clear();
@@ -119,15 +137,18 @@ namespace UILayout
 
             list = null;
 
-            selected = (items.Count > 0) ? Math.Clamp(select, 0, items.Count - 1) : -1;
+            selected = ClampSelection(select);
 
             ShowSelected();
         }
 
-        /// <summary>Selects the item at the index (clamped to the items), without calling SelectAction.</summary>
+        /// <summary>
+        /// Selects the item at the index (clamped to the items), or none if it is negative, without calling
+        /// SelectAction.
+        /// </summary>
         public void SelectIndex(int index)
         {
-            int select = (items.Count > 0) ? Math.Clamp(index, 0, items.Count - 1) : -1;
+            int select = ClampSelection(index);
 
             if (select == selected)
                 return;
@@ -135,6 +156,15 @@ namespace UILayout
             selected = select;
 
             ShowSelected();
+        }
+
+        // An item's index, clamped to the items; -1 (none) for a negative index or no items
+        int ClampSelection(int index)
+        {
+            if ((index < 0) || (items.Count == 0))
+                return -1;
+
+            return Math.Min(index, items.Count - 1);
         }
 
         /// <summary>Selects the first item whose value matches, or the first item.</summary>
@@ -446,7 +476,9 @@ namespace UILayout
 
                 if (inputManager.WasPressed("Enter"))
                 {
-                    ChooseItem(highlighted);
+                    // Nothing is highlighted when the list opened without a selection and the mouse hasn't moved
+                    if (highlighted >= 0)
+                        ChooseItem(highlighted);
 
                     return;
                 }

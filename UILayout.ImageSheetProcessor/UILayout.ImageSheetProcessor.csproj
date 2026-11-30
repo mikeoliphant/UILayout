@@ -9,6 +9,9 @@
 		<OutputType>Exe</OutputType>
 		<TargetFramework>net10.0</TargetFramework>
 		<AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+		<!-- A tool the build runs (ImageSheets.targets), never shipped with an app: a self-contained app (Android) may
+		     reference it (NETSDK1150 otherwise) -->
+		<ShouldBeValidatedAsExecutableReference>false</ShouldBeValidatedAsExecutableReference>
 	</PropertyGroup>
 
 	<ItemGroup>

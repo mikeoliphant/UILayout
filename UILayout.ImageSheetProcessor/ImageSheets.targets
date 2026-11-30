@@ -47,12 +47,15 @@
 		<_ImageSheetDotnet Condition="'$(_ImageSheetDotnet)' == ''">dotnet</_ImageSheetDotnet>
 	</PropertyGroup>
 
-	<!-- Built first, but not referenced: their outputs come back as ImageSheetProcessorAssembly and ImageSetAssembly -->
+	<!--
+		Built first, but not referenced: their outputs come back as ImageSheetProcessorAssembly and ImageSetAssembly.
+		Tools run by the build on this machine, so they don't take an app's runtime (an Android app's RID, for example).
+	-->
 	<ItemGroup>
 		<ProjectReference Include="$(ImageSheetProcessorProject)" ReferenceOutputAssembly="false" Private="false"
-			OutputItemType="ImageSheetProcessorAssembly" />
+			OutputItemType="ImageSheetProcessorAssembly" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
 		<ProjectReference Include="@(ImageSetProject)" ReferenceOutputAssembly="false" Private="false"
-			OutputItemType="ImageSetAssembly" />
+			OutputItemType="ImageSetAssembly" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
 	</ItemGroup>
 
 	<!-- Unknown metadata on image items (a misspelled NinePatch, for example) -->
