@@ -31,7 +31,8 @@ namespace UILayout
 
         /// <summary>
         /// Creates the window, hidden until <see cref="Run"/>, with <paramref name="layout"/> attached: once this
-        /// returns, the layout can load images and build its elements (for example its RootUIElement).
+        /// returns, the layout can load images and build its elements (for example its RootUIElement), and not
+        /// before: elements take the theme's images and fonts, which load here.
         /// </summary>
         /// <param name="title">The window's title.</param>
         /// <param name="width">The client area's width, in layout units.</param>

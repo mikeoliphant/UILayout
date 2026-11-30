@@ -47,6 +47,8 @@ namespace UILayout.DefaultTextures
 
             if (layout.TryGetFont("SmallFont", out UIFont smallFont))
                 theme.SmallFont = smallFont;
+
+            layout.IsThemeLoaded = true;
         }
     }
 }

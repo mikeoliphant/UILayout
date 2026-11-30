@@ -75,6 +75,12 @@ namespace UILayout
         /// <summary>How controls look: colors, fonts and images. Set it up before creating controls.</summary>
         public UITheme Theme { get; set; } = new UITheme();
 
+        /// <summary>
+        /// Whether the theme's images and fonts are loaded. They load as the layout is attached to its window or editor
+        /// (they need its display scale, and on MonoGame its graphics device); elements are made after that.
+        /// </summary>
+        public bool IsThemeLoaded { get; internal set; }
+
         Dictionary<string, UIImage> images = new Dictionary<string, UIImage>();
         Dictionary<string, UIFont> fonts = new Dictionary<string, UIFont>();
 
@@ -87,7 +93,22 @@ namespace UILayout
         protected RectF dirtyRect = RectF.Empty;
 
         public RectF Bounds { get; private set; }
-        public UIElement RootUIElement { get; set; }
+        /// <summary>
+        /// The element the layout shows. A new one is laid out at the start of the next <see cref="Update"/> (or by an
+        /// <see cref="UpdateLayout"/> before then).
+        /// </summary>
+        public UIElement RootUIElement
+        {
+            get => rootUIElement;
+            set
+            {
+                rootUIElement = value;
+                layoutNeeded = true;
+            }
+        }
+
+        UIElement rootUIElement;
+        bool layoutNeeded;
         public bool HaveDirty { get => haveDirty; }
         public RectF DirtyRect { get { return dirtyRect; } set { dirtyRect = value; } }
         public virtual bool InputIsActive { get { return true;  } }
@@ -246,6 +267,8 @@ namespace UILayout
 
         public virtual void UpdateLayout()
         {
+            layoutNeeded = false;
+
             if (RootUIElement != null)
                 RootUIElement.SetBounds(Bounds, null);
 
@@ -263,6 +286,10 @@ namespace UILayout
         public virtual void Update(float secondsElapsed)
         {
             SecondsElapsed = secondsElapsed;
+
+            // A root set since the last layout, before input reaches it and before it draws
+            if (layoutNeeded)
+                UpdateLayout();
 
             if (InputIsActive)
             {

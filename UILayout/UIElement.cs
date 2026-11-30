@@ -112,6 +112,11 @@ namespace UILayout
 
         public UIElement()
         {
+            // Elements take the theme's images and fonts as they're made: made earlier, they'd have none
+            if ((Layout.Current == null) || !Layout.Current.IsThemeLoaded)
+                throw new InvalidOperationException("UILayout elements are made after the layout is attached to its " +
+                    "window or editor (after new LayoutWindow(...), or in SetHost): the theme's images and fonts load then");
+
             BackgroundColor = new UIColor(0, 0, 0, 0);
         }
 
