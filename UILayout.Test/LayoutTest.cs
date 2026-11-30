@@ -9,7 +9,6 @@ namespace UILayout.Test
     /// </summary>
     public class LayoutTest : Dock
     {
-        const int RowHeight = 34;
         const int LabelWidth = 130;
         const int Spacing = 8;
         const int LeftColumnWidth = 280;
@@ -57,6 +56,7 @@ namespace UILayout.Test
 
             right.Children.Add(CreateInputSection());
             right.Children.Add(CreateDragDropSection());
+            right.Children.Add(CreateTextSection());
 
             TabPanel tabPanel = new TabPanel();
 
@@ -169,10 +169,7 @@ namespace UILayout.Test
                 Layout.Current.GetFile(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments))));
 
             foreach (UIElement button in buttons.Children)
-            {
                 button.HorizontalAlignment = EHorizontalAlignment.Stretch;
-                button.DesiredHeight = RowHeight;
-            }
 
             return Section(Header("Popups"), buttons);
         }
@@ -255,9 +252,9 @@ namespace UILayout.Test
                 DesiredHeight = 4 * 29
             };
 
+            // As high as the text buttons; the image button and the frame stretch to them
             HorizontalStack buttons = new HorizontalStack()
             {
-                DesiredHeight = RowHeight,
                 ChildSpacing = Spacing
             };
 
@@ -265,7 +262,6 @@ namespace UILayout.Test
             buttons.Children.Add(new TextButton("Primary") { Primary = true });
             buttons.Children.Add(new ImageButton(theme.ScrollUpArrow)
             {
-                DesiredWidth = RowHeight,
                 VerticalAlignment = EVerticalAlignment.Stretch
             });
 
@@ -347,6 +343,35 @@ namespace UILayout.Test
             return Section(Header("Drag and drop"), dragDropStack);
         }
 
+        // The theme's two fonts, and text cut short with "..." where it doesn't fit.
+        UIElement CreateTextSection()
+        {
+            UITheme theme = Layout.Current.Theme;
+
+            TextBlock mainText = new TextBlock("The quick brown fox")
+            {
+                VerticalAlignment = EVerticalAlignment.Center
+            };
+
+            TextBlock smallText = new TextBlock("The quick brown fox")
+            {
+                TextFont = theme.SmallFont,
+                VerticalAlignment = EVerticalAlignment.Center
+            };
+
+            // Takes the room the other rows leave, so the window isn't widened for the whole text
+            FittedTextBlock fittedText = new FittedTextBlock()
+            {
+                Text = "A long line of text that is cut short with an ellipsis when there isn't room for all of it",
+                RequestTextWidth = false,
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                VerticalAlignment = EVerticalAlignment.Center
+            };
+
+            return Section(Header("Text"), Row("Font", mainText), Row("Small font", smallText),
+                Row("Fitted", fittedText));
+        }
+
         // An outlined group of rows.
         static Section Section(params UIElement[] rows)
         {
@@ -392,10 +417,6 @@ namespace UILayout.Test
 
             if (content.HorizontalAlignment != EHorizontalAlignment.Left)
                 content.HorizontalAlignment = EHorizontalAlignment.Stretch;
-
-            // Controls get the row height; text keeps its own, centered like the label.
-            if ((content.DesiredHeight == 0) && !(content is FittedTextBlock))
-                content.DesiredHeight = RowHeight;
 
             row.Children.Add(content);
 

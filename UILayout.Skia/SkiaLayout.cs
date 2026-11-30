@@ -18,9 +18,9 @@ namespace UILayout
             SKTypeface typeface = SKTypeface.FromFamilyName("Arial", SKFontStyleWeight.Bold, SKFontStyleWidth.Normal,
                 SKFontStyleSlant.Upright);
 
-            // The sizes of the bitmap fonts (16 and 12 points at 96 DPI)
-            Theme.Font = new UIFont { Typeface = typeface, TextSize = 21 };
-            Theme.SmallFont = new UIFont { Typeface = typeface, TextSize = 16 };
+            // The sizes of the bitmap fonts (14 and 10 points at 96 DPI)
+            Theme.Font = new UIFont { Typeface = typeface, TextSize = 19 };
+            Theme.SmallFont = new UIFont { Typeface = typeface, TextSize = 13 };
         }
 
         /// <summary>

@@ -24,8 +24,8 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- UITheme.Font and UITheme.SmallFont (points at 96 DPI) -->
-    <ImageFont Include="$(MSBuildThisFileDirectory)..\Inter\Inter_18pt-Bold.ttf" Name="Font" Size="16" />
-    <ImageFont Include="$(MSBuildThisFileDirectory)..\Inter\Inter_18pt-Bold.ttf" Name="SmallFont" Size="12" />
+    <ImageFont Include="$(MSBuildThisFileDirectory)..\Inter\Inter_18pt-Bold.ttf" Name="Font" Size="14" />
+    <ImageFont Include="$(MSBuildThisFileDirectory)..\Inter\Inter_18pt-Bold.ttf" Name="SmallFont" Size="10" />
 
     <ImageSource Include="$(_UILayoutSrcTextures)FrameFill.svg" ForceWhite="true" NinePatch="true" />
     <ImageSource Include="$(_UILayoutSrcTextures)FrameBorder.svg" ForceWhite="true" NinePatch="true" />

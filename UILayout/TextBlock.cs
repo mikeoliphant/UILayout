@@ -191,7 +191,8 @@ namespace UILayout
     /// <summary>
     /// Text that's cut short with "..." when it doesn't fit its width. Its size is the whole text's, so layout gives it
     /// the room it wants when there is some; it draws the shortened text when there isn't. Give it a stretched alignment
-    /// to be cut to the room available.
+    /// to be cut to the room available. To take only the room others leave (so the whole text doesn't widen what it's
+    /// in, a window sized to its content for one), turn off <see cref="RequestTextWidth"/>.
     /// </summary>
     public class FittedTextBlock : UIElement
     {
@@ -252,9 +253,18 @@ namespace UILayout
         /// </summary>
         public EHorizontalAlignment TextAlignment { get; set; } = EHorizontalAlignment.Left;
 
+        /// <summary>
+        /// Whether it asks layout for the whole text's width (the default). Off, it asks for none and is cut to the room
+        /// it's given: stretch it, or it has no width.
+        /// </summary>
+        public bool RequestTextWidth { get; set; } = true;
+
         protected override void GetContentSize(out float width, out float height)
         {
-            TextFont.MeasureString(text, out width, out _);
+            if (RequestTextWidth)
+                TextFont.MeasureString(text, out width, out _);
+            else
+                width = 0;
 
             // As high as a TextBlock with the text (so they line up side by side); when empty, as a line of text.
             TextFont.MeasureString((text.Length > 0) ? text : "Ag", out _, out height);
