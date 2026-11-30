@@ -127,6 +127,12 @@ namespace UILayout
         // The default drag visual (UIElement.BeginDrag), reused
         Frame dragGhost;
 
+        // The drop cue (SetDropCue): an outline and a marker, drawn over everything but the drag visual, while shown
+        NinePatchWrapper dropCueOutline;
+        UIElement dropCueMarker;
+        bool haveDropCue;
+        bool haveDropMarker;
+
         /// <summary>
         /// The position of the touch being handled (layout units): where a drag begun while handling it starts.
         /// </summary>
@@ -464,6 +470,14 @@ namespace UILayout
                 popup.Draw();
             }
 
+            if (haveDropCue)
+            {
+                dropCueOutline.Draw();
+
+                if (haveDropMarker)
+                    dropCueMarker.Draw();
+            }
+
             if (dragVisual != null)
                 dragVisual.Draw();
 
@@ -688,6 +702,9 @@ namespace UILayout
 
             dropTarget = target;
 
+            // The old target's cue goes; the new one shows its own as the drag moves over it
+            ClearDropCue();
+
             if (last != null)
                 last.HandleDropTargetChanged(false, dragObject);
 
@@ -695,10 +712,74 @@ namespace UILayout
                 target.HandleDropTargetChanged(true, dragObject);
         }
 
+        /// <summary>
+        /// While dragging, shows where a drop would go: an outline (the theme's frame border, in the accent color)
+        /// around what takes it, and a marker (an accent bar) where it would land, or none. Drawn over everything but the
+        /// drag visual; it takes no input. The drop target sets it (<see cref="DragDropHandler.HandleDragOver"/>; a list
+        /// does by default); it's cleared when the target changes and when the drag ends.
+        /// </summary>
+        public void SetDropCue(in RectF outline, in RectF? marker)
+        {
+            ClearDropCue();
+
+            if (dropCueOutline == null)
+            {
+                // Stretched: placed in the bounds given, they fill them (by default an element takes its own size, at the
+                // top left)
+                dropCueOutline = new NinePatchWrapper(Theme.FrameBorder)
+                {
+                    DrawCenter = false,
+                    HorizontalAlignment = EHorizontalAlignment.Stretch,
+                    VerticalAlignment = EVerticalAlignment.Stretch
+                };
+
+                dropCueMarker = new UIElement
+                {
+                    HorizontalAlignment = EHorizontalAlignment.Stretch,
+                    VerticalAlignment = EVerticalAlignment.Stretch
+                };
+            }
+
+            // The theme's, as it is now
+            dropCueOutline.Image = Theme.FrameBorder;
+            dropCueOutline.Color = Theme.Accent;
+            dropCueMarker.BackgroundColor = Theme.Accent;
+
+            dropCueOutline.SetBounds(outline, null);
+            haveDropCue = true;
+
+            AddDirtyRect(dropCueOutline.LayoutBounds);
+
+            if (marker.HasValue)
+            {
+                dropCueMarker.SetBounds(marker.Value, null);
+                haveDropMarker = true;
+
+                AddDirtyRect(dropCueMarker.LayoutBounds);
+            }
+        }
+
+        /// <summary>Hides the drop cue (<see cref="SetDropCue"/>), if shown.</summary>
+        public void ClearDropCue()
+        {
+            if (!haveDropCue)
+                return;
+
+            AddDirtyRect(dropCueOutline.LayoutBounds);
+
+            if (haveDropMarker)
+                AddDirtyRect(dropCueMarker.LayoutBounds);
+
+            haveDropCue = false;
+            haveDropMarker = false;
+        }
+
         void EndDrag()
         {
             // Told while the drag's object is still known
             SetDropTarget(null);
+
+            ClearDropCue();
 
             AddDirtyRect(dragVisual.LayoutBounds);
 

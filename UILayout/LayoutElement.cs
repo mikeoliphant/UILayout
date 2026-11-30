@@ -537,8 +537,16 @@ namespace UILayout
         }
     }
 
+    /// <summary>
+    /// Drops into a list (reordering it, or taking children of other lists): a dropped child goes beside the nearest one,
+    /// on the side of its center the drop is. While a drag is over the list, the layout's drop cue shows the list
+    /// outlined (<see cref="GetDropCueOutline"/>) and a marker in the gap it would land in.
+    /// </summary>
     public class ListUIDragDropHandler : DragDropHandler
     {
+        /// <summary>How thick the drop marker is, in layout units.</summary>
+        public static float DropMarkerThickness = 3;
+
         public ListUIElement ListElement { get; set; }
 
         public ListUIDragDropHandler()
@@ -633,6 +641,70 @@ namespace UILayout
             }
 
             return dropIndex;
+        }
+
+        /// <summary>What the drop cue outlines: the list (a handler can outline more, what the list is part of).</summary>
+        public virtual RectF GetDropCueOutline()
+        {
+            return ListElement.LayoutBounds;
+        }
+
+        /// <summary>
+        /// The drop marker for a drop at an index (<see cref="GetDropIndex"/>): a bar across the list in the gap before
+        /// that child (after the last for the count), kept inside the outline.
+        /// </summary>
+        public RectF GetDropMarkerBounds(int index, in RectF outline)
+        {
+            List<UIElement> children = ListElement.Children;
+            RectF list = ListElement.LayoutBounds;
+            bool vertical = (ListElement is VerticalStack);
+            float thickness = DropMarkerThickness;
+
+            float gap;
+
+            if (children.Count == 0)
+            {
+                gap = vertical ? list.Top : list.Left;
+            }
+            else if (index <= 0)
+            {
+                gap = vertical ? children[0].LayoutBounds.Top : children[0].LayoutBounds.Left;
+            }
+            else if (index >= children.Count)
+            {
+                gap = vertical ? children[children.Count - 1].LayoutBounds.Bottom : children[children.Count - 1].LayoutBounds.Right;
+            }
+            else
+            {
+                // Halfway between the children (they may have spacing between them)
+                RectF before = children[index - 1].LayoutBounds;
+                RectF after = children[index].LayoutBounds;
+
+                gap = vertical ? ((before.Bottom + after.Top) / 2) : ((before.Right + after.Left) / 2);
+            }
+
+            // Centered on the gap, inside the outline (not Math.Clamp: it throws for an outline thinner than the bar)
+            if (vertical)
+            {
+                float top = Math.Max(outline.Top, Math.Min(gap - (thickness / 2), outline.Bottom - thickness));
+
+                return new RectF(list.Left, top, list.Width, thickness);
+            }
+
+            float left = Math.Max(outline.Left, Math.Min(gap - (thickness / 2), outline.Right - thickness));
+
+            return new RectF(left, list.Top, thickness, list.Height);
+        }
+
+        /// <summary>Shows the drop cue: the outline, and the marker where the drop would land (none on itself).</summary>
+        public override void HandleDragOver(UIElement target, object dropObject, in Touch touch)
+        {
+            int index = GetDropIndex(touch.Position, dropObject);
+            RectF outline = GetDropCueOutline();
+
+            RectF? marker = (index < 0) ? null : GetDropMarkerBounds(index, outline);
+
+            Layout.Current.SetDropCue(outline, marker);
         }
 
         public override bool HandleDrop(UIElement dragElement, object dropObject, in Touch touch)
