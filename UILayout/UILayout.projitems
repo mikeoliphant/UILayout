@@ -34,6 +34,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)ScrollBar.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Slider.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Section.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ShadowedImage.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SpriteFont.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SpriteFontDefinition.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SwipeList.cs" />

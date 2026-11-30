@@ -4,6 +4,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using UILayout;
 
 namespace ImageSheetProcessor
@@ -111,6 +112,54 @@ namespace ImageSheetProcessor
         }
 
         /// <summary>
+        /// Adds an SVG's shadow, "name" + "Shadow" (see <see cref="SvgShadow"/>; the defaults if shadow is null), for
+        /// the SVG drawn at a size (null: its own size). The shadow is larger than the image by the margin each way
+        /// (scaled as the image is), black whatever <see cref="ForceWhite"/> says; UILayout's ShadowedImage draws an
+        /// image over it.
+        /// </summary>
+        public void AddSvgShadow(string name, SizeF? size = null, SvgShadow shadow = null)
+        {
+            AddSvgShadow(name, Encoding.UTF8.GetString(ReadSource(name + ".svg")), SetName + ": " + name + ".svg", size,
+                shadow ?? new SvgShadow());
+        }
+
+        void AddSvgShadow(string name, string svg, string source, SizeF? size, SvgShadow shadow)
+        {
+            SkiaSharp.SKSize sourceSize = TextOutlines.SvgSize(svg, source);
+            SizeF drawnSize = size ?? new SizeF(sourceSize.Width, sourceSize.Height);
+
+            float scaleX = drawnSize.Width / sourceSize.Width;
+            float scaleY = drawnSize.Height / sourceSize.Height;
+
+            SizeF shadowSize = new SizeF(drawnSize.Width + (2 * shadow.Margin * scaleX),
+                drawnSize.Height + (2 * shadow.Margin * scaleY));
+
+            byte[] data = Encoding.UTF8.GetBytes(shadow.ToSvg(svg, source));
+            string shadowSource = source + " (its shadow)";
+
+            Add(name + "Shadow", density => ImageRendering.RenderSvg(new MemoryStream(data), shadowSize, density, shadowSource),
+                forceWhite: false);
+        }
+
+        /// <summary>
+        /// Adds text in a font resource (its full file name, "Inter_18pt-Bold.ttf") as an image, at a size in units (the
+        /// font's em size; the image is the glyphs' bounds plus 1 unit each way), white; rotated, it reads bottom to top.
+        /// With a shadow, its shadow too ("name" + "Shadow", as <see cref="AddSvgShadow"/>). For a font an app can't
+        /// ship, make the SVG once from the command line instead (Program, "text-svg") and add that.
+        /// </summary>
+        public void AddText(string name, string fontResource, string text, float size, bool rotated = false,
+            SvgShadow shadow = null)
+        {
+            string svg = TextOutlines.ToSvg(ReadSource(fontResource), text, size, rotated, fontResource);
+            string source = SetName + ": \"" + text + "\" in " + fontResource;
+
+            if (shadow != null)
+                AddSvgShadow(name, svg, source, null, shadow);
+
+            AddSvg(name, Encoding.UTF8.GetBytes(svg), source, null, ninePatch: false);
+        }
+
+        /// <summary>
         /// Adds a PNG (the resource name + ".png") drawn for a density (pixels per unit), scaled for other densities.
         /// Prefer SVGs: a scaled PNG is blurred.
         /// </summary>
@@ -154,7 +203,11 @@ namespace ImageSheetProcessor
 
         void Add(string name, Func<float, ProcImage> render)
         {
-            bool forceWhite = ForceWhite;
+            Add(name, render, ForceWhite);
+        }
+
+        void Add(string name, Func<float, ProcImage> render, bool forceWhite)
+        {
 
             Register(new ImageSetEntry
             {

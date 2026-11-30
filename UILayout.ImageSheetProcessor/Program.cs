@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 
 namespace ImageSheetProcessor
@@ -14,11 +15,18 @@ namespace ImageSheetProcessor
     ///     (IMAGES.dll | --sources LIST)...
     ///
     /// --max-size is a sheet's largest width and height in pixels.
+    ///
+    /// And text as SVG outlines (TextOutlines), for a logo or label in a font an app can't ship: run once, keep the SVG.
+    ///
+    ///   dotnet UILayout.ImageSheetProcessor.dll text-svg --font FONT.ttf --text TEXT --size UNITS [--rotate] --out FILE.svg
     /// </summary>
     static class Program
     {
         static int Main(string[] args)
         {
+            if ((args.Length > 0) && (args[0] == "text-svg"))
+                return TextSvg(args);
+
             string destPath = null;
             string sheetName = null;
             List<float> densities = new List<float> { 1 };
@@ -87,6 +95,70 @@ namespace ImageSheetProcessor
                 // One line MSBuild shows as an error, then the detail
                 Console.Error.WriteLine("ImageSheetProcessor: error: " + ex.Message);
                 Console.Error.WriteLine(ex);
+
+                return 1;
+            }
+        }
+
+        // text-svg --font FONT.ttf --text TEXT --size UNITS [--rotate] --out FILE.svg
+        static int TextSvg(string[] args)
+        {
+            string fontPath = null;
+            string text = null;
+            float size = 0;
+            bool rotated = false;
+            string outPath = null;
+
+            try
+            {
+                for (int i = 1; i < args.Length; i++)
+                {
+                    switch (args[i])
+                    {
+                        case "--font":
+                            fontPath = args[++i];
+                            break;
+
+                        case "--text":
+                            text = args[++i];
+                            break;
+
+                        case "--size":
+                            size = float.Parse(args[++i], CultureInfo.InvariantCulture);
+                            break;
+
+                        case "--rotate":
+                            rotated = true;
+                            break;
+
+                        case "--out":
+                            outPath = args[++i];
+                            break;
+
+                        default:
+                            throw new ArgumentException("Unknown argument \"" + args[i] + "\"");
+                    }
+                }
+
+                if ((fontPath == null) || string.IsNullOrEmpty(text) || (size <= 0) || (outPath == null))
+                {
+                    Console.Error.WriteLine("Usage: UILayout.ImageSheetProcessor text-svg --font FONT.ttf --text TEXT --size UNITS " +
+                        "[--rotate] --out FILE.svg");
+
+                    return 2;
+                }
+
+                string svg = TextOutlines.ToSvg(File.ReadAllBytes(fontPath), text, size, rotated, Path.GetFileName(fontPath));
+
+                File.WriteAllText(outPath, svg);
+
+                Console.WriteLine("Wrote " + outPath);
+
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("ImageSheetProcessor: error: " + ex.Message);
 
                 return 1;
             }
