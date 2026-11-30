@@ -377,18 +377,20 @@ namespace UILayout
         }
 
         /// <summary>
-        /// The mouse moved and is still over the element. Called only when the layout redraws just its dirty area
-        /// (<see cref="Layout.RedrawsDirtyArea"/>): an element that looks different depending on where in it the mouse
-        /// is (as a list highlighting the item under the mouse) adds the area that changed.
+        /// The mouse moved and is still over the element (in a <see cref="Layout.Update"/>). An element that looks
+        /// different depending on where in it the mouse is (as a list highlighting the item under the mouse) changes
+        /// its look here, and adds the area that changed unless its setters do.
         /// </summary>
         public virtual void HandleMouseMoveOver(in Vector2 lastPosition, in Vector2 position)
         {
         }
 
         /// <summary>
-        /// The mouse came over the element (isOver), or left it (also when a popup opens over it). Called only when the
-        /// layout redraws just its dirty area (<see cref="Layout.RedrawsDirtyArea"/>): an element that looks different
-        /// with the mouse over it adds the area that changes. Most elements look the same, and add nothing.
+        /// The mouse came over the element (isOver), or left it (also when a popup opens over it, or the element is
+        /// hidden or moved away from under it), in a <see cref="Layout.Update"/>. <see cref="IsMouseOver"/> already has
+        /// the new state. An element that looks different with the mouse over it changes its look here (only here and
+        /// as its other states change, never as it draws), and adds the area that changes unless its setters do (a
+        /// changed image or frame color is redrawn). Most elements look the same, and do nothing.
         /// </summary>
         public virtual void HandleMouseOverChanged(bool isOver, in Vector2 lastPosition, in Vector2 position)
         {

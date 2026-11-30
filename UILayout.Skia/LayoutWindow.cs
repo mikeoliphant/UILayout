@@ -47,9 +47,6 @@ namespace UILayout
         {
             Layout = layout ?? throw new ArgumentNullException(nameof(layout));
 
-            // Drawn again only where something changed
-            layout.RedrawsDirtyArea = true;
-
             window = NativeWindow.CreateTopLevel(title, Math.Max(width, 1), Math.Max(height, 1), resizable);
 
             try
@@ -239,6 +236,11 @@ namespace UILayout
             int top = Math.Clamp((int)Math.Floor(dirty.Y * scale), 0, pixelsHeight);
             int right = Math.Clamp((int)Math.Ceiling(dirty.Right * scale), 0, pixelsWidth);
             int bottom = Math.Clamp((int)Math.Ceiling(dirty.Bottom * scale), 0, pixelsHeight);
+
+            // The elements drawn are the ones in those whole pixels, which are all cleared: an element only in the part
+            // of a pixel outside the dirty area (a frame's edge just below it) is drawn again too
+            Layout.DirtyRect = new RectF((float)(left / scale), (float)(top / scale), (float)((right - left) / scale),
+                (float)((bottom - top) / scale));
 
             SKCanvas canvas = surface.Canvas;
 

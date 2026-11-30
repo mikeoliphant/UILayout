@@ -158,43 +158,48 @@ namespace UILayout
         }
 
         /// <summary>The thumb's ring color, and its color on hover and while editing.</summary>
-        public UIColor RingColor { get; set; }
-        public UIColor ActiveRingColor { get; set; }
-
-        /// <summary>
-        /// Shows hover and editing (the ring's color); called each frame from HandleInput, and as the slider draws (for
-        /// hover while a popup has the input, as a button's). Only sets colors: no layout changes, which would happen in
-        /// a draw. Doesn't allocate.
-        /// </summary>
-        public void Update()
+        public UIColor RingColor
         {
-            UIColor ringColor = (IsEditing || IsMouseOver) ? ActiveRingColor : RingColor;
+            get { return ringColor; }
 
-            // Only the ring changes (a changed color makes it dirty)
-            thumbRing.Color = ringColor;
+            set
+            {
+                ringColor = value;
+
+                UpdateColors();
+            }
         }
+
+        public UIColor ActiveRingColor
+        {
+            get { return activeRingColor; }
+
+            set
+            {
+                activeRingColor = value;
+
+                UpdateColors();
+            }
+        }
+
+        UIColor ringColor;
+        UIColor activeRingColor;
 
         // The ring for the mouse over it or not (a changed color makes the ring dirty)
         public override void HandleMouseOverChanged(bool isOver, in Vector2 lastPosition, in Vector2 position)
         {
-            Update();
+            UpdateColors();
         }
 
-        public override void HandleInput(InputManager inputManager)
+        // Shows hover and editing (the ring's color): called as they change, and as the colors are set
+        void UpdateColors()
         {
-            base.HandleInput(inputManager);
+            // The colors are set as it's built, before the ring exists
+            if (thumbRing == null)
+                return;
 
-            // Editing ending (the color change makes it dirty)
-            Update();
-        }
-
-        // The mouse moving over it or off it shows when it's drawn, also while a popup has the input (see FrameButton).
-        // A subclass overriding this calls the base, or loses its hover.
-        protected override void DrawContents()
-        {
-            Update();
-
-            base.DrawContents();
+            // Only the ring changes (a changed color makes it dirty)
+            thumbRing.Color = (IsEditing || IsMouseOver) ? activeRingColor : ringColor;
         }
 
         // The thumb's and track's sizes come from their images, at the density in use (they follow a change of scale)
@@ -298,6 +303,8 @@ namespace UILayout
 
                     IsEditing = true;
 
+                    UpdateColors();
+
                     if (EditStarted != null)
                         EditStarted();
 
@@ -336,6 +343,8 @@ namespace UILayout
                             Change(DefaultValue);
 
                         IsEditing = false;
+
+                        UpdateColors();
 
                         ReleaseTouch();
 

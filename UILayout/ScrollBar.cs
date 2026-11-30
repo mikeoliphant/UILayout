@@ -89,7 +89,7 @@ namespace UILayout
         {
             UITheme theme = Layout.Current.Theme;
 
-            Child = bar = new NinePatchWrapper(theme.ScrollThumb)
+            Child = bar = new Thumb(this, theme.ScrollThumb)
             {
                 Padding = new LayoutPadding(0),
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
@@ -98,31 +98,7 @@ namespace UILayout
             };
         }
 
-        public override void HandleInput(InputManager inputManager)
-        {
-            base.HandleInput(inputManager);
-
-            // A drag ending (the color change makes it dirty)
-            UpdateColors();
-        }
-
-        // The mouse moving over the bar or off it shows when it's drawn, also while a popup has the input (as a
-        // button's; see FrameButton). A subclass overriding this calls the base, or loses its hover.
-        protected override void DrawContents()
-        {
-            UpdateColors();
-
-            base.DrawContents();
-        }
-
-        // The bar's color for the mouse over it or not (a changed color makes it dirty). Moving between the track and the
-        // bar, the scroll bar stays under the mouse: its input sees that.
-        public override void HandleMouseOverChanged(bool isOver, in Vector2 lastPosition, in Vector2 position)
-        {
-            UpdateColors();
-        }
-
-        // Called in input and as it draws: only sets colors (no layout changes, which would happen in a draw)
+        // The bar's color for the mouse over it or not, and for a drag: called as they change
         void UpdateColors()
         {
             UITheme theme = Layout.Current.Theme;
@@ -201,6 +177,8 @@ namespace UILayout
                         inDrag = true;
                         touchID = touch.TouchID;
 
+                        UpdateColors();
+
                         dragStart = touch.Position;
                         startY = bar.ContentBounds.Top;
 
@@ -247,6 +225,24 @@ namespace UILayout
             }
 
             return true;
+        }
+
+        // The bar, telling the scroll bar when the mouse comes over it or leaves (also when it moves under a still
+        // mouse, scrolled)
+        class Thumb : NinePatchWrapper
+        {
+            VerticalScrollBar owner;
+
+            public Thumb(VerticalScrollBar owner, UIImage image)
+                : base(image)
+            {
+                this.owner = owner;
+            }
+
+            public override void HandleMouseOverChanged(bool isOver, in Vector2 lastPosition, in Vector2 position)
+            {
+                owner.UpdateColors();
+            }
         }
     }
 }

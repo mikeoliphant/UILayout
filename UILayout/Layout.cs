@@ -92,13 +92,6 @@ namespace UILayout
         public RectF DirtyRect { get { return dirtyRect; } set { dirtyRect = value; } }
         public virtual bool InputIsActive { get { return true;  } }
 
-        /// <summary>
-        /// Whether the host redraws only the dirty area (as the Skia WPF control does), so changes that are otherwise
-        /// redrawn anyway, as what the mouse is over, need to add their area. Set by the host: hosts that redraw
-        /// everything each frame (the MonoGame hosts, the Skia SDL window) leave it false.
-        /// </summary>
-        public bool RedrawsDirtyArea { get; set; }
-
         object dragObject = null;
         int dragTouchID;
         UIElement dragInitiator = null;
@@ -320,17 +313,14 @@ namespace UILayout
             return false;
         }
 
-        // Finds the elements under the mouse. For a host that redraws only the dirty area, the elements the mouse entered
-        // or left, and the ones it moved within, are told: the ones that look different add the area that changes (not
-        // the containers the mouse crossed, which look the same).
+        // Finds the elements under the mouse, and tells the ones it entered or left, and the ones it moved within: an
+        // element that looks different with the mouse over it changes its look then (the containers the mouse crossed
+        // look the same, and do nothing).
         void UpdateMouseOver(UIElement activeElement)
         {
             (lastMouseOverPath, mouseOverPath) = (mouseOverPath, lastMouseOverPath);
 
             FindMouseOverPath(activeElement);
-
-            if (!RedrawsDirtyArea)
-                return;
 
             // The paths share the elements down to where they part; the rest of each changed
             int same = 0;

@@ -84,24 +84,13 @@ namespace UILayout
             editor.Focus();
         }
 
-        // The mouse moving over it or off it shows when it's drawn, also while a popup has the input (as a button's; see
-        // FrameButton). A subclass overriding this calls the base, or loses its hover. Focus coming or going updates the
-        // border at once (the editor tells it).
-        protected override void DrawContents()
-        {
-            UpdateColors();
-
-            base.DrawContents();
-        }
-
         // The border for the mouse over it or not (a changed color makes the frame dirty)
         public override void HandleMouseOverChanged(bool isOver, in Vector2 lastPosition, in Vector2 position)
         {
             UpdateColors();
         }
 
-        // Called as it draws, and as the mouse or focus comes or goes: only sets colors (no layout changes, which would
-        // happen in a draw)
+        // Called as the mouse or focus comes or goes (the editor tells it of focus)
         void UpdateColors()
         {
             UITheme theme = Layout.Current.Theme;

@@ -187,29 +187,13 @@ namespace UILayout
             base.UpdateContentLayout();
         }
 
-        public override void HandleInput(InputManager inputManager)
-        {
-            base.HandleInput(inputManager);
-
-            UpdateColors();
-        }
-
-        // The mouse moving over it or off it shows when it's drawn, also while a popup has the input (as a button's; see
-        // FrameButton). A subclass overriding this calls the base, or loses its hover.
-        protected override void DrawContents()
-        {
-            UpdateColors();
-
-            base.DrawContents();
-        }
-
         // The border for the mouse over it or not (a changed color makes the frame dirty)
         public override void HandleMouseOverChanged(bool isOver, in Vector2 lastPosition, in Vector2 position)
         {
             UpdateColors();
         }
 
-        // Called in input and as it draws: only sets colors (no layout changes, which would happen in a draw)
+        // Called as the mouse comes or goes and as the list opens or closes
         void UpdateColors()
         {
             UITheme theme = Layout.Current.Theme;
@@ -285,7 +269,6 @@ namespace UILayout
             float rowHeight;
             int top;
             int highlighted;
-            Vector2 lastMousePosition;
 
             public DropDownList(DropDown<T> owner)
             {
@@ -349,8 +332,9 @@ namespace UILayout
             /// <summary>Brings it up to date for an opening: its width, the chosen item in view.</summary>
             public void Prepare()
             {
-                // As wide as the widest item, but no wider than the layout (items that don't fit are cut short with
-                // "..."). The popup makes it at least as wide as the drop-down.
+                // As wide as the widest item, but no wider than the room from the drop-down's left edge to the layout's
+                // right edge, so it's always below the drop-down, lined up with it (items that don't fit are cut short
+                // with "..."). The popup makes it at least as wide as the drop-down.
                 float width = 0;
 
                 foreach (var item in owner.items)
@@ -360,12 +344,11 @@ namespace UILayout
                     width = Math.Max(width, textWidth + (2 * Row.TextMarginX) + ContentPadding.Left + ContentPadding.Right + ThumbWidth);
                 }
 
-                DesiredWidth = Math.Min(width, Layout.Current.Bounds.Width);
+                DesiredWidth = Math.Min(width, Layout.Current.Bounds.Right - owner.ContentBounds.X);
 
                 // Opens with the chosen item in view and highlighted. The mouse only moves the highlight once it moves.
                 top = Math.Clamp(owner.selected - (Shown / 2), 0, owner.items.Count - Shown);
                 highlighted = owner.selected;
-                lastMousePosition = Layout.Current.InputManager.MousePosition;
 
                 ShowRows();
             }
@@ -443,6 +426,12 @@ namespace UILayout
                 ShowHighlight();
             }
 
+            // A row's item highlighted, from the mouse (the row is in view)
+            void HighlightRow(int row)
+            {
+                Highlight(top + row, scrollIntoView: false);
+            }
+
             public override void HandleInput(InputManager inputManager)
             {
                 base.HandleInput(inputManager);
@@ -462,12 +451,8 @@ namespace UILayout
                     return;
                 }
 
-                // The row under the mouse is highlighted once the mouse moves, or the wheel scrolls another item under it
-                Vector2 mousePosition = inputManager.MousePosition;
-                bool followMouse = mousePosition != lastMousePosition;
-
-                lastMousePosition = mousePosition;
-
+                // The wheel scrolls another item under the mouse, which is highlighted (the mouse moving over a row
+                // highlights it too: the rows' hover)
                 int wheel = inputManager.MouseWheelDelta;
 
                 if (wheel != 0)
@@ -480,16 +465,11 @@ namespace UILayout
 
                         ShowRows();
 
-                        followMouse = true;
-                    }
-                }
-
-                if (followMouse)
-                {
-                    for (int i = 0; i < rows.Count; i++)
-                    {
-                        if (rows[i].IsMouseOver)
-                            Highlight(top + i, scrollIntoView: false);
+                        for (int i = 0; i < rows.Count; i++)
+                        {
+                            if (rows[i].IsMouseOver)
+                                HighlightRow(i);
+                        }
                     }
                 }
 
@@ -565,6 +545,20 @@ namespace UILayout
                 }
 
                 public FittedTextBlock Text { get; private set; }
+
+                // The mouse moving onto the row highlights its item. Not a row that comes under a still mouse (the list
+                // opening there): the highlight stays on the chosen item until the mouse moves.
+                public override void HandleMouseOverChanged(bool isOver, in Vector2 lastPosition, in Vector2 position)
+                {
+                    if (isOver && (position != lastPosition))
+                        list.HighlightRow(index);
+                }
+
+                // Moving within the row highlights it again (keys may have moved the highlight away)
+                public override void HandleMouseMoveOver(in Vector2 lastPosition, in Vector2 position)
+                {
+                    list.HighlightRow(index);
+                }
 
                 public override bool HandleTouch(in Touch touch)
                 {

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Numerics;
 
 namespace UILayout
 {
@@ -67,25 +68,6 @@ namespace UILayout
             }
         }
 
-        public override void HandleInput(InputManager inputManager)
-        {
-            base.HandleInput(inputManager);
-
-            UIColor active = Layout.Current.Theme.Active;
-
-            foreach (UIElement child in menuStack.Children)
-            {
-                UIColor background = child.IsMouseOver ? active : UIColor.Transparent;
-
-                if (child.BackgroundColor == background)
-                    continue;
-
-                child.BackgroundColor = background;
-
-                Layout.Current.AddDirtyRect(child.LayoutBounds);
-            }
-        }
-
         public void Opened()
         {
 
@@ -112,6 +94,14 @@ namespace UILayout
             }
 
             public Action ClickAction { get; set; }
+
+            // The active background while the mouse is over it (a background isn't redrawn by itself)
+            public override void HandleMouseOverChanged(bool isOver, in Vector2 lastPosition, in Vector2 position)
+            {
+                BackgroundColor = isOver ? Layout.Current.Theme.Active : UIColor.Transparent;
+
+                Layout.Current.AddDirtyRect(LayoutBounds);
+            }
 
             public override bool HandleTouch(in Touch touch)
             {
