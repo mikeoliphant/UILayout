@@ -162,6 +162,19 @@ namespace UILayout
             }
         }
 
+        /// <summary>
+        /// While dragging, the element that would take the drop where the touch is (what <see cref="UIElement.AcceptsDrop"/>
+        /// returns), or null; null when not dragging. It's told when it becomes the target and when it stops being it
+        /// (<see cref="UIElement.HandleDropTargetChanged"/>), and it's the deepest element the mouse is over: it shows its
+        /// hover look, and nothing else under the drag does.
+        /// </summary>
+        public UIElement DropTarget
+        {
+            get { return dropTarget; }
+        }
+
+        UIElement dropTarget;
+
         List<UIElement> popupStack = new List<UIElement>();
 
         // The elements under the mouse, from the active element (the top popup, or the root) down to the deepest.
@@ -376,8 +389,29 @@ namespace UILayout
         }
 
         // The elements under the mouse, as touches find the element they go to: the last visible child (drawn on top)
-        // whose bounds contain the point, down through lists and wrappers.
+        // whose bounds contain the point, down through lists and wrappers. While dragging, only down to the drop target
+        // (none without one): what's under a drag doesn't look hovered, but what would take the drop does.
         void FindMouseOverPath(UIElement activeElement)
+        {
+            FindPathUnderMouse(activeElement);
+
+            if (!InDrag)
+                return;
+
+            int targetIndex = (dropTarget != null) ? mouseOverPath.IndexOf(dropTarget) : -1;
+
+            if (targetIndex < 0)
+            {
+                mouseOverPath.Clear();
+            }
+            else
+            {
+                mouseOverPath.RemoveRange(targetIndex + 1, mouseOverPath.Count - (targetIndex + 1));
+            }
+        }
+
+        // Every element under the mouse, from the active element down
+        void FindPathUnderMouse(UIElement activeElement)
         {
             mouseOverPath.Clear();
 
@@ -388,7 +422,7 @@ namespace UILayout
 
             UIElement element = activeElement;
 
-            while ((element != null) && element.Visible && element.LayoutBounds.Contains(position))
+            while ((element != null) && element.Visible && element.HitTestVisible && element.LayoutBounds.Contains(position))
             {
                 mouseOverPath.Add(element);
 
@@ -404,7 +438,7 @@ namespace UILayout
                     {
                         UIElement child = list.Children[i];
 
-                        if (child.Visible && child.LayoutBounds.Contains(position))
+                        if (child.Visible && child.HitTestVisible && child.LayoutBounds.Contains(position))
                         {
                             next = child;
 
@@ -502,7 +536,7 @@ namespace UILayout
                     case ETouchState.Moved:
                         MoveDragVisual(touch.Position);
 
-                        //activeElement.DragHover(dragInitiator, dragObject, touch);
+                        DragOver(activeElement, touch);
                         break;
                     case ETouchState.Released:
                         UIElement dropElement = activeElement.AcceptsDrop(dragInitiator, dragObject, touch);
@@ -520,7 +554,7 @@ namespace UILayout
 
                         break;
                     case ETouchState.Held:
-                        //activeElement.DragHover(dragInitiator, dragObject, touch);
+                        DragOver(activeElement, touch);
                         break;
                     case ETouchState.Invalid:
                         dragInitiator.HandleDragCancelled(dragObject);
@@ -635,8 +669,37 @@ namespace UILayout
             AddDirtyRect(dragVisual.LayoutBounds);
         }
 
+        // The drag is at the touch: the element that would take the drop there is the target, and it's told where
+        void DragOver(UIElement activeElement, in Touch touch)
+        {
+            SetDropTarget(activeElement.AcceptsDrop(dragInitiator, dragObject, touch));
+
+            if (dropTarget != null)
+                dropTarget.HandleDragOver(dragObject, touch);
+        }
+
+        // The element that would take the drop changed: the one it was is told, then the new one
+        void SetDropTarget(UIElement target)
+        {
+            if (target == dropTarget)
+                return;
+
+            UIElement last = dropTarget;
+
+            dropTarget = target;
+
+            if (last != null)
+                last.HandleDropTargetChanged(false, dragObject);
+
+            if (target != null)
+                target.HandleDropTargetChanged(true, dragObject);
+        }
+
         void EndDrag()
         {
+            // Told while the drag's object is still known
+            SetDropTarget(null);
+
             AddDirtyRect(dragVisual.LayoutBounds);
 
             dragObject = null;

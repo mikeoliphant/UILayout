@@ -131,7 +131,7 @@ namespace UILayout
             {
                 UIElement child = Children[i] as UIElement;
 
-                if (child.Visible && child.ContentBounds.Contains(x, y))
+                if (child.Visible && child.HitTestVisible && child.ContentBounds.Contains(x, y))
                 {
                     return child;
                 }
@@ -171,7 +171,7 @@ namespace UILayout
             {
                 UIElement child = Children[i] as UIElement;
 
-                if (child.Visible && child.LayoutBounds.Contains(touch.Position))
+                if (child.Visible && child.HitTestVisible && child.LayoutBounds.Contains(touch.Position))
                 {
                     if (child.HandleTouch(touch))
                         return true;
@@ -213,7 +213,7 @@ namespace UILayout
             {
                 UIElement child = Children[i] as UIElement;
 
-                if (child.Visible && child.LayoutBounds.Contains(touch.Position))
+                if (child.Visible && child.HitTestVisible && child.LayoutBounds.Contains(touch.Position))
                 {
                     UIElement dropElement = child.AcceptsDrop(dragElement, dropObject, touch);
 
@@ -518,6 +518,23 @@ namespace UILayout
             if (DragCompleteAction != null)
                 DragCompleteAction(dropObject);
         }
+
+        /// <summary>
+        /// The element (the handler's, or one it returned from <see cref="AcceptsDrop"/>) became the drop target of a
+        /// drag, or stopped being it: a handler can show where the drop would go. Nothing by default (the target shows
+        /// its hover look).
+        /// </summary>
+        public virtual void HandleDropTargetChanged(UIElement target, bool isTarget, object dropObject)
+        {
+        }
+
+        /// <summary>
+        /// The drag moved (or held) over the target (the handler's element, or one it returned from AcceptsDrop): a
+        /// handler can show where the drop would go there.
+        /// </summary>
+        public virtual void HandleDragOver(UIElement target, object dropObject, in Touch touch)
+        {
+        }
     }
 
     public class ListUIDragDropHandler : DragDropHandler
@@ -582,29 +599,48 @@ namespace UILayout
             return null;
         }
 
-        public override bool HandleDrop(UIElement dragElement, object dropObject, in Touch touch)
+        /// <summary>
+        /// Where a drop at the position would go: the index among the list's children now (before a child dragged within
+        /// the list is taken out) that it would be inserted at, beside the nearest child on the side of its center the
+        /// position is; -1 when dropped on the dragged child itself (nothing moves).
+        /// </summary>
+        public int GetDropIndex(in Vector2 position, object dropObject)
         {
-            UIElement dropOnChild = ListElement.FindClosestChild(touch.Position);
+            UIElement dropOnChild = ListElement.FindClosestChild(position);
+
+            // An empty list
+            if (dropOnChild == null)
+                return 0;
 
             if (dropObject == dropOnChild)
-                return false;
+                return -1;
 
             int dropIndex = ListElement.Children.IndexOf(dropOnChild);
 
             if (ListElement is VerticalStack)
             {
-                if (touch.Position.Y > dropOnChild.ContentBounds.CenterY)
+                if (position.Y > dropOnChild.ContentBounds.CenterY)
                 {
                     dropIndex++;
                 }
             }
             else
             {
-                if (touch.Position.X > dropOnChild.ContentBounds.CenterX)
+                if (position.X > dropOnChild.ContentBounds.CenterX)
                 {
                     dropIndex++;
                 }
             }
+
+            return dropIndex;
+        }
+
+        public override bool HandleDrop(UIElement dragElement, object dropObject, in Touch touch)
+        {
+            int dropIndex = GetDropIndex(touch.Position, dropObject);
+
+            if (dropIndex < 0)
+                return false;
 
             if (dragElement == ListElement)
             {

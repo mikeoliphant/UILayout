@@ -80,6 +80,12 @@ namespace UILayout
 
         public bool Visible { get; set; } = true;
 
+        /// <summary>
+        /// Whether the element (and what's in it) can be under the mouse or a touch: when false, it's drawn but hover,
+        /// touches and drops pass to what's beneath it, as WPF's IsHitTestVisible (an overlay showing a cue).
+        /// </summary>
+        public bool HitTestVisible { get; set; } = true;
+
         /// <summary>Whether what the element draws inside it is cut to its content bounds: for elements that draw
         /// more than fits, such as a scrolling list's partly visible items. Its background isn't affected.</summary>
         public bool ClipToBounds { get; set; }
@@ -460,6 +466,24 @@ namespace UILayout
         {
             if (DragDropHandler != null)
                 DragDropHandler.HandleDragCancelled(dropObject);
+        }
+
+        /// <summary>
+        /// This element became the drop target of a drag (isTarget), or stopped being it (<see cref="Layout.DropTarget"/>).
+        /// It's also hovered while it's the target, so its hover look shows by default; a handler can show more (where
+        /// the drop would go).
+        /// </summary>
+        public virtual void HandleDropTargetChanged(bool isTarget, object dropObject)
+        {
+            if (DragDropHandler != null)
+                DragDropHandler.HandleDropTargetChanged(this, isTarget, dropObject);
+        }
+
+        /// <summary>A drag moved (or held) over this element while it's the drop target: a handler can follow it.</summary>
+        public virtual void HandleDragOver(object dropObject, in Touch touch)
+        {
+            if (DragDropHandler != null)
+                DragDropHandler.HandleDragOver(this, dropObject, touch);
         }
 
         public void Draw()
