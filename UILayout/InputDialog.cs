@@ -10,8 +10,14 @@ namespace UILayout
         public Action Action { get; set; }
         public bool CloseOnInput { get; set; }
 
-        /// <summary>The dialog's default input (such as Ok): its button has the accent border.</summary>
+        /// <summary>
+        /// The dialog's default input (such as Ok): its button has the accent border, and Enter does it (unless an
+        /// element with focus, such as a text box, takes Enter).
+        /// </summary>
         public bool IsPrimary { get; set; }
+
+        /// <summary>The input Escape does (such as Cancel). With none, Escape does nothing.</summary>
+        public bool IsCancel { get; set; }
 
         public DialogInput()
         {
@@ -24,6 +30,9 @@ namespace UILayout
     /// A popup dialog: a <see cref="Frame"/> holding its contents over a row of buttons, one for each
     /// <see cref="DialogInput"/>. Centered when shown without an anchor. In the popup style, as all popups
     /// (<see cref="Frame.SetPopupStyle"/>: the accent border, in a soft shadow), setting it apart from what's behind it.
+    /// Enter does the primary input (<see cref="DialogInput.IsPrimary"/>), Escape the cancel one
+    /// (<see cref="DialogInput.IsCancel"/>). Escape is read directly, without a key mapping, so a plugin editor doesn't
+    /// claim it from its host while no dialog is open.
     /// </summary>
     public class InputDialog : Frame, IPopup
     {
@@ -83,6 +92,25 @@ namespace UILayout
 
         public virtual void Opened()
         {
+        }
+
+        public override void HandleInput(InputManager inputManager)
+        {
+            // An element with focus (a text box) has Enter for itself. Asked before its input: a text box gives up the
+            // focus as it takes Enter.
+            bool enterIsDialogs = Layout.Current.FocusedElement == null;
+
+            base.HandleInput(inputManager);
+
+            if (enterIsDialogs && inputManager.WasPressed("Enter"))
+            {
+                inputStack.DoPrimaryInput();
+
+                return;
+            }
+
+            if (inputManager.WasPressed(InputKey.Escape))
+                inputStack.DoCancelInput();
         }
 
         public void SetContents(UIElement contents)
@@ -154,6 +182,30 @@ namespace UILayout
         public void SelectInput(int pos)
         {
             selectedInput = pos;
+        }
+
+        /// <summary>Does the primary input (<see cref="DialogInput.IsPrimary"/>), if there is one.</summary>
+        public bool DoPrimaryInput()
+        {
+            foreach (DialogInput input in inputs)
+            {
+                if (input.IsPrimary)
+                    return DoAction(input);
+            }
+
+            return false;
+        }
+
+        /// <summary>Does the cancel input (<see cref="DialogInput.IsCancel"/>), if there is one.</summary>
+        public bool DoCancelInput()
+        {
+            foreach (DialogInput input in inputs)
+            {
+                if (input.IsCancel)
+                    return DoAction(input);
+            }
+
+            return false;
         }
 
         bool DoAction(DialogInput input)

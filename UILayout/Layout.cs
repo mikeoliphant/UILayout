@@ -748,10 +748,18 @@ namespace UILayout
             ShowContinuePopup(new TextBlock(text), continueAction);
         }
 
+        /// <summary>A message with one button, Continue: Enter and Escape both do it.</summary>
         public void ShowContinuePopup(UIElement contents, Action continueAction)
         {
             ShowPopup(new InputDialog(contents,
-                new DialogInput { Text = "Continue", Action = continueAction, CloseOnInput = true, IsPrimary = true }));
+                new DialogInput
+                {
+                    Text = "Continue",
+                    Action = continueAction,
+                    CloseOnInput = true,
+                    IsPrimary = true,
+                    IsCancel = true
+                }));
         }
 
         public void ShowConfirmationPopup(string text, Action confirmAction)
@@ -759,11 +767,12 @@ namespace UILayout
             ShowConfirmationPopup(new TextBlock(text), confirmAction);
         }
 
+        /// <summary>A question with Yes (Enter) and No (Escape).</summary>
         public void ShowConfirmationPopup(UIElement contents, Action confirmAction)
         {
             ShowPopup(new InputDialog(contents,
                 new DialogInput { Text = "Yes", Action = confirmAction, CloseOnInput = true, IsPrimary = true },
-                new DialogInput { Text = "No", CloseOnInput = true }));
+                new DialogInput { Text = "No", CloseOnInput = true, IsCancel = true }));
         }
 
         public void ShowBackPopup(string text)
@@ -771,9 +780,10 @@ namespace UILayout
             ShowBackPopup(new TextBlock(text));
         }
 
+        /// <summary>A message with one button, Back (Escape).</summary>
         public void ShowBackPopup(UIElement contents)
         {
-            ShowPopup(new InputDialog(contents, new DialogInput { Text = "Back", CloseOnInput = true }));
+            ShowPopup(new InputDialog(contents, new DialogInput { Text = "Back", CloseOnInput = true, IsCancel = true }));
         }
 
         public void ShowTextInputPopup(string prompt, Action<string> confirmAction)
@@ -782,7 +792,7 @@ namespace UILayout
         }
 
         /// <summary>A dialog asking for a line of text: the prompt over a <see cref="TextBox"/>, with Ok and Cancel.
-        /// Enter is Ok.</summary>
+        /// Enter is Ok, Escape is Cancel.</summary>
         public void ShowTextInputPopup(string prompt, string defaultText, Action<string> confirmAction)
         {
 #if ANDROID
@@ -820,8 +830,9 @@ namespace UILayout
                     CloseOnInput = true,
                     IsPrimary = true
                 },
-                new DialogInput { Text = "Cancel", CloseOnInput = true });
+                new DialogInput { Text = "Cancel", CloseOnInput = true, IsCancel = true });
 
+            // Enter in the text box (which has the focus, so the dialog leaves Enter to it)
             textBox.EnterAction = delegate
             {
                 dialog.Exit();

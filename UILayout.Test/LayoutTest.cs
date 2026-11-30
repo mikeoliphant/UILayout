@@ -123,7 +123,7 @@ namespace UILayout.Test
             InputDialog dialog = new InputDialog(new TextBlock { Text = "Do you want to?" });
 
             dialog.AddInput(new DialogInput { Text = "Ok", CloseOnInput = true, IsPrimary = true });
-            dialog.AddInput(new DialogInput { Text = "Cancel", CloseOnInput = true });
+            dialog.AddInput(new DialogInput { Text = "Cancel", CloseOnInput = true, IsCancel = true });
 
             buttons.Children.Add(new TextButton("Input Dialog", () => Layout.Current.ShowPopup(dialog)));
 
