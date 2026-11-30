@@ -60,7 +60,7 @@ namespace UILayout
             fill = new NinePatchWrapper(trackImage)
             {
                 Padding = new LayoutPadding(0),
-                Color = theme.Accent
+                Color = theme.AccentFill
             };
 
             if (vertical)

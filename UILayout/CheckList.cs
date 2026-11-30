@@ -120,8 +120,8 @@ namespace UILayout
             int boxX = (int)x;
             int boxY = (int)(y + ((Font.TextHeight - fill.Height) / 2));
 
-            g.DrawImage(fill, boxX, boxY, isChecked ? theme.Accent : theme.Background);
-            g.DrawImage(border, boxX, boxY, isChecked ? theme.Accent : theme.Border);
+            g.DrawImage(fill, boxX, boxY, isChecked ? theme.AccentFill : theme.Background);
+            g.DrawImage(border, boxX, boxY, isChecked ? theme.AccentFill : theme.Border);
 
             if (isChecked)
                 g.DrawImage(check, boxX + ((fill.Width - check.Width) / 2), boxY + ((fill.Height - check.Height) / 2), theme.Background);

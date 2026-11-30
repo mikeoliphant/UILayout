@@ -22,6 +22,13 @@ namespace UILayout
         /// <summary>The border of what the mouse is over or what's open, a chosen item, a default button.</summary>
         public UIColor Accent { get; set; } = new UIColor(78, 161, 255);
 
+        /// <summary>
+        /// Filled areas that show a state or an amount: a slider's filled track, a checked box. <see cref="Accent"/> is
+        /// for lines (borders, rings); this is for fills. The same blue by default; separate so a theme can highlight
+        /// with one color and fill with another.
+        /// </summary>
+        public UIColor AccentFill { get; set; } = new UIColor(78, 161, 255);
+
         /// <summary>Behind a pressed button, a toggle that's on, the item under the mouse in a list.</summary>
         public UIColor Active { get; set; } = new UIColor(43, 69, 102);
 
