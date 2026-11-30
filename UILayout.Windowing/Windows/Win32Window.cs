@@ -352,13 +352,13 @@ internal unsafe class Win32Window : NativeWindow
 
     public override bool IsDetached => detached;
 
-    public override bool Detach(string title, int x, int y, int minWidth, int minHeight, NativeWindow? owner = null)
+    public override bool Detach(string title, int x, int y, int minWidth, int minHeight)
     {
         if (!isChild || detached || fullscreen)
             return detached;
 
         nint parent = GetAncestor(hwnd, 1 /* GA_PARENT */);
-        nint ownerHwnd = (owner is Win32Window ownerWindow) ? ownerWindow.hwnd : GetAncestor(parent, GA_ROOT);
+        nint ownerHwnd = GetAncestor(parent, GA_ROOT);
 
         RECT client;
         GetClientRect(hwnd, &client);

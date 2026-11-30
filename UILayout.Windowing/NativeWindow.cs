@@ -90,17 +90,15 @@ public abstract class NativeWindow : IDisposable
     public abstract bool IsFullscreen { get; }
 
     /// <summary>
-    /// Moves a child window out of its parent into a window of its own, with a title bar, owned by
-    /// <paramref name="owner"/> (by default the parent's top-level window): it stays above its owner, minimizes with it,
-    /// and gives the owner the focus back when it's attached again. The owner must be a top-level window, such as a
-    /// child window that's fullscreen (<see cref="SetFullscreen"/>). Its client area keeps its size, with its
-    /// top left (x, y) pixels from the owner's client area's, and the window is moved onto the monitor's work area if it
-    /// doesn't fit there. The user can resize it, down to <paramref name="minWidth"/> x <paramref name="minHeight"/>
+    /// Moves a child window out of its parent into a window of its own, with a title bar, owned by the parent's
+    /// top-level window: it stays above its owner, minimizes with it, and gives the owner the focus back when it's
+    /// attached again. Its client area keeps its size, with its top left (x, y) pixels from the owner's client area's,
+    /// and the window is moved onto the monitor's work area if it doesn't fit there. The user can resize it, down to <paramref name="minWidth"/> x <paramref name="minHeight"/>
     /// (client pixels). It's the same window (an OpenGL context on it keeps working). The title bar's close button
     /// raises <see cref="CloseRequested"/>: without a handler, or if it returns true, the window goes back where it was
     /// (<see cref="Attach"/>). Returns whether it's detached now (false if not supported).
     /// </summary>
-    public abstract bool Detach(string title, int x, int y, int minWidth, int minHeight, NativeWindow? owner = null);
+    public abstract bool Detach(string title, int x, int y, int minWidth, int minHeight);
 
     /// <summary>
     /// The usable area of the monitor the window is mostly on (the nearest one if it's on none), in screen pixels:

@@ -451,7 +451,7 @@ internal unsafe class X11Window : NativeWindow
 
     public override bool IsDetached => detached;
 
-    public override bool Detach(string title, int x, int y, int minWidth, int minHeight, NativeWindow? owner = null)
+    public override bool Detach(string title, int x, int y, int minWidth, int minHeight)
     {
         if (!isChild || detached || fullscreen)
             return detached;
@@ -463,7 +463,7 @@ internal unsafe class X11Window : NativeWindow
             return false;
 
         attachedParent = parent;
-        detachedOwner = (owner is X11Window ownerWindow) ? ownerWindow.window : parent;
+        detachedOwner = parent;
         attachedX = a.X;
         attachedY = a.Y;
         detachedMinWidth = minWidth;
