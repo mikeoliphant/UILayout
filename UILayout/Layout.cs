@@ -183,6 +183,9 @@ namespace UILayout
 
         List<UIElement> popupStack = new List<UIElement>();
 
+        // The popups (as in the stack: a wrapper, for a wrapped one) shown with dimBehind
+        HashSet<UIElement> dimmedPopups = new HashSet<UIElement>();
+
         // The elements under the mouse, from the active element (the top popup, or the root) down to the deepest.
         // Sized up front for deep element trees, so hovering doesn't grow it during a frame
         List<UIElement> mouseOverPath = new List<UIElement>(32);
@@ -467,9 +470,29 @@ namespace UILayout
             if (startElement != null)
                 startElement.Draw();
 
-            foreach (UIElement popup in popupStack)
+            // The dim goes under the top popup asking for it (over everything behind it, once)
+            int dimIndex = -1;
+
+            if (Theme.PopupDim.A > 0)
             {
-                popup.Draw();
+                for (int i = popupStack.Count - 1; i >= 0; i--)
+                {
+                    if (dimmedPopups.Contains(popupStack[i]))
+                    {
+                        dimIndex = i;
+
+                        break;
+                    }
+                }
+            }
+
+            for (int i = 0; i < popupStack.Count; i++)
+            {
+                // Over the whole layout: the hosts redraw it all, or clip drawing to the dirty area (Skia)
+                if (i == dimIndex)
+                    GraphicsContext.DrawRectangle(Bounds, Theme.PopupDim);
+
+                popupStack[i].Draw();
             }
 
             if (toolTipShown)
@@ -851,18 +874,31 @@ namespace UILayout
 
         /// <summary>
         /// Shows the popup (where its alignment puts it); with closeOnOutsideClick, a click outside it closes it, as a
-        /// context menu's does (for lists and pickers, not for dialogs that wait for an answer).
+        /// context menu's does (for lists and pickers, not for dialogs that wait for an answer). With dimBehind,
+        /// everything behind it is dimmed (<see cref="UITheme.PopupDim"/>) while it shows: for dialogs and pickers
+        /// that hold the user's attention, not for lists and menus.
         /// </summary>
-        public void ShowPopup(UIElement popup, bool closeOnOutsideClick)
+        public void ShowPopup(UIElement popup, bool closeOnOutsideClick, bool dimBehind = false)
         {
-            if (!closeOnOutsideClick)
+            if (closeOnOutsideClick)
+            {
+                ShowWrappedPopup(popup, new LightDismissWrapper());
+            }
+            else
             {
                 ShowPopup(popup);
-
-                return;
             }
 
-            ShowWrappedPopup(popup, new LightDismissWrapper());
+            if (dimBehind)
+                DimBehindTopPopup();
+        }
+
+        // The popup just shown dims everything behind it: its entry in the stack (the wrapper, for a wrapped one)
+        void DimBehindTopPopup()
+        {
+            dimmedPopups.Add(popupStack[popupStack.Count - 1]);
+
+            AddDirtyRect(Bounds);
         }
 
         // What a popup shows: a wrapper closing it on outside clicks covers the layout (or reaches from its corner, for
@@ -882,18 +918,29 @@ namespace UILayout
             return delegate { ClosePopup(popup); };
         }
 
-        public void ShowPopup(UIElement popup, in Vector2 anchorPoint)
+        /// <summary>
+        /// Shows the popup at the anchor point, closing on a click outside it; with dimBehind, everything behind it is
+        /// dimmed while it shows.
+        /// </summary>
+        public void ShowPopup(UIElement popup, in Vector2 anchorPoint, bool dimBehind = false)
         {
             ShowWrappedPopup(popup, new ContextUIElementWrapper(anchorPoint));
+
+            if (dimBehind)
+                DimBehindTopPopup();
         }
 
         /// <summary>
         /// Shows the popup just below the anchor bounds (an element's), left-aligned with them; above them when it
-        /// doesn't fit below. The popup should be Left- and Top-aligned (not Absolute or Stretch).
+        /// doesn't fit below. The popup should be Left- and Top-aligned (not Absolute or Stretch). With dimBehind,
+        /// everything behind it is dimmed while it shows.
         /// </summary>
-        public void ShowPopup(UIElement popup, in RectF anchorBounds)
+        public void ShowPopup(UIElement popup, in RectF anchorBounds, bool dimBehind = false)
         {
             ShowWrappedPopup(popup, new ContextUIElementWrapper(anchorBounds));
+
+            if (dimBehind)
+                DimBehindTopPopup();
         }
 
         // The popup in a wrapper that closes it on outside clicks (and places it, for a context popup)
@@ -939,7 +986,7 @@ namespace UILayout
                     CloseOnInput = true,
                     IsPrimary = true,
                     IsCancel = true
-                }));
+                }), closeOnOutsideClick: false, dimBehind: true);
         }
 
         public void ShowConfirmationPopup(string text, Action confirmAction)
@@ -952,7 +999,7 @@ namespace UILayout
         {
             ShowPopup(new InputDialog(contents,
                 new DialogInput { Text = "Yes", Action = confirmAction, CloseOnInput = true, IsPrimary = true },
-                new DialogInput { Text = "No", CloseOnInput = true, IsCancel = true }));
+                new DialogInput { Text = "No", CloseOnInput = true, IsCancel = true }), closeOnOutsideClick: false, dimBehind: true);
         }
 
         public void ShowBackPopup(string text)
@@ -963,7 +1010,8 @@ namespace UILayout
         /// <summary>A message with one button, Back (Escape).</summary>
         public void ShowBackPopup(UIElement contents)
         {
-            ShowPopup(new InputDialog(contents, new DialogInput { Text = "Back", CloseOnInput = true, IsCancel = true }));
+            ShowPopup(new InputDialog(contents, new DialogInput { Text = "Back", CloseOnInput = true, IsCancel = true }),
+                closeOnOutsideClick: false, dimBehind: true);
         }
 
         public void ShowTextInputPopup(string prompt, Action<string> confirmAction)
@@ -1019,7 +1067,7 @@ namespace UILayout
                 confirmAction(textBox.GetText());
             };
 
-            ShowPopup(dialog);
+            ShowPopup(dialog, closeOnOutsideClick: false, dimBehind: true);
 
             // Typing goes to the text box (focused once the dialog shows: showing a popup takes focus away)
             textBox.Focus();
@@ -1055,6 +1103,10 @@ namespace UILayout
                 return;
 
             AddDirtyRect(PopupArea(shown));
+
+            // Its dim goes: everything behind it is drawn again
+            if (dimmedPopups.Remove(shown))
+                AddDirtyRect(Bounds);
 
             // The popup itself, not the wrapper showing it
             UIElement closed = (shown is LightDismissWrapper shownWrapper) ? shownWrapper.Child : shown;

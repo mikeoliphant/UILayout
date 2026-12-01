@@ -39,6 +39,12 @@ namespace UILayout
 
         public UIColor Warning { get; set; } = new UIColor(255, 180, 60);
 
+        /// <summary>
+        /// Laid over everything behind a popup shown with dimBehind (<see cref="Layout.ShowPopup(UIElement, bool, bool)"/>),
+        /// so the popup stands out and what's behind reads as out of reach. Transparent: no dimming.
+        /// </summary>
+        public UIColor PopupDim { get; set; } = new UIColor(0, 0, 0, 110);
+
         // Fonts
 
         public UIFont Font { get; set; }
