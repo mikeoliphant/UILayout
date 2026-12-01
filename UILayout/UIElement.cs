@@ -86,6 +86,23 @@ namespace UILayout
         /// </summary>
         public bool HitTestVisible { get; set; } = true;
 
+        /// <summary>
+        /// Text shown in a small popup near the mouse after it rests over the element a moment (<see
+        /// cref="Layout.ToolTipDelay"/>), or null for none. The deepest element under the mouse with a tooltip shows
+        /// its own. A press hides it until the mouse leaves the element.
+        /// </summary>
+        public string ToolTip { get; set; }
+
+        /// <summary>
+        /// The tooltip to show now (by default <see cref="ToolTip"/>), or null for none: asked each update while the
+        /// mouse is over the element, so an element can offer one only some of the time (text cut short). Return a
+        /// string the element keeps: building one here allocates every frame.
+        /// </summary>
+        public virtual string GetToolTip()
+        {
+            return ToolTip;
+        }
+
         /// <summary>Whether what the element draws inside it is cut to its content bounds: for elements that draw
         /// more than fits, such as a scrolling list's partly visible items. Its background isn't affected.</summary>
         public bool ClipToBounds { get; set; }

@@ -259,6 +259,31 @@ namespace UILayout
         /// </summary>
         public bool RequestTextWidth { get; set; } = true;
 
+        /// <summary>Whether the text is cut short to fit the room it has (as laid out).</summary>
+        public bool IsCut
+        {
+            get
+            {
+                UpdateFitted();
+
+                return fitted != text;
+            }
+        }
+
+        /// <summary>
+        /// Whether the whole text shows as its tooltip while it's cut short (the default; a <see cref="ToolTip"/> set
+        /// on it shows instead).
+        /// </summary>
+        public bool ShowCutTextToolTip { get; set; } = true;
+
+        public override string GetToolTip()
+        {
+            if (ToolTip != null)
+                return ToolTip;
+
+            return (ShowCutTextToolTip && IsCut) ? text : null;
+        }
+
         protected override void GetContentSize(out float width, out float height)
         {
             if (RequestTextWidth)
@@ -270,17 +295,23 @@ namespace UILayout
             TextFont.MeasureString((text.Length > 0) ? text : "Ag", out _, out height);
         }
 
+        // The text cut to the width it has, fitted again when the width or the text changed
+        void UpdateFitted()
+        {
+            if (ContentBounds.Width == fittedWidth)
+                return;
+
+            fittedWidth = ContentBounds.Width;
+            fitted = Fit(text, fittedWidth);
+
+            TextFont.MeasureString(fitted, out fittedTextWidth, out _);
+        }
+
         protected override void DrawContents()
         {
             base.DrawContents();
 
-            if (ContentBounds.Width != fittedWidth)
-            {
-                fittedWidth = ContentBounds.Width;
-                fitted = Fit(text, fittedWidth);
-
-                TextFont.MeasureString(fitted, out fittedTextWidth, out _);
-            }
+            UpdateFitted();
 
             float x = ContentBounds.X;
 

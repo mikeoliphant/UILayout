@@ -47,6 +47,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Layout.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Layout.FileDialogs.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Layout.Scale.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Layout.ToolTips.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)InputKey.cs" />
   </ItemGroup>
 </Project>

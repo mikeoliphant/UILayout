@@ -324,6 +324,8 @@ namespace UILayout
 
             UpdateMouseOver(activeElement);
 
+            UpdateToolTip();
+
             // The mouse wheel goes to the element under the mouse, then up through the elements containing it until
             // one uses it
             int wheel = InputIsActive ? InputManager.MouseWheelDelta : 0;
@@ -470,6 +472,9 @@ namespace UILayout
                 popup.Draw();
             }
 
+            if (toolTipShown)
+                toolTipFrame.Draw();
+
             if (haveDropCue)
             {
                 dropCueOutline.Draw();
@@ -541,7 +546,11 @@ namespace UILayout
             TouchPosition = touch.Position;
 
             if (touch.TouchState == ETouchState.Pressed)
+            {
                 TouchPressPosition = touch.Position;
+
+                SuppressToolTip();
+            }
 
             if ((dragObject != null) && (dragTouchID == touch.TouchID))
             {

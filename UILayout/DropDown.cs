@@ -42,11 +42,12 @@ namespace UILayout
             };
 
             // Stretched, so it's given the room there is and cuts itself short to fit (clear of the arrow: its margin
-            // is set as it's laid out)
+            // is set as it's laid out). The drop-down shows its tooltip, over the arrow too.
             text = new FittedTextBlock
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
-                VerticalAlignment = EVerticalAlignment.Center
+                VerticalAlignment = EVerticalAlignment.Center,
+                ShowCutTextToolTip = false
             };
 
             Dock content = new Dock();
@@ -215,6 +216,16 @@ namespace UILayout
             ApplyTextMargin();
 
             base.UpdateContentLayout();
+        }
+
+        /// <summary>The whole text of the chosen item while it's cut short, anywhere over the drop-down (a
+        /// <see cref="UIElement.ToolTip"/> set on it shows instead).</summary>
+        public override string GetToolTip()
+        {
+            if (ToolTip != null)
+                return ToolTip;
+
+            return text.IsCut ? text.Text : null;
         }
 
         // The border for the mouse over it or not (a changed color makes the frame dirty)
@@ -565,18 +576,26 @@ namespace UILayout
 
                     HorizontalAlignment = EHorizontalAlignment.Stretch;
 
+                    // The row shows its tooltip, over its margins too
                     Text = new FittedTextBlock
                     {
                         TextFont = font,
                         HorizontalAlignment = EHorizontalAlignment.Stretch,
                         VerticalAlignment = EVerticalAlignment.Center,
-                        Margin = new LayoutPadding(TextMarginX, 0)
+                        Margin = new LayoutPadding(TextMarginX, 0),
+                        ShowCutTextToolTip = false
                     };
 
                     Child = Text;
                 }
 
                 public FittedTextBlock Text { get; private set; }
+
+                // The item's whole text while it's cut short (the list is no wider than the room to the layout's edge)
+                public override string GetToolTip()
+                {
+                    return Text.IsCut ? Text.Text : null;
+                }
 
                 // The mouse moving onto the row highlights its item. Not a row that comes under a still mouse (the list
                 // opening there): the highlight stays on the chosen item until the mouse moves.
