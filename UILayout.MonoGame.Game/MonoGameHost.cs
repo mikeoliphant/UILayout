@@ -128,8 +128,115 @@ namespace UILayout
 
 #if !ANDROID
             Window.TextInput += Window_TextInput;
+#else
+            // The screen's cutout and rounded corners, as Android reports them (again when they change: a rotation)
+            if (Services.GetService(typeof(Android.Views.View)) is Android.Views.View view)
+            {
+                view.SetOnApplyWindowInsetsListener(new InsetsListener(this));
+                view.RequestApplyInsets();
+            }
 #endif
         }
+
+#if ANDROID
+        // ---- Safe area (Android) ----
+        //
+        // Android 15 draws apps edge to edge (for target SDK 35 and up, with no opting out from 36): under the camera
+        // cutout and the screen's rounded corners. The layout keeps clear of them (MonoGameLayout.SafeInsets). Android
+        // reports them on its UI thread; Update applies them.
+
+        // The insets last reported (window pixels), until Update takes them
+        LayoutPadding? reportedInsets;
+        readonly object insetsLock = new object();
+
+        class InsetsListener : Java.Lang.Object, Android.Views.View.IOnApplyWindowInsetsListener
+        {
+            MonoGameHost host;
+
+            public InsetsListener(MonoGameHost host)
+            {
+                this.host = host;
+            }
+
+            public Android.Views.WindowInsets OnApplyWindowInsets(Android.Views.View view, Android.Views.WindowInsets insets)
+            {
+                LayoutPadding safe = SafeInsetsFrom(insets, view.Width, view.Height);
+
+                lock (host.insetsLock)
+                {
+                    host.reportedInsets = safe;
+                }
+
+                return view.OnApplyWindowInsets(insets);
+            }
+        }
+
+        // The cutout and any system bars showing, and the rounded corners: cleared along the screen's long side (top
+        // and bottom in portrait), each by its corner's radius, so the short side keeps its whole width (a layout
+        // inset by a radius along one edge lies inside the corner's arc)
+        static LayoutPadding SafeInsetsFrom(Android.Views.WindowInsets insets, int width, int height)
+        {
+            if (!OperatingSystem.IsAndroidVersionAtLeast(31))
+                return new LayoutPadding(0);
+
+            Android.Graphics.Insets cutout = insets.GetInsets(Android.Views.WindowInsets.Type.DisplayCutout() | Android.Views.WindowInsets.Type.SystemBars());
+
+            float left = cutout.Left;
+            float top = cutout.Top;
+            float right = cutout.Right;
+            float bottom = cutout.Bottom;
+
+            float topLeft = CornerRadius(insets, Android.Views.RoundedCornerPosition.TopLeft);
+            float topRight = CornerRadius(insets, Android.Views.RoundedCornerPosition.TopRight);
+            float bottomLeft = CornerRadius(insets, Android.Views.RoundedCornerPosition.BottomLeft);
+            float bottomRight = CornerRadius(insets, Android.Views.RoundedCornerPosition.BottomRight);
+
+            if (height >= width)
+            {
+                top = Math.Max(top, Math.Max(topLeft, topRight));
+                bottom = Math.Max(bottom, Math.Max(bottomLeft, bottomRight));
+            }
+            else
+            {
+                left = Math.Max(left, Math.Max(topLeft, bottomLeft));
+                right = Math.Max(right, Math.Max(topRight, bottomRight));
+            }
+
+            return new LayoutPadding(left, top, right, bottom);
+        }
+
+        static float CornerRadius(Android.Views.WindowInsets insets, Android.Views.RoundedCornerPosition position)
+        {
+            if (!OperatingSystem.IsAndroidVersionAtLeast(31))
+                return 0;
+
+            return insets.GetRoundedCorner((int)position)?.Radius ?? 0;
+        }
+
+        // Insets Android reported since the last update: the layout takes them
+        void ApplyReportedInsets()
+        {
+            LayoutPadding? reported;
+
+            lock (insetsLock)
+            {
+                reported = reportedInsets;
+                reportedInsets = null;
+            }
+
+            if (reported == null)
+                return;
+
+            LayoutPadding current = Layout.SafeInsets;
+            LayoutPadding safe = reported.Value;
+
+            if ((safe.Left == current.Left) && (safe.Top == current.Top) && (safe.Right == current.Right) && (safe.Bottom == current.Bottom))
+                return;
+
+            Layout.SafeInsets = safe;
+            Layout.UpdateLayout();
+        }
+#endif
 
         private void Window_TextInput(object sender, TextInputEventArgs e)
         {
@@ -196,6 +303,10 @@ namespace UILayout
                 Layout.DisplayScale = displayScale;
                 Layout.UpdateLayout();
             }
+
+#if ANDROID
+            ApplyReportedInsets();
+#endif
 
             base.Update(gameTime);
 

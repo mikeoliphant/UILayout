@@ -18,6 +18,40 @@ namespace UILayout
 
         public RectF UnscaledBounds { get; private set; } = RectF.Empty;
 
+        /// <summary>
+        /// The window's edges the layout keeps clear of, in window pixels: none, or (set by the Android host) a phone's
+        /// camera cutout and rounded corners, which Android draws apps under. The layout's bounds are the window less
+        /// these; nothing is drawn or touched outside them.
+        /// </summary>
+        public LayoutPadding SafeInsets
+        {
+            get => safeInsets;
+
+            set
+            {
+                safeInsets = value;
+
+                if (!UnscaledBounds.IsEmpty)
+                    base.SetBounds(ScaledBounds());
+            }
+        }
+
+        LayoutPadding safeInsets;
+
+        // The window (UnscaledBounds) less the safe insets, in layout units
+        RectF ScaledBounds()
+        {
+            float total = TotalScale;
+            RectF window = UnscaledBounds;
+
+            float left = window.X + safeInsets.Left;
+            float top = window.Y + safeInsets.Top;
+            float width = Math.Max(0, window.Width - safeInsets.Left - safeInsets.Right);
+            float height = Math.Max(0, window.Height - safeInsets.Top - safeInsets.Bottom);
+
+            return new RectF(left / total, top / total, width / total, height / total);
+        }
+
         // Drawing and the layout's size in units follow the scale; then the images (Layout.OnScaleChanged). That can
         // load another density's sheets, so outside a frame (a scale set by the window or the plugin host) this host's
         // context must be current, not another host's on the same thread.
@@ -32,7 +66,7 @@ namespace UILayout
 
             if (!UnscaledBounds.IsEmpty)
             {
-                base.SetBounds(new RectF(UnscaledBounds.X, UnscaledBounds.Y, UnscaledBounds.Width / total, UnscaledBounds.Height / total));
+                base.SetBounds(ScaledBounds());
             }
 
             base.OnScaleChanged();
@@ -118,7 +152,7 @@ namespace UILayout
         {
             this.UnscaledBounds = bounds;
 
-            base.SetBounds(new RectF(bounds.X, bounds.Y, bounds.Width / TotalScale, bounds.Height / TotalScale));
+            base.SetBounds(ScaledBounds());
         }
 
         public override void Draw(UIElement startElement)
