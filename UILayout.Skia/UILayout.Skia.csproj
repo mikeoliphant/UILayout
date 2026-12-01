@@ -17,6 +17,10 @@
 	<ItemGroup>
 		<ProjectReference Include="..\UILayout.Windowing\UILayout.Windowing.csproj" />
 	</ItemGroup>
+	<!-- The notices of the packages this brings in (SkiaSharp's), to licenses/UILayout.Skia/ in every build output -->
+	<ItemGroup>
+		<None Include="THIRD-PARTY-NOTICES.txt" Link="licenses\UILayout.Skia\THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+	</ItemGroup>
 	<Import Project="..\UILayout\UILayout.projitems" Label="Shared" />
 	<Import Project="..\UILayout.DefaultTextures\UILayout.DefaultTextures.projitems" Label="Shared" />
 </Project>

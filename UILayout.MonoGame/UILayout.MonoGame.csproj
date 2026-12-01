@@ -17,6 +17,10 @@
 	<ItemGroup>
 		<ProjectReference Include="..\UILayout.Windowing\UILayout.Windowing.csproj" />
 	</ItemGroup>
+	<!-- The notices of the packages this brings in (MonoGame's), to licenses/UILayout.MonoGame/ in every build output -->
+	<ItemGroup>
+		<None Include="THIRD-PARTY-NOTICES.txt" Link="licenses\UILayout.MonoGame\THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+	</ItemGroup>
 	<Import Project="..\UILayout\UILayout.projitems" Label="Shared" />
 	<Import Project="..\UILayout.MonoGame.Shared\UILayout.MonoGame.Shared.projitems" Label="Shared" />
 	<Import Project="..\UILayout.DefaultTextures\UILayout.DefaultTextures.projitems" Label="Shared" />
