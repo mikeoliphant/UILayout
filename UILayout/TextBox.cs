@@ -59,6 +59,12 @@ namespace UILayout
             set { editor.EnterAction = value; }
         }
 
+        /// <summary>
+        /// What the text is for ("Server"): the title of the system's text input dialog, where typing goes through one
+        /// (Android: a tap on the box opens it).
+        /// </summary>
+        public string Prompt { get; set; } = "";
+
         public bool HasFocus
         {
             get { return editor.HasFocus; }
@@ -378,8 +384,30 @@ namespace UILayout
                 return true;
             }
 
+#if ANDROID
+            // Text from the system's input dialog: set on its thread, taken on the layout's (HandleInput)
+            string keyboardText;
+
+            // No keys reach the layout: the system's dialog takes the text (null if cancelled)
+            void ShowKeyboardInput()
+            {
+                Layout.Current.GetKeyboardInputAsync(owner.Prompt ?? "", GetText()).ContinueWith(task =>
+                {
+                    if (task.Result != null)
+                        System.Threading.Volatile.Write(ref keyboardText, task.Result);
+                });
+            }
+#endif
+
             public override void HandleInput(InputManager inputManager)
             {
+#if ANDROID
+                string newText = System.Threading.Interlocked.Exchange(ref keyboardText, null);
+
+                if (newText != null)
+                    SetText((newText.Length > maxSize) ? newText.Substring(0, maxSize) : newText);
+#endif
+
                 if (!HasFocus)
                 {
                     base.HandleInput(inputManager);
@@ -431,6 +459,10 @@ namespace UILayout
                     Focus();
 
                     InsertPosition = FindInsertPosition(touch.Position.X - ContentBounds.X);
+
+#if ANDROID
+                    ShowKeyboardInput();
+#endif
 
                     return true;
                 }

@@ -289,8 +289,8 @@ namespace UILayout
         /// <summary>
         /// The open list: an <see cref="Frame"/> with the accent border, holding a row per visible item. The
         /// highlighted item's row has the active background; the chosen item's text is in the accent color. Scrolls
-        /// with the mouse wheel when there are more items than it shows, with the theme's scroll thumb at the right
-        /// showing where.
+        /// with the mouse wheel, or dragged up and down (a touch screen), when there are more items than it shows, with
+        /// the theme's scroll thumb at the right showing where.
         /// </summary>
         /// <remarks>
         /// The highlight starts on the chosen item and follows the mouse when it moves over a row. Keys: Up and Down
@@ -498,21 +498,12 @@ namespace UILayout
                 // highlights it too: the rows' hover)
                 int wheel = inputManager.MouseWheelDelta;
 
-                if (wheel != 0)
+                if ((wheel != 0) && ScrollTo(top + ((wheel > 0) ? -1 : 1)))
                 {
-                    int newTop = Math.Clamp(top + ((wheel > 0) ? -1 : 1), 0, owner.items.Count - Shown);
-
-                    if (newTop != top)
+                    for (int i = 0; i < rows.Count; i++)
                     {
-                        top = newTop;
-
-                        ShowRows();
-
-                        for (int i = 0; i < rows.Count; i++)
-                        {
-                            if (rows[i].IsMouseOver)
-                                HighlightRow(i);
-                        }
+                        if (rows[i].IsMouseOver)
+                            HighlightRow(i);
                     }
                 }
 
@@ -546,6 +537,86 @@ namespace UILayout
                     return owner.items.Count - 1;
 
                 return null;
+            }
+
+            // The first item shown moves (kept in range); false if it didn't
+            bool ScrollTo(int newTop)
+            {
+                newTop = Math.Clamp(newTop, 0, owner.items.Count - Shown);
+
+                if (newTop == top)
+                    return false;
+
+                top = newTop;
+
+                ShowRows();
+
+                return true;
+            }
+
+            // A press on a row: dragging up or down from it scrolls the list with the finger (a touch screen has no
+            // wheel; the mouse can do it too); a release on the row without that chooses its item
+            int pressedRow = -1;
+            float pressY;
+            int pressTop;
+            bool scrolling;
+
+            bool HandleRowTouch(int row, in Touch touch)
+            {
+                if (touch.TouchState == ETouchState.Pressed)
+                {
+                    pressedRow = row;
+                    pressY = touch.Position.Y;
+                    pressTop = top;
+                    scrolling = false;
+
+                    // Its moves and its release come here (HandleTouch), on the list or off it
+                    CaptureTouch(touch);
+                }
+
+                return true;
+            }
+
+            public override bool HandleTouch(in Touch touch)
+            {
+                if (!HaveTouchCapture || (touch.TouchID != CapturedTouchID))
+                    return base.HandleTouch(touch);
+
+                switch (touch.TouchState)
+                {
+                    case ETouchState.Moved:
+                    case ETouchState.Held:
+                        float delta = touch.Position.Y - pressY;
+
+                        // Not a tap once it has moved half a row
+                        if (!scrolling && (Math.Abs(delta) > (rowHeight / 2)))
+                            scrolling = true;
+
+                        // A row for each row's height moved, the items following the finger
+                        if (scrolling)
+                            ScrollTo(pressTop - (int)MathF.Round(delta / rowHeight));
+
+                        break;
+
+                    case ETouchState.Released:
+                        ReleaseTouch();
+
+                        if (!scrolling && (pressedRow >= 0) && rows[pressedRow].LayoutBounds.Contains(touch.Position))
+                            Choose(pressedRow);
+
+                        pressedRow = -1;
+
+                        break;
+
+                    case ETouchState.Invalid:
+                        ReleaseTouch();
+
+                        pressedRow = -1;
+
+                        break;
+                }
+
+                return true;
             }
 
             void Choose(int row)
@@ -613,10 +684,7 @@ namespace UILayout
 
                 public override bool HandleTouch(in Touch touch)
                 {
-                    if (touch.TouchState == ETouchState.Released)
-                        list.Choose(index);
-
-                    return true;
+                    return list.HandleRowTouch(index, touch);
                 }
             }
         }
