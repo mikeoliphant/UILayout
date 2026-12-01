@@ -989,17 +989,20 @@ namespace UILayout
                 }), closeOnOutsideClick: false, dimBehind: true);
         }
 
-        public void ShowConfirmationPopup(string text, Action confirmAction)
+        public void ShowConfirmationPopup(string text, Action confirmAction, bool defaultToNo = false)
         {
-            ShowConfirmationPopup(new TextBlock(text), confirmAction);
+            ShowConfirmationPopup(new TextBlock(text), confirmAction, defaultToNo);
         }
 
-        /// <summary>A question with Yes (Enter) and No (Escape).</summary>
-        public void ShowConfirmationPopup(UIElement contents, Action confirmAction)
+        /// <summary>
+        /// A question with Yes (Enter) and No (Escape). With defaultToNo (for something that can't be undone, like a
+        /// delete), No is the default instead: Enter and Escape both do it.
+        /// </summary>
+        public void ShowConfirmationPopup(UIElement contents, Action confirmAction, bool defaultToNo = false)
         {
             ShowPopup(new InputDialog(contents,
-                new DialogInput { Text = "Yes", Action = confirmAction, CloseOnInput = true, IsPrimary = true },
-                new DialogInput { Text = "No", CloseOnInput = true, IsCancel = true }), closeOnOutsideClick: false, dimBehind: true);
+                new DialogInput { Text = "Yes", Action = confirmAction, CloseOnInput = true, IsPrimary = !defaultToNo },
+                new DialogInput { Text = "No", CloseOnInput = true, IsPrimary = defaultToNo, IsCancel = true }), closeOnOutsideClick: false, dimBehind: true);
         }
 
         public void ShowBackPopup(string text)
