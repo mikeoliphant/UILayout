@@ -405,6 +405,17 @@ namespace UILayout
         }
 
         /// <summary>
+        /// Keys while the mouse is over the element (or an element inside it that didn't use them) and no element has
+        /// keyboard focus: a control adjusted from the keyboard while hovered (<see cref="ControlInput.KeyNotches"/>).
+        /// Called each update. Returns whether the element used the keys; if not, the element containing it is asked
+        /// next.
+        /// </summary>
+        public virtual bool HandleMouseOverInput(InputManager inputManager)
+        {
+            return false;
+        }
+
+        /// <summary>
         /// The mouse moved and is still over the element (in a <see cref="Layout.Update"/>). An element that looks
         /// different depending on where in it the mouse is (as a list highlighting the item under the mouse) changes
         /// its look here, and adds the area that changed unless its setters do.

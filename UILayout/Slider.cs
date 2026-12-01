@@ -6,9 +6,10 @@ namespace UILayout
     /// <summary>
     /// A slider for a value from 0 to 1, horizontal (low at the left) or vertical (low at the bottom): a recessed
     /// track, filled in the accent color up to a thumb. Drag the thumb, or press on the track to move the thumb there
-    /// and drag on; turn the mouse wheel over it; hold Shift for fine adjustment (<see cref="ControlInput"/>);
-    /// double-click for the default. It stretches along its length; give it the room to slide in. Images: the theme's
-    /// slider track and thumb; the thumb's ring takes the accent color on hover and while editing.
+    /// and drag on; turn the mouse wheel or press the arrow keys over it; hold Shift or Ctrl for fine adjustment
+    /// (<see cref="ControlInput"/>); double-click for the default. It stretches along its length; give it the room to
+    /// slide in. Images: the theme's slider track and thumb; the thumb's ring takes the accent color on hover and while
+    /// editing.
     /// </summary>
     public class Slider : Dock
     {
@@ -21,7 +22,7 @@ namespace UILayout
         double value = -1;
         float dragOffset;
 
-        // Fine adjustment (Shift) in a drag: the value moves from an anchor, relative to the touch, at a lower speed
+        // Fine adjustment (Shift or Ctrl) in a drag: the value moves from an anchor, relative to the touch, at a lower speed
         bool fineActive;
         float fineAnchorPosition;
         double fineAnchorValue;
@@ -367,7 +368,7 @@ namespace UILayout
 
             bool fine = ControlInput.IsFine;
 
-            // Shift pressed or released mid-drag: go on from here, the thumb staying where it is
+            // Fine pressed or released mid-drag: go on from here, the thumb staying where it is
             if (fine != fineActive)
             {
                 fineActive = fine;
@@ -390,9 +391,29 @@ namespace UILayout
 
         public override bool HandleMouseWheel(int delta)
         {
-            if (IsEditing)
-                return true;
+            if (!IsEditing)
+                Step(delta);
 
+            return true;
+        }
+
+        // The arrow keys while hovered, as wheel notches
+        public override bool HandleMouseOverInput(InputManager inputManager)
+        {
+            int notches = ControlInput.KeyNotches(inputManager);
+
+            if (notches == 0)
+                return false;
+
+            if (!IsEditing)
+                Step(notches * 120);
+
+            return true;
+        }
+
+        // A wheel or key change, as one edit
+        void Step(int delta)
+        {
             if (EditStarted != null)
                 EditStarted();
 
@@ -400,8 +421,6 @@ namespace UILayout
 
             if (EditEnded != null)
                 EditEnded();
-
-            return true;
         }
     }
 }

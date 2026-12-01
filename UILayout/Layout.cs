@@ -342,6 +342,16 @@ namespace UILayout
                 }
             }
 
+            // Keys the same way, while no element has keyboard focus (a text box being edited keeps them)
+            if (InputIsActive && (FocusedElement == null))
+            {
+                for (int i = mouseOverPath.Count - 1; i >= 0; i--)
+                {
+                    if (mouseOverPath[i].HandleMouseOverInput(InputManager))
+                        break;
+                }
+            }
+
             if (activeElement != null)
                 activeElement.HandleInput(InputManager);
         }
