@@ -12,4 +12,9 @@
     <Compile Include="$(MSBuildThisFileDirectory)InputManager.Game.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)MonoGameHost.cs" />
   </ItemGroup>
+  <!-- The notices of MonoGame for Android, which an app using this references, to licenses/UILayout.MonoGame.Game/ in
+       the app's build output -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)THIRD-PARTY-NOTICES.txt" Link="licenses\UILayout.MonoGame.Game\THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
 </Project>
