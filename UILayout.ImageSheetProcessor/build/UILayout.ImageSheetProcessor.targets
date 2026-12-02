@@ -1,0 +1,16 @@
+<Project>
+
+	<!--
+		From the UILayout.ImageSheetProcessor package. A project that renders image sheets gets ImageSheets.targets. An
+		image DLL (ImageSetLibrary set to true: an ImageSet in code, used by an app's ImageSetProject) instead compiles
+		against the processor and its libraries in tools/ (SkiaSharp, Svg.Skia, ...), as a project reference to the
+		processor would, without copying them: the processor loads the DLL with its own copies. Not a lib/ reference:
+		the processor has its own copy of some of UILayout's types, which would clash with a backend's in an app.
+	-->
+	<ItemGroup Condition="'$(ImageSetLibrary)' == 'true'">
+		<Reference Include="$(MSBuildThisFileDirectory)..\tools\*.dll" Private="false" />
+	</ItemGroup>
+
+	<Import Project="$(MSBuildThisFileDirectory)ImageSheets.targets" Condition="'$(ImageSetLibrary)' != 'true'" />
+
+</Project>

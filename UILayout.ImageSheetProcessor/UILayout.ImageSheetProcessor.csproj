@@ -19,9 +19,10 @@
 	<Import Project="..\Package.props" />
 
 	<!--
-		The package, for apps with images of their own: the processor in tools/ (run with dotnet, never referenced) and
-		ImageSheets.targets in build/ (as the package's .targets, with a .props naming the processor). A development
-		dependency: it doesn't flow to whatever references the app.
+		The package, for apps with images of their own: the processor in tools/ (run with dotnet) and ImageSheets.targets
+		in build/, imported by the package's .targets (which gives an image DLL, ImageSetLibrary, the processor to compile
+		against instead), with a .props naming the processor. A development dependency: it doesn't flow to whatever
+		references the app.
 	-->
 	<PropertyGroup>
 		<Description>Build-time image sheets for UILayout apps: renders an app's SVGs, PNGs and fonts, with its UILayout libraries' images, into image sheets at each density and embeds them.</Description>
@@ -30,14 +31,15 @@
 		<IncludeBuildOutput>false</IncludeBuildOutput>
 		<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
 		<IncludeSymbols>false</IncludeSymbols>
-		<!-- No lib/ (NU5128): nothing to compile against -->
+		<!-- No lib/ (NU5128): image DLLs compile against tools/ (build/UILayout.ImageSheetProcessor.targets) -->
 		<NoWarn>$(NoWarn);NU5128</NoWarn>
 		<TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_ImageSheetProcessorTool</TargetsForTfmSpecificContentInPackage>
 	</PropertyGroup>
 
 	<ItemGroup>
-		<None Update="ImageSheets.targets" Pack="true" PackagePath="build/UILayout.ImageSheetProcessor.targets" />
+		<None Update="ImageSheets.targets" Pack="true" PackagePath="build/ImageSheets.targets" />
 		<None Update="build\UILayout.ImageSheetProcessor.props" Pack="true" PackagePath="build/UILayout.ImageSheetProcessor.props" />
+		<None Update="build\UILayout.ImageSheetProcessor.targets" Pack="true" PackagePath="build/UILayout.ImageSheetProcessor.targets" />
 		<None Update="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="/" />
 	</ItemGroup>
 

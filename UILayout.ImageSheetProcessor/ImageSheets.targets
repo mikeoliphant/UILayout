@@ -40,7 +40,8 @@
 		with a buildTransitive/<PackageId>.props that declares them as ImageSheetPackageImage items, so an app's combined
 		sheets include them as they include a project reference's. Image DLLs (ImageSetAssembly, ImageSetProject) can't
 		be packed yet. From the UILayout.ImageSheetProcessor package, ImageSheetProcessorPath names the processor (in the
-		package's tools/) instead of its project.
+		package's tools/) instead of its project, and an image DLL project referencing the package sets ImageSetLibrary
+		to true: it then compiles against the processor (ImageSet) instead of rendering sheets.
 	-->
 
 	<PropertyGroup>
