@@ -12,6 +12,8 @@
 		<!-- A tool the build runs (ImageSheets.targets), never shipped with an app: a self-contained app (Android) may
 		     reference it (NETSDK1150 otherwise) -->
 		<ShouldBeValidatedAsExecutableReference>false</ShouldBeValidatedAsExecutableReference>
+		<!-- Run with dotnet (ImageSheets.targets), on any build machine: no app host -->
+		<UseAppHost>false</UseAppHost>
 	</PropertyGroup>
 
 	<Import Project="..\Package.props" />
@@ -40,12 +42,12 @@
 	</ItemGroup>
 
 	<!--
-		The processor's build output in tools/: without symbols, the Windows app host or the native libraries of
+		The processor's build output in tools/: without symbols or the native libraries of
 		runtimes a build machine doesn't have (all of them would be over 600 MB)
 	-->
 	<Target Name="_ImageSheetProcessorTool">
 		<ItemGroup>
-			<_ImageSheetProcessorToolFile Include="$(OutDir)**\*" Exclude="$(OutDir)**\*.pdb;$(OutDir)$(AssemblyName).exe" />
+			<_ImageSheetProcessorToolFile Include="$(OutDir)**\*" Exclude="$(OutDir)**\*.pdb" />
 			<_ImageSheetProcessorToolFile Remove="@(_ImageSheetProcessorToolFile)"
 				Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(RecursiveDir)', '^runtimes[\\/](?!(win-x64|win-arm64|linux-x64|linux-arm64|osx)[\\/])'))" />
 
