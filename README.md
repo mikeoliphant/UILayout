@@ -12,6 +12,7 @@ Tested platforms:
 - Linux x64 (X11)
 - Android (MonoGame)
 
+macOS is not currently directly supported. If you are interested in Mac support, and are willing to do some testing, please open an issue.
 
 # Architecture
 
