@@ -95,12 +95,10 @@ namespace UILayout
 
             public Action ClickAction { get; set; }
 
-            // The active background while the mouse is over it (a background isn't redrawn by itself)
+            // The active background while the mouse is over it
             public override void HandleMouseOverChanged(bool isOver, in Vector2 lastPosition, in Vector2 position)
             {
                 BackgroundColor = isOver ? Layout.Current.Theme.Active : UIColor.Transparent;
-
-                InvalidateVisual();
             }
 
             public override bool HandleTouch(in Touch touch)

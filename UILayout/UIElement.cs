@@ -129,7 +129,25 @@ namespace UILayout
         /// <summary>Whether the mouse is over this element (or an element inside it), for hover highlights. Updated
         /// once per layout update; false while a popup this element isn't part of is open.</summary>
         public bool IsMouseOver => Layout.Current.IsMouseOver(this);
-        public UIColor BackgroundColor { get; set; }
+
+        UIColor backgroundColor;
+
+        /// <summary>A color filling the element's bounds behind what it draws. A changed color is redrawn.</summary>
+        public UIColor BackgroundColor
+        {
+            get { return backgroundColor; }
+
+            set
+            {
+                if (backgroundColor == value)
+                    return;
+
+                backgroundColor = value;
+
+                InvalidateVisual();
+            }
+        }
+
         public LayoutPadding Margin { get; set; }
         public virtual LayoutPadding Padding { get; set; }
         public EHorizontalAlignment HorizontalAlignment { get; set; }

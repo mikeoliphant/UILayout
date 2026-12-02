@@ -425,16 +425,13 @@ namespace UILayout
                 ShowHighlight();
             }
 
-            // The highlighted item's row gets the active background. Setting a background doesn't mark it dirty, so
-            // the list is redrawn.
+            // The highlighted item's row gets the active background (a changed background redraws its row)
             void ShowHighlight()
             {
                 UITheme theme = Layout.Current.Theme;
 
                 for (int i = 0; i < rows.Count; i++)
                     rows[i].BackgroundColor = ((top + i) == highlighted) ? theme.Active : UIColor.Transparent;
-
-                InvalidateVisual();
             }
 
             void Highlight(int index, bool scrollIntoView)
