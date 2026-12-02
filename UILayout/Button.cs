@@ -74,7 +74,7 @@ namespace UILayout
             }
             else
             {
-                Layout.Current.AddDirtyRect(LayoutBounds);
+                InvalidateVisual();
             }
 
             StateChanged();

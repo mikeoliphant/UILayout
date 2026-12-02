@@ -112,7 +112,7 @@ namespace UILayout
             toolTipFrame.SetBounds(new RectF(x, y, width, height), null);
             toolTipShown = true;
 
-            AddDirtyRect(toolTipFrame.LayoutBounds);
+            toolTipFrame.InvalidateVisual();
         }
 
         void HideToolTip()
@@ -120,7 +120,7 @@ namespace UILayout
             if (!toolTipShown)
                 return;
 
-            AddDirtyRect(toolTipFrame.LayoutBounds);
+            toolTipFrame.InvalidateVisual();
 
             toolTipShown = false;
         }

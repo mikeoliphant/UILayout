@@ -60,7 +60,7 @@ namespace UILayout
 
                 text = value;
 
-                Layout.Current.AddDirtyRect(LayoutBounds);
+                InvalidateVisual();
             }
         }
 
@@ -78,7 +78,7 @@ namespace UILayout
 
                 textColor = value;
 
-                Layout.Current.AddDirtyRect(LayoutBounds);
+                InvalidateVisual();
             }
         }
 
@@ -141,7 +141,7 @@ namespace UILayout
 
                 textColor = value;
 
-                Layout.Current.AddDirtyRect(LayoutBounds);
+                InvalidateVisual();
             }
         }
 
@@ -223,7 +223,7 @@ namespace UILayout
                 text = value ?? "";
                 fittedWidth = -1;
 
-                Layout.Current.AddDirtyRect(LayoutBounds);
+                InvalidateVisual();
             }
         }
 
@@ -241,7 +241,7 @@ namespace UILayout
 
                 textColor = value;
 
-                Layout.Current.AddDirtyRect(LayoutBounds);
+                InvalidateVisual();
             }
         }
 

@@ -127,7 +127,7 @@ namespace UILayout
 
                     textColor = value;
 
-                    Layout.Current.AddDirtyRect(LayoutBounds);
+                    InvalidateVisual();
                 }
             }
 
@@ -322,7 +322,7 @@ namespace UILayout
                 cursorRect.Height = ContentBounds.Height - 4;
 
                 // The text or where the cursor is changed: redrawn
-                Layout.Current.AddDirtyRect(LayoutBounds);
+                InvalidateVisual();
             }
 
             // The cursor blinks while it has focus (twice a second); redrawn when it turns on or off

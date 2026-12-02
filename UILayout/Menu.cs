@@ -100,7 +100,7 @@ namespace UILayout
             {
                 BackgroundColor = isOver ? Layout.Current.Theme.Active : UIColor.Transparent;
 
-                Layout.Current.AddDirtyRect(LayoutBounds);
+                InvalidateVisual();
             }
 
             public override bool HandleTouch(in Touch touch)

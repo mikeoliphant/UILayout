@@ -21,7 +21,7 @@ namespace UILayout
 
                 color = value;
 
-                Layout.Current.AddDirtyRect(LayoutBounds);
+                InvalidateVisual();
             }
         }
 
@@ -90,7 +90,7 @@ namespace UILayout
 
                 color = value;
 
-                Layout.Current.AddDirtyRect(LayoutBounds);
+                InvalidateVisual();
             }
         }
 
@@ -187,7 +187,7 @@ namespace UILayout
 
                 color = value;
 
-                Layout.Current.AddDirtyRect(LayoutBounds);
+                InvalidateVisual();
             }
         }
 

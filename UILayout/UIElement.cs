@@ -78,7 +78,26 @@ namespace UILayout
         internal RectF layoutBounds;
         internal RectF contentBounds;
 
-        public bool Visible { get; set; } = true;
+        bool visible = true;
+
+        /// <summary>
+        /// Whether the element is laid out and drawn. A change redraws where the element is; one that changes the
+        /// space it takes (shown in a stack, say) still needs a layout.
+        /// </summary>
+        public bool Visible
+        {
+            get { return visible; }
+
+            set
+            {
+                if (visible == value)
+                    return;
+
+                visible = value;
+
+                InvalidateVisual();
+            }
+        }
 
         /// <summary>
         /// Whether the element (and what's in it) can be under the mouse or a touch: when false, it's drawn but hover,
@@ -294,6 +313,15 @@ namespace UILayout
         }
 
         public virtual void UpdateContentLayout()
+        {
+            InvalidateVisual();
+        }
+
+        /// <summary>
+        /// Redraws the element at the next draw. It isn't laid out again: for a change that keeps its size (a color, a
+        /// state, an image of the same size).
+        /// </summary>
+        public void InvalidateVisual()
         {
             Layout.Current.AddDirtyRect(layoutBounds);
         }

@@ -434,7 +434,7 @@ namespace UILayout
                 for (int i = 0; i < rows.Count; i++)
                     rows[i].BackgroundColor = ((top + i) == highlighted) ? theme.Active : UIColor.Transparent;
 
-                Layout.Current.AddDirtyRect(LayoutBounds);
+                InvalidateVisual();
             }
 
             void Highlight(int index, bool scrollIntoView)

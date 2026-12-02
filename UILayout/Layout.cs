@@ -677,7 +677,7 @@ namespace UILayout
         public void BeginDrag(UIElement initiator, int touchID, object obj, UIElement visual, float offsetX, float offsetY)
         {
             if (dragVisual != null)
-                AddDirtyRect(dragVisual.LayoutBounds);
+                dragVisual.InvalidateVisual();
 
             dragInitiator = initiator;
             dragTouchID = touchID;
@@ -712,7 +712,7 @@ namespace UILayout
         // The drag visual's old place and its new one are redrawn
         void MoveDragVisual(in Vector2 position)
         {
-            AddDirtyRect(dragVisual.LayoutBounds);
+            dragVisual.InvalidateVisual();
 
             PlaceDragVisual(position);
         }
@@ -722,7 +722,7 @@ namespace UILayout
             dragVisual.SetBounds(new RectF(position.X + dragVisualOffset.X, position.Y + dragVisualOffset.Y,
                 dragVisualWidth, dragVisualHeight), null);
 
-            AddDirtyRect(dragVisual.LayoutBounds);
+            dragVisual.InvalidateVisual();
         }
 
         // The drag is at the touch: the element that would take the drop there is the target, and it's told where
@@ -790,14 +790,14 @@ namespace UILayout
             dropCueOutline.SetBounds(outline, null);
             haveDropCue = true;
 
-            AddDirtyRect(dropCueOutline.LayoutBounds);
+            dropCueOutline.InvalidateVisual();
 
             if (marker.HasValue)
             {
                 dropCueMarker.SetBounds(marker.Value, null);
                 haveDropMarker = true;
 
-                AddDirtyRect(dropCueMarker.LayoutBounds);
+                dropCueMarker.InvalidateVisual();
             }
         }
 
@@ -807,10 +807,10 @@ namespace UILayout
             if (!haveDropCue)
                 return;
 
-            AddDirtyRect(dropCueOutline.LayoutBounds);
+            dropCueOutline.InvalidateVisual();
 
             if (haveDropMarker)
-                AddDirtyRect(dropCueMarker.LayoutBounds);
+                dropCueMarker.InvalidateVisual();
 
             haveDropCue = false;
             haveDropMarker = false;
@@ -823,7 +823,7 @@ namespace UILayout
 
             ClearDropCue();
 
-            AddDirtyRect(dragVisual.LayoutBounds);
+            dragVisual.InvalidateVisual();
 
             dragObject = null;
             dragVisual = null;
