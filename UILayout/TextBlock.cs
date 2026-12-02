@@ -271,7 +271,7 @@ namespace UILayout
         }
 
         /// <summary>
-        /// Whether the whole text shows as its tooltip while it's cut short (the default; a <see cref="ToolTip"/> set
+        /// Whether the whole text shows as its tooltip while it's cut short (the default; a <see cref="UIElement.ToolTip"/> set
         /// on it shows instead).
         /// </summary>
         public bool ShowCutTextToolTip { get; set; } = true;
