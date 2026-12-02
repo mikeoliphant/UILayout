@@ -50,12 +50,4 @@
     <Compile Include="$(MSBuildThisFileDirectory)Layout.ToolTips.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)InputKey.cs" />
   </ItemGroup>
-  <!--
-    UILayout's license and third-party notices, copied to licenses/UILayout/ in the output of every project built with
-    UILayout (and on through project references), so apps can ship them with their binaries
-  -->
-  <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)..\LICENSE" Link="licenses\UILayout\LICENSE" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(MSBuildThisFileDirectory)..\THIRD-PARTY-NOTICES.txt" Link="licenses\UILayout\THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-  </ItemGroup>
 </Project>

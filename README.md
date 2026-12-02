@@ -84,7 +84,6 @@ Elements are made after the layout is attached to its window. The included test 
 
 https://github.com/mikeoliphant/UILayout/blob/master/UILayout.Test/LayoutTest.cs
 
-UILayout's license files are copied to `licenses/` in your app's output, with those of the packages it brings in.
 
 # Images
 

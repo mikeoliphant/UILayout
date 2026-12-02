@@ -40,7 +40,6 @@
 		<None Update="ImageSheets.targets" Pack="true" PackagePath="build/ImageSheets.targets" />
 		<None Update="build\UILayout.ImageSheetProcessor.props" Pack="true" PackagePath="build/UILayout.ImageSheetProcessor.props" />
 		<None Update="build\UILayout.ImageSheetProcessor.targets" Pack="true" PackagePath="build/UILayout.ImageSheetProcessor.targets" />
-		<None Update="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="/" />
 	</ItemGroup>
 
 	<!--

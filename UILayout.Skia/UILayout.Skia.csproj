@@ -19,13 +19,6 @@
 	<ItemGroup>
 		<ProjectReference Include="..\UILayout.Windowing\UILayout.Windowing.csproj" />
 	</ItemGroup>
-	<!-- The notices of the packages this brings in (SkiaSharp's), to licenses/UILayout.Skia/ in every build output,
-	     and from the package to an app's (buildTransitive/UILayout.Skia.targets) -->
-	<ItemGroup>
-		<None Include="THIRD-PARTY-NOTICES.txt" Link="licenses\UILayout.Skia\THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Visible="false"
-			Pack="true" PackagePath="/;licenses/UILayout.Skia/" />
-		<None Update="buildTransitive\UILayout.Skia.targets" Pack="true" PackagePath="buildTransitive/UILayout.Skia.targets" />
-	</ItemGroup>
 	<Import Project="..\UILayout\UILayout.projitems" Label="Shared" />
 	<Import Project="..\UILayout.DefaultTextures\UILayout.DefaultTextures.projitems" Label="Shared" />
 </Project>
