@@ -14,9 +14,14 @@
 		                                 Name         instead of the file's name
 		  ImageFont (items)            fonts (.ttf, .otf) rendered as bitmap fonts. Metadata: Name and Size (points at
 		                               96 DPI), both required; NamePrefix
-		  ImageSetProject (items)      image DLL projects: code (ImageSet) for what items can't say, as computed images;
-		                               built first, like project references
-		  ImageSetAssembly (items)     or image DLLs directly
+		  ImageSetAssembly (items)     image DLLs: code (ImageSet) for what items can't say, as computed images. An image
+		                               DLL project is a project reference in the project file, built first:
+
+		    <ProjectReference Include="..\MyImages\MyImages.csproj" ReferenceOutputAssembly="false" Private="false"
+		      OutputItemType="ImageSetAssembly" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+
+		                               (not an item this file turns into one: from the package, NuGet wouldn't see it on
+		                               a clean checkout, and wouldn't restore the project)
 
 		and, all optional:
 
@@ -38,8 +43,8 @@
 
 		Packages: a library packed with dotnet pack takes its ImageSource and ImageFont files along (images/<PackageId>/)
 		with a buildTransitive/<PackageId>.props that declares them as ImageSheetPackageImage items, so an app's combined
-		sheets include them as they include a project reference's. Image DLLs (ImageSetAssembly, ImageSetProject) can't
-		be packed yet. From the UILayout.ImageSheetProcessor package, ImageSheetProcessorPath names the processor (in the
+		sheets include them as they include a project reference's. Image DLLs (ImageSetAssembly) can't be
+		packed yet. From the UILayout.ImageSheetProcessor package, ImageSheetProcessorPath names the processor (in the
 		package's tools/) instead of its project, and an image DLL project referencing the package sets ImageSetLibrary
 		to true: it then compiles against the processor (ImageSet) instead of rendering sheets.
 	-->
@@ -55,16 +60,14 @@
 	</PropertyGroup>
 
 	<!--
-		Built first, but not referenced: their outputs come back as ImageSheetProcessorAssembly and ImageSetAssembly.
-		Tools run by the build on this machine, so they don't take an app's runtime (an Android app's RID, for example).
+		Built first, but not referenced: its output comes back as ImageSheetProcessorAssembly. A tool run by the build on
+		this machine, so it doesn't take an app's runtime (an Android app's RID, for example).
 	-->
 	<ItemGroup>
 		<ProjectReference Include="$(ImageSheetProcessorProject)" ReferenceOutputAssembly="false" Private="false"
 			OutputItemType="ImageSheetProcessorAssembly" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained"
 			Condition="'$(ImageSheetProcessorPath)' == ''" />
 		<ImageSheetProcessorAssembly Include="$(ImageSheetProcessorPath)" Condition="'$(ImageSheetProcessorPath)' != ''" />
-		<ProjectReference Include="@(ImageSetProject)" ReferenceOutputAssembly="false" Private="false"
-			OutputItemType="ImageSetAssembly" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
 	</ItemGroup>
 
 	<!-- Unknown metadata on image items (a misspelled NinePatch, for example) -->
@@ -126,6 +129,10 @@
 		ResolveProjectReferences asks for their outputs; projects without image sheets are skipped), then its own
 	-->
 	<Target Name="_CollectImageSets" DependsOnTargets="ResolveProjectReferences;GetOwnImageSets">
+		<!-- Removed: otherwise ignored, and its images would be missing -->
+		<Error Condition="'@(ImageSetProject)' != ''"
+			Text="ImageSheets.targets: ImageSetProject (@(ImageSetProject)) is no longer supported: reference the image DLL project with a ProjectReference with ReferenceOutputAssembly=&quot;false&quot; Private=&quot;false&quot; OutputItemType=&quot;ImageSetAssembly&quot; GlobalPropertiesToRemove=&quot;RuntimeIdentifier;SelfContained&quot;" />
+
 		<CheckImageSheetItems Items="@(ImageSource)" ItemType="ImageSource"
 			Allowed="NamePrefix;ForceWhite;NinePatch;Size;Density;Name" Condition="'@(ImageSource)' != ''" />
 		<CheckImageSheetItems Items="@(ImageFont)" ItemType="ImageFont" Allowed="Name;Size;NamePrefix"
@@ -170,7 +177,7 @@
 		</PropertyGroup>
 
 		<Error Condition="'@(_ReferenceImageFile)' == '' and '@(_UniqueReferenceImageSetAssembly)' == '' and '@(_OwnImageSet)' == ''"
-			Text="ImageSheets.targets: no images (ImageSource, ImageFont, ImageSetProject or ImageSetAssembly items, or references' with ImageSheetIncludeReferences)" />
+			Text="ImageSheets.targets: no images (ImageSource, ImageFont or ImageSetAssembly items, or references' with ImageSheetIncludeReferences)" />
 
 		<MakeDir Directories="$(ImageSheetOutputDir)" />
 
@@ -227,7 +234,7 @@
 
 	<Target Name="_ImageSheetPackageContent" DependsOnTargets="GetOwnImageSets">
 		<Error Condition="'@(ImageSetAssembly)' != ''"
-			Text="ImageSheets.targets: image DLLs (ImageSetAssembly, ImageSetProject) can't be packed yet: declare the images as ImageSource and ImageFont items" />
+			Text="ImageSheets.targets: image DLLs (ImageSetAssembly) can't be packed yet: declare the images as ImageSource and ImageFont items" />
 
 		<PropertyGroup>
 			<_ImageSheetPackageProps>$([System.IO.Path]::Combine($(MSBuildProjectDirectory), $(IntermediateOutputPath), 'ImageSheets', '$(PackageId).props'))</_ImageSheetPackageProps>

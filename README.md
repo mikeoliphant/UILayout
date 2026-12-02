@@ -114,6 +114,15 @@ are listed at the top of
 [ImageSheets.targets](https://github.com/mikeoliphant/UILayout/blob/master/UILayout.ImageSheetProcessor/ImageSheets.targets).
 A library packed with images of its own takes them along, and the apps using it get them in their sheets too.
 
+Images that need code (computed ones, drop shadows) go in an image DLL: a project that references
+**UILayout.ImageSheetProcessor**, sets `ImageSetLibrary` to `true`, and has one public `ImageSet` subclass, with its
+source images as embedded resources. The app references it like this:
+
+```xml
+<ProjectReference Include="..\MyImages\MyImages.csproj" ReferenceOutputAssembly="false" Private="false"
+  OutputItemType="ImageSetAssembly" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+```
+
 # Projects using UILayout
 
 Projects using UILayout include:
