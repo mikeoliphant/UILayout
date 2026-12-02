@@ -6,7 +6,7 @@
 		UILayout.ImageSheetProcessor.
 	-->
 	<PropertyGroup>
-		<Version>0.1.0</Version>
+		<Version>0.1.0-preview.1</Version>
 		<Authors>Mike Oliphant</Authors>
 		<Copyright>Copyright © Mike Oliphant</Copyright>
 		<PackageLicenseExpression>MPL-2.0</PackageLicenseExpression>
