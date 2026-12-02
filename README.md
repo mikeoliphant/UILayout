@@ -106,7 +106,7 @@ Then load them from the app before the window is made, and use them by file name
 ```csharp
 layout.ImageAssembly = typeof(Program).Assembly;
 ...
-stack.Children.Add(new ImageElement("Star"));
+stack.Children.Add(new ImageElement("Star")); // Where "Star" is an image in your image assembly
 ```
 
 `ForceWhite` makes an image white so it can be tinted. SVGs, PNGs and fonts (`ImageFont`) are supported; the options
@@ -129,7 +129,7 @@ In Visual Studio, add the image project to the solution too.
 
 Projects using UILayout include:
 
-- [AudioPlugSharp](https://github.com/mikeoliphant/AudioPlugSharp): Audio plugin framework (VST3, CLAP) for C# .NET
+- [AudioPlugSharp](https://github.com/mikeoliphant/AudioPlugSharp): Audio plugin framework (VST3, CLAP) for C# .NET.
 - [ChartPlayer](https://github.com/mikeoliphant/ChartPlayer): Visual player for song charts synchronized to music recordings.
 - [Stompbox](https://github.com/mikeoliphant/Stompbox): Guitar amplification and effects pedalboard simulation.
 - [FaustVst](https://github.com/mikeoliphant/FaustVst): Load/edit Faust dsp effects in a VST.
