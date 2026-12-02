@@ -123,6 +123,8 @@ source images as embedded resources. The app references it like this:
   OutputItemType="ImageSetAssembly" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
 ```
 
+In Visual Studio, add the image project to the solution too.
+
 # Projects using UILayout
 
 Projects using UILayout include:
