@@ -1,0 +1,26 @@
+<Project>
+
+	<!--
+		What UILayout's packages share: one version for all of them (release.yml tags it v<Version>), the license and the
+		repository. Imported by the projects that are packed: UILayout.Windowing, UILayout.MonoGame, UILayout.Skia and
+		UILayout.ImageSheetProcessor.
+	-->
+	<PropertyGroup>
+		<Version>0.1.0</Version>
+		<Authors>Mike Oliphant</Authors>
+		<Copyright>Copyright © Mike Oliphant</Copyright>
+		<PackageLicenseExpression>MPL-2.0</PackageLicenseExpression>
+		<PackageProjectUrl>https://github.com/mikeoliphant/UILayout</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/mikeoliphant/UILayout</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<PackageTags>ui;layout;gui;monogame;skia;cross-platform</PackageTags>
+		<IncludeSymbols>true</IncludeSymbols>
+		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="\" Visible="false" />
+	</ItemGroup>
+
+</Project>

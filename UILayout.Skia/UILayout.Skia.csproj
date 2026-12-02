@@ -7,7 +7,9 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<RootNamespace>UILayout</RootNamespace>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<Description>UILayout on SkiaSharp: a layout-based, cross-platform UI library for .NET, drawn on the CPU in a window of its own (LayoutWindow).</Description>
 	</PropertyGroup>
+	<Import Project="..\Package.props" />
 	<ItemGroup>
 		<PackageReference Include="NativeFileDialogNET" Version="2.0.2" />
 		<PackageReference Include="SkiaSharp" Version="4.157.0" />
@@ -17,9 +19,12 @@
 	<ItemGroup>
 		<ProjectReference Include="..\UILayout.Windowing\UILayout.Windowing.csproj" />
 	</ItemGroup>
-	<!-- The notices of the packages this brings in (SkiaSharp's), to licenses/UILayout.Skia/ in every build output -->
+	<!-- The notices of the packages this brings in (SkiaSharp's), to licenses/UILayout.Skia/ in every build output,
+	     and from the package to an app's (buildTransitive/UILayout.Skia.targets) -->
 	<ItemGroup>
-		<None Include="THIRD-PARTY-NOTICES.txt" Link="licenses\UILayout.Skia\THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+		<None Include="THIRD-PARTY-NOTICES.txt" Link="licenses\UILayout.Skia\THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Visible="false"
+			Pack="true" PackagePath="/;licenses/UILayout.Skia/" />
+		<None Update="buildTransitive\UILayout.Skia.targets" Pack="true" PackagePath="buildTransitive/UILayout.Skia.targets" />
 	</ItemGroup>
 	<Import Project="..\UILayout\UILayout.projitems" Label="Shared" />
 	<Import Project="..\UILayout.DefaultTextures\UILayout.DefaultTextures.projitems" Label="Shared" />

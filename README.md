@@ -44,20 +44,76 @@ UILayout provides the following:
 - Mouse/Keyboard/Touch input handling, hover, drag and drop
 - Open and save file dialogs
 
-# Projects
+# Packages
 
-- **UILayout:** the core (shared project): layout, controls, input, the theme.
-- **UILayout.MonoGame:** the MonoGame backend, with `LayoutWindow` and embedding in another window.
-- **UILayout.Skia:** the SkiaSharp backend, with `LayoutWindow`.
-- **UILayout.Windowing:** native windows on Windows and X11, used by both backends.
-- **UILayout.ImageSheetProcessor:** builds an app's images (SVG, PNG, fonts) into image sheets at build time.
-- **UILayout.MonoGame.Game:** the MonoGame backend as a MonoGame `Game`, for Android.
+UILayout is on NuGet. Reference one backend:
+
+- **UILayout.MonoGame:** UILayout drawn with MonoGame (GPU), in a `LayoutWindow` or inside another application's
+  window.
+- **UILayout.Skia:** UILayout drawn with SkiaSharp (CPU), in a `LayoutWindow`.
+
+They bring in **UILayout.Windowing** (native windows on Windows and X11). An app with images of its own also references
+**UILayout.ImageSheetProcessor** (see "Images" below).
+
+From source, the projects are the same, plus **UILayout.MonoGame.Game** (the MonoGame backend as a MonoGame `Game`, for
+Android) and the test apps.
 
 # Getting Started
 
-Have a look at the included test UI for examples of how to use it:
+A window with a button:
+
+```csharp
+using UILayout;
+
+SkiaLayout layout = new SkiaLayout();   // or MonoGameLayout, with UILayout.MonoGame
+
+using var window = new LayoutWindow("Hello", 400, 300, layout);
+
+VerticalStack stack = new VerticalStack { ChildSpacing = 10 };
+
+TextBlock text = new TextBlock("Hello");
+stack.Children.Add(text);
+stack.Children.Add(new TextButton("Click me", () => text.Text = "Clicked"));
+
+layout.RootUIElement = stack;
+
+window.Run();
+```
+
+Elements are made after the layout is attached to its window. The included test UI shows most of the controls:
 
 https://github.com/mikeoliphant/UILayout/blob/master/UILayout.Test/LayoutTest.cs
+
+UILayout's license files are copied to `licenses/` in your app's output, with those of the packages it brings in.
+
+# Images
+
+UILayout's own images (frames, buttons, sliders, the fonts) come prebuilt. For images of your own, reference
+**UILayout.ImageSheetProcessor** and declare them in the project file. They're rendered with UILayout's into one set of
+image sheets at each density when the app builds:
+
+```xml
+<PropertyGroup>
+  <ImageSheetIncludeReferences>true</ImageSheetIncludeReferences>
+</PropertyGroup>
+<ItemGroup>
+  <PackageReference Include="UILayout.ImageSheetProcessor" Version="0.1.0" PrivateAssets="all" />
+  <ImageSource Include="Images\*.svg" ForceWhite="true" />
+</ItemGroup>
+```
+
+Then load them from the app before the window is made, and use them by file name:
+
+```csharp
+layout.ImageAssembly = typeof(Program).Assembly;
+...
+stack.Children.Add(new ImageElement("Star"));
+```
+
+`ForceWhite` makes an image white so it can be tinted. SVGs, PNGs and fonts (`ImageFont`) are supported; the options
+are listed at the top of
+[ImageSheets.targets](https://github.com/mikeoliphant/UILayout/blob/master/UILayout.ImageSheetProcessor/ImageSheets.targets).
+A library packed with images of its own takes them along, and the apps using it get them in their sheets too.
 
 # Projects using UILayout
 

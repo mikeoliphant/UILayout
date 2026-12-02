@@ -14,6 +14,20 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>UILayout.Windowing</RootNamespace>
+    <Description>Native windows for .NET apps on Windows and Linux (X11): top-level and child windows, a message loop, input and DPI. Used by UILayout's backends.</Description>
   </PropertyGroup>
+
+  <Import Project="..\Package.props" />
+
+  <!--
+    UILayout's license and the core's third-party notices, in the package and copied to licenses/UILayout/ in an app's
+    output by buildTransitive/UILayout.Windowing.targets. Only this package delivers them (both backends depend on it),
+    so a publish doesn't find them twice (NETSDK1152). In development UILayout.projitems copies them instead.
+  -->
+  <ItemGroup>
+    <None Include="..\LICENSE" Pack="true" PackagePath="/;licenses/UILayout/" Visible="false" />
+    <None Include="..\THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="/;licenses/UILayout/" Visible="false" />
+    <None Update="buildTransitive\UILayout.Windowing.targets" Pack="true" PackagePath="buildTransitive/UILayout.Windowing.targets" />
+  </ItemGroup>
 
 </Project>

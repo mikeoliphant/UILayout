@@ -1,0 +1,12 @@
+<Project>
+
+	<!--
+		From the UILayout.ImageSheetProcessor package: the processor is the one in the package's tools/, not its project.
+		The package's .targets (ImageSheets.targets) does the rest; declare the images and set ImageSheetIncludeReferences
+		in the project.
+	-->
+	<PropertyGroup>
+		<ImageSheetProcessorPath>$(MSBuildThisFileDirectory)..\tools\UILayout.ImageSheetProcessor.dll</ImageSheetProcessorPath>
+	</PropertyGroup>
+
+</Project>

@@ -1,0 +1,11 @@
+<Project>
+
+	<!--
+		The notices of the packages UILayout.Skia brings in, copied to licenses/UILayout.Skia/ in the output of every
+		project that has this package, directly or through other packages (contentFiles would stop at the first package)
+	-->
+	<ItemGroup>
+		<None Include="$(MSBuildThisFileDirectory)..\licenses\UILayout.Skia\THIRD-PARTY-NOTICES.txt" Link="licenses\UILayout.Skia\THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+	</ItemGroup>
+
+</Project>

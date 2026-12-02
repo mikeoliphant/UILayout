@@ -1,0 +1,135 @@
+# Makes a release, by hand (Actions > Release > Run workflow): builds the commit, packs the NuGet packages, and creates
+# a draft GitHub release on the tag v<version>, with the packages (and their symbols) attached and no notes. Write the
+# notes and publish it on GitHub; the packages aren't pushed to nuget.org here.
+#
+# Packages: UILayout.Windowing, UILayout.MonoGame, UILayout.Skia and UILayout.ImageSheetProcessor (no symbols: nothing
+# compiles against it). One version for all of them, <Version> in Package.props, so a local pack, the packages and
+# the release agree: set it and commit it before running this. The tag input is optional; if given, it must be
+# v<version>. A version with a suffix (0.1.0-beta.1) makes a pre-release.
+#
+# The tag is made on the commit the workflow runs on, and pushed only once the packages are built, so a failed run
+# leaves nothing behind. A tag already on this commit is reused; one on another commit is refused (the version wasn't
+# bumped). To release an existing tag, choose the tag in "Use workflow from". A tag that already has a release (a
+# draft or published) is refused: delete a draft on GitHub to run again, so its notes aren't lost to a rerun.
+#
+# One job, on Linux: the packages are managed code (the processor's native libraries come from its NuGet references),
+# so they're built once, and Build has built master on Windows and Linux.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag: leave empty for v<version in Package.props>, or give it to check (v0.1.0)"
+        required: false
+
+# One release at a time
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  REQUESTED_TAG: ${{ inputs.tag }}
+  GH_TOKEN: ${{ github.token }}
+  PACKAGES: UILayout.Windowing UILayout.MonoGame UILayout.Skia UILayout.ImageSheetProcessor
+  SYMBOL_PACKAGES: UILayout.Windowing UILayout.MonoGame UILayout.Skia
+
+jobs:
+  release:
+    name: Release (${{ github.ref_name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Check the version and the tag
+      run: |
+        version=$(dotnet msbuild UILayout.Windowing/UILayout.Windowing.csproj -nologo -getProperty:Version | tr -d '[:space:]')
+        if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+          echo "The version '$version' (Package.props) isn't like 0.1.0 (or 0.1.0-beta.1)."; exit 1
+        fi
+
+        tag="v$version"
+        if [ -n "$REQUESTED_TAG" ] && [ "$REQUESTED_TAG" != "$tag" ]; then
+          echo "The tag asked for is $REQUESTED_TAG, but the version makes it $tag."; exit 1
+        fi
+
+        # gh release view finds drafts too
+        if gh release view "$tag" --json isDraft > release.json 2> /dev/null; then
+          if [ "$(jq -r .isDraft release.json)" = "true" ]; then
+            echo "There's a draft release $tag. Delete it on GitHub, then run this again."
+          else
+            echo "$tag is already released: bump the version in Package.props."
+          fi
+          exit 1
+        fi
+
+        rm release.json
+
+        sha=$(git rev-parse HEAD)
+        if existing=$(git rev-parse -q --verify "refs/tags/$tag^{commit}"); then
+          if [ "$existing" != "$sha" ]; then
+            echo "$tag is on $existing, not this commit ($sha): bump the version, or run this from the tag."
+            exit 1
+          fi
+
+          echo "$tag is already on this commit: reusing it."
+          new_tag=false
+        else
+          echo "$tag is new: it will be made on $sha."
+          new_tag=true
+        fi
+
+        {
+          echo "VERSION=$version"
+          echo "TAG=$tag"
+          echo "SHA=$sha"
+          echo "NEW_TAG=$new_tag"
+        } >> "$GITHUB_ENV"
+
+    - name: Build
+      run: dotnet build UILayout.sln -c Release -p:ContinuousIntegrationBuild=true
+
+    - name: Pack
+      run: |
+        for p in $PACKAGES; do
+          dotnet pack "$p/$p.csproj" -c Release -o packages -p:ContinuousIntegrationBuild=true
+        done
+
+        files=()
+        for p in $PACKAGES; do files+=("packages/$p.$VERSION.nupkg"); done
+        for p in $SYMBOL_PACKAGES; do files+=("packages/$p.$VERSION.snupkg"); done
+
+        for f in "${files[@]}"; do
+          [ -f "$f" ] || { echo "missing $f"; ls packages; exit 1; }
+        done
+
+        echo "FILES=${files[*]}" >> "$GITHUB_ENV"
+
+    - name: Push the tag
+      if: env.NEW_TAG == 'true'
+      run: |
+        git tag "$TAG" "$SHA"
+
+        git push origin "refs/tags/$TAG"
+
+    - name: Create the draft release
+      run: |
+        flags=()
+        if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+
+        gh release create "$TAG" $FILES --verify-tag --draft --title "UILayout $VERSION" --notes "" "${flags[@]}"

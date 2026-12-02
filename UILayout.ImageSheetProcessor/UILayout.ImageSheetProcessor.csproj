@@ -14,6 +14,45 @@
 		<ShouldBeValidatedAsExecutableReference>false</ShouldBeValidatedAsExecutableReference>
 	</PropertyGroup>
 
+	<Import Project="..\Package.props" />
+
+	<!--
+		The package, for apps with images of their own: the processor in tools/ (run with dotnet, never referenced) and
+		ImageSheets.targets in build/ (as the package's .targets, with a .props naming the processor). A development
+		dependency: it doesn't flow to whatever references the app.
+	-->
+	<PropertyGroup>
+		<Description>Build-time image sheets for UILayout apps: renders an app's SVGs, PNGs and fonts, with its UILayout libraries' images, into image sheets at each density and embeds them.</Description>
+		<PackageTags>$(PackageTags);images;sprite-sheet;msbuild</PackageTags>
+		<DevelopmentDependency>true</DevelopmentDependency>
+		<IncludeBuildOutput>false</IncludeBuildOutput>
+		<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+		<IncludeSymbols>false</IncludeSymbols>
+		<!-- No lib/ (NU5128): nothing to compile against -->
+		<NoWarn>$(NoWarn);NU5128</NoWarn>
+		<TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_ImageSheetProcessorTool</TargetsForTfmSpecificContentInPackage>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<None Update="ImageSheets.targets" Pack="true" PackagePath="build/UILayout.ImageSheetProcessor.targets" />
+		<None Update="build\UILayout.ImageSheetProcessor.props" Pack="true" PackagePath="build/UILayout.ImageSheetProcessor.props" />
+		<None Update="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="/" />
+	</ItemGroup>
+
+	<!--
+		The processor's build output in tools/: without symbols, the Windows app host or the native libraries of
+		runtimes a build machine doesn't have (all of them would be over 600 MB)
+	-->
+	<Target Name="_ImageSheetProcessorTool">
+		<ItemGroup>
+			<_ImageSheetProcessorToolFile Include="$(OutDir)**\*" Exclude="$(OutDir)**\*.pdb;$(OutDir)$(AssemblyName).exe" />
+			<_ImageSheetProcessorToolFile Remove="@(_ImageSheetProcessorToolFile)"
+				Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(RecursiveDir)', '^runtimes[\\/](?!(win-x64|win-arm64|linux-x64|linux-arm64|osx)[\\/])'))" />
+
+			<TfmSpecificPackageFile Include="@(_ImageSheetProcessorToolFile)" PackagePath="tools/%(RecursiveDir)%(Filename)%(Extension)" />
+		</ItemGroup>
+	</Target>
+
 	<ItemGroup>
 		<!-- FreeType for the fonts: bundled for Windows, Linux x64 and macOS; on Linux arm64 the system's
 		     libfreetype.so.6 (FreeTypeFace) -->
