@@ -30,7 +30,7 @@ Tested platforms:
 
 # Functionality
 
-<img width="774" height="444" alt="UILayout" src="https://github.com/user-attachments/assets/f09afcf7-7b47-449d-a8ab-07a8c011b576" />
+<img width="744" height="562" alt="UILayout" src="https://github.com/user-attachments/assets/f2df69ae-8bce-4151-b11b-8d0256ff23cb" />
 
 UILayout provides the following:
 
