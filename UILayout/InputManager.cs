@@ -122,6 +122,17 @@ namespace UILayout
             return inputMappings.ContainsKey(name);
         }
 
+        static readonly IReadOnlyList<IInputMapping> noMappings = new IInputMapping[0];
+
+        /// <summary>
+        /// The named input's mappings, in the order they were added (empty for an unknown name). For example a game shows
+        /// the image of the gamepad button an input is on.
+        /// </summary>
+        public IReadOnlyList<IInputMapping> GetMappings(string name)
+        {
+            return inputMappings.TryGetValue(name, out List<IInputMapping> mappings) ? mappings : noMappings;
+        }
+
         /// <summary>
         /// Whether any key mapping that claims its keys (<see cref="KeyMapping.ClaimsKeys"/>) reads the key. For
         /// example a plugin editor tells its host which keys it uses (the others can stay host shortcuts). Does not
