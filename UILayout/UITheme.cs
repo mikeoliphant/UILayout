@@ -99,5 +99,28 @@ namespace UILayout
         public UIImage SliderThumbBody { get; set; }
         public UIImage SliderThumbHighlight { get; set; }
         public UIImage SliderThumbRing { get; set; }
+
+        /// <summary>
+        /// A <see cref="Knob"/>'s shadow, body, highlight (translucent), ring (outline) and pointer: same-size images,
+        /// layered and centered, the pointer turned about its center.
+        /// </summary>
+        public UIImage KnobShadow { get; set; }
+        public UIImage KnobBody { get; set; }
+        public UIImage KnobHighlight { get; set; }
+        public UIImage KnobRing { get; set; }
+        public UIImage KnobPointer { get; set; }
+
+        /// <summary>
+        /// A <see cref="ToggleSwitch"/>, on and off: same-size images, both tinted with its <see cref="ToggleSwitch.OnColor"/>
+        /// (the default ones are a lamp, lit and unlit, shaded in gray), and an optional ring over them, the same size,
+        /// shown on hover in its <see cref="ToggleSwitch.HoverRingColor"/> (none by default: no ring).
+        /// </summary>
+        public UIImage ToggleSwitchOn { get; set; }
+        public UIImage ToggleSwitchOff { get; set; }
+        public UIImage ToggleSwitchRing { get; set; }
+
+        /// <summary>A <see cref="LevelBar"/>'s background and fill: small rounded nine-patches.</summary>
+        public UIImage LevelBarBackground { get; set; }
+        public UIImage LevelBarFill { get; set; }
     }
 }

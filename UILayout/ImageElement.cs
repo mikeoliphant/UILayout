@@ -193,8 +193,11 @@ namespace UILayout
 
         int[] imageWidths = new int[3];
         int[] imageHeights = new int[3];
-        float[] destWidths = new float[3];
-        float[] destHeights = new float[3];
+
+        // The pieces' edges across and down, in layout units: the start, the end of the first corner, the start of the
+        // last corner, the end
+        float[] destXs = new float[4];
+        float[] destYs = new float[4];
 
         public NinePatchWrapper()
         {
@@ -224,12 +227,21 @@ namespace UILayout
                 imageHeights[0] = imageHeights[2] = (image.Height / 2) - 1;
                 imageHeights[1] = 2;
 
-                // Corners at the image's density; the middle takes the rest
-                destWidths[0] = destWidths[2] = imageWidths[0] / image.Density;
-                destWidths[1] = (int)(layoutBounds.Width - (destWidths[0] + destWidths[2]));
+                // Corners at the image's density; the middle takes the rest. Not rounded here: the graphics context
+                // rounds each edge to device pixels, so pieces sharing an edge meet, and the far edge stays where the
+                // bounds put it (a nine-patch aligned to its bottom or right doesn't move as its size changes).
+                float cornerWidth = imageWidths[0] / image.Density;
+                float cornerHeight = imageHeights[0] / image.Density;
 
-                destHeights[0] = destHeights[2] = imageHeights[0] / image.Density;
-                destHeights[1] = (int)(layoutBounds.Height - (destHeights[0] + destHeights[2]));
+                destXs[0] = layoutBounds.X;
+                destXs[1] = layoutBounds.X + cornerWidth;
+                destXs[2] = layoutBounds.Right - cornerWidth;
+                destXs[3] = layoutBounds.Right;
+
+                destYs[0] = layoutBounds.Y;
+                destYs[1] = layoutBounds.Y + cornerHeight;
+                destYs[2] = layoutBounds.Bottom - cornerHeight;
+                destYs[3] = layoutBounds.Bottom;
             }
         }
 
@@ -238,26 +250,26 @@ namespace UILayout
             if (Image != null)
             {
                 int srcOffsetY = 0;
-                float destOffsetY = (int)layoutBounds.Y;
 
                 for (int y = 0; y < 3; y++)
                 {
-                    // On whole pixels across as down (at a fractional position, as a centered popup's, a filtering
-                    // backend would spread the edges over two pixels)
                     int srcOffsetX = 0;
-                    float destOffsetX = (int)layoutBounds.X;
 
                     for (int x = 0; x < 3; x++)
                     {
+                        // The graphics context puts each edge on a whole device pixel (at a fractional position, as a
+                        // centered popup's, a filtering backend would otherwise spread the edges over two pixels)
                         if (DrawCenter || (x != 1) || (y != 1))
-                            Layout.Current.GraphicsContext.DrawImage(Image, new System.Drawing.Rectangle(srcOffsetX, srcOffsetY, imageWidths[x], imageHeights[y]), new RectF(destOffsetX, destOffsetY, destWidths[x], destHeights[y]), Color);
+                        {
+                            RectF destination = new RectF(destXs[x], destYs[y], destXs[x + 1] - destXs[x], destYs[y + 1] - destYs[y]);
+
+                            Layout.Current.GraphicsContext.DrawImage(Image, new System.Drawing.Rectangle(srcOffsetX, srcOffsetY, imageWidths[x], imageHeights[y]), destination, Color);
+                        }
 
                         srcOffsetX += imageWidths[x];
-                        destOffsetX += destWidths[x];
                     }
 
                     srcOffsetY += imageHeights[y];
-                    destOffsetY += destHeights[y];
                 }
             }
 

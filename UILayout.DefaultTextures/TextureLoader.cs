@@ -40,6 +40,15 @@ namespace UILayout.DefaultTextures
             theme.SliderThumbBody = layout.GetImage("SliderThumbBody");
             theme.SliderThumbHighlight = layout.GetImage("SliderThumbHighlight");
             theme.SliderThumbRing = layout.GetImage("SliderThumbRing");
+            theme.KnobShadow = layout.GetImage("KnobShadow");
+            theme.KnobBody = layout.GetImage("KnobBody");
+            theme.KnobHighlight = layout.GetImage("KnobHighlight");
+            theme.KnobRing = layout.GetImage("KnobRing");
+            theme.KnobPointer = layout.GetImage("KnobPointer");
+            theme.ToggleSwitchOn = layout.GetImage("ToggleSwitchOn");
+            theme.ToggleSwitchOff = layout.GetImage("ToggleSwitchOff");
+            theme.LevelBarBackground = layout.GetImage("LevelBarBackground");
+            theme.LevelBarFill = layout.GetImage("LevelBarFill");
 
             // Bitmap fonts (backends that draw text their own way, as Skia, have none here and set their own)
             if (layout.TryGetFont("Font", out UIFont font))

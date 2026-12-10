@@ -49,5 +49,11 @@
     <Compile Include="$(MSBuildThisFileDirectory)Layout.Scale.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Layout.ToolTips.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)InputKey.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)IValueControl.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Knob.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ToggleSwitch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ChoiceDropDown.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ValuePopup.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)LevelBar.cs" />
   </ItemGroup>
 </Project>

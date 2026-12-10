@@ -12,10 +12,10 @@
     The default textures and fonts: sheets and their manifest, rendered in the build from the SVGs in SrcTextures and
     the Inter font, and embedded as UILayout.Textures.* (TextureLoader puts them in the theme).
 
-    White images, so they tint. Nine-patches (frames, tabs, popups, the scroll thumb, the slider track): corners are
-    (size / 2) - 1 pixels, with a straight pixel between each corner's curve and the 2-pixel middle (see
-    NinePatchWrapper), an even number of pixels at every density. One-pixel outlines are on half pixels, so they're
-    sharp. The slider thumb's parts are the same size, layered and centered.
+    White images, so they tint. Nine-patches (frames, tabs, popups, the scroll thumb, the slider track, the level
+    bar): corners are (size / 2) - 1 pixels, with a straight pixel between each corner's curve and the 2-pixel middle
+    (see NinePatchWrapper), an even number of pixels at every density. One-pixel outlines are on half pixels, so
+    they're sharp. The slider thumb's and the knob's parts are the same size, layered and centered.
   -->
   <PropertyGroup>
     <ImageSheetName>DefaultSheet</ImageSheetName>
@@ -41,10 +41,21 @@
     <ImageSource Include="$(_UILayoutSrcTextures)ScrollDownArrow.svg" ForceWhite="true" />
     <ImageSource Include="$(_UILayoutSrcTextures)SliderTrack.svg" ForceWhite="true" NinePatch="true" />
     <ImageSource Include="$(_UILayoutSrcTextures)SliderTrackVertical.svg" ForceWhite="true" NinePatch="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)LevelBarBackground.svg" ForceWhite="true" NinePatch="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)LevelBarFill.svg" ForceWhite="true" NinePatch="true" />
     <ImageSource Include="$(_UILayoutSrcTextures)SliderThumbShadow.svg" ForceWhite="true" />
     <ImageSource Include="$(_UILayoutSrcTextures)SliderThumbBody.svg" ForceWhite="true" />
     <ImageSource Include="$(_UILayoutSrcTextures)SliderThumbHighlight.svg" ForceWhite="true" />
     <ImageSource Include="$(_UILayoutSrcTextures)SliderThumbRing.svg" ForceWhite="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)KnobShadow.svg" ForceWhite="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)KnobBody.svg" ForceWhite="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)KnobHighlight.svg" ForceWhite="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)KnobRing.svg" ForceWhite="true" />
+    <ImageSource Include="$(_UILayoutSrcTextures)KnobPointer.svg" ForceWhite="true" />
+
+    <!-- Shaded in gray, so the shading is kept (the switch's color tints it) -->
+    <ImageSource Include="$(_UILayoutSrcTextures)ToggleSwitchOn.svg" Size="32" />
+    <ImageSource Include="$(_UILayoutSrcTextures)ToggleSwitchOff.svg" Size="32" />
 
     <!-- As drawn: its fill is white (it tints), its shadow black (a tint multiplies it, so it stays dark) -->
     <ImageSource Include="$(_UILayoutSrcTextures)PopupFill.svg" NinePatch="true" />

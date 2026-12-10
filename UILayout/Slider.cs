@@ -11,7 +11,7 @@ namespace UILayout
     /// slide in. Images: the theme's slider track and thumb; the thumb's ring takes the accent color on hover and while
     /// editing.
     /// </summary>
-    public class Slider : Dock
+    public class Slider : Dock, IValueControl
     {
         bool vertical;
         NinePatchWrapper track;
