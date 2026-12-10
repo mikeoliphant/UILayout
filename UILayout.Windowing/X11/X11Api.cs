@@ -33,7 +33,11 @@ internal static unsafe class X11Api
     public const int PropModeReplace = 0;
     public const long USPosition = 1 << 0, PPosition = 1 << 2, PMinSize = 1 << 4, PMaxSize = 1 << 5, PWinGravity = 1 << 9;
     public const int StaticGravity = 10;
-    public const nuint XA_CARDINAL = 6;
+    public const nuint XA_ATOM = 4, XA_CARDINAL = 6;
+
+    // ICCCM window states (WM_STATE, WM_CHANGE_STATE, WM_HINTS' initial state)
+    public const int NormalState = 1, IconicState = 3;
+    public const long StateHint = 1 << 1;
 
     /// <summary>XEvent: a union of 24 longs. Fields are read at their offsets in the event structure of each type.</summary>
     [StructLayout(LayoutKind.Explicit, Size = 192)]
@@ -110,6 +114,13 @@ internal static unsafe class X11Api
         [FieldOffset(72)] public int WinGravity;
     }
 
+    [StructLayout(LayoutKind.Explicit, Size = 56)]
+    public struct XWMHints
+    {
+        [FieldOffset(0)] public long Flags;
+        [FieldOffset(12)] public int InitialState;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public struct XColor { public nuint Pixel; public ushort Red, Green, Blue; public byte Flags, Pad; }
 
@@ -172,6 +183,7 @@ internal static unsafe class X11Api
     public static extern int XTranslateCoordinates(nint display, nuint from, nuint to, int x, int y, int* toX, int* toY,
         nuint* child);
     [DllImport(X11)] public static extern void XSetWMNormalHints(nint display, nuint window, XSizeHints* hints);
+    [DllImport(X11)] public static extern int XSetWMHints(nint display, nuint window, XWMHints* hints);
     [DllImport(X11)] public static extern int XSelectInput(nint display, nuint window, long eventMask);
     [DllImport(X11)] public static extern int XSetInputFocus(nint display, nuint window, int revertTo, nuint time);
     [DllImport(X11)] public static extern int XSendEvent(nint display, nuint window, int propagate, long eventMask, XEvent* e);

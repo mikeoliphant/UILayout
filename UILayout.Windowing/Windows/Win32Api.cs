@@ -27,10 +27,11 @@ internal static unsafe class Win32Api
     public const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010,
         SWP_FRAMECHANGED = 0x0020, SWP_SHOWWINDOW = 0x0040;
 
-    public const int SW_HIDE = 0, SW_SHOW = 5, SW_SHOWNA = 8, SW_RESTORE = 9;
+    public const int SW_HIDE = 0, SW_SHOWMINIMIZED = 2, SW_MAXIMIZE = 3, SW_SHOW = 5, SW_MINIMIZE = 6, SW_SHOWNA = 8,
+        SW_RESTORE = 9;
     public const int GWL_STYLE = -16, GWLP_WNDPROC = -4, GWLP_HWNDPARENT = -8;
     public const int CW_USEDEFAULT = unchecked((int)0x80000000);
-    public const int SIZE_MINIMIZED = 1;
+    public const int SIZE_RESTORED = 0, SIZE_MINIMIZED = 1, SIZE_MAXIMIZED = 2;
     public const int HTCLIENT = 1;
     public const uint DLGC_WANTALLKEYS = 0x0004, DLGC_WANTCHARS = 0x0080;
     public const uint TME_LEAVE = 0x0002;

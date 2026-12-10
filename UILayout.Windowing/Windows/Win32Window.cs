@@ -61,6 +61,12 @@ internal unsafe class Win32Window : NativeWindow
     int detachedMinWidth, detachedMinHeight;
     bool movedByUser;
 
+    // A top-level window: its state as last reported (StateChanged), the state it shows in when it's hidden, and its
+    // least client size
+    WindowState reportedState;
+    WindowState? pendingState;
+    int minClientWidth, minClientHeight;
+
     Win32Window(bool isChild)
     {
         this.isChild = isChild;
@@ -358,12 +364,123 @@ internal unsafe class Win32Window : NativeWindow
             SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
+    public override WindowState State
+    {
+        get
+        {
+            if (isChild)
+                return WindowState.Normal;
+
+            if (fullscreen)
+                return (((uint)windowedStyle & WS_MAXIMIZE) != 0) ? WindowState.Maximized : WindowState.Normal;
+
+            if (pendingState is WindowState pending && (IsWindowVisible(hwnd) == 0))
+                return pending;
+
+            return CurrentState();
+        }
+    }
+
+    WindowState CurrentState() =>
+        (IsIconic(hwnd) != 0) ? WindowState.Minimized : (IsZoomed(hwnd) != 0) ? WindowState.Maximized : WindowState.Normal;
+
+    public override void SetState(WindowState state)
+    {
+        if (isChild || fullscreen)
+            return;
+
+        // Hidden: shown in that state (Show)
+        if (IsWindowVisible(hwnd) == 0)
+        {
+            pendingState = (state != WindowState.Normal) ? state : null;
+
+            return;
+        }
+
+        switch (state)
+        {
+            case WindowState.Minimized:
+                ShowWindow(hwnd, SW_MINIMIZE);
+                break;
+
+            case WindowState.Maximized:
+                ShowWindow(hwnd, SW_MAXIMIZE);
+                break;
+
+            default:
+                // Twice for a window minimized from maximized: it's restored maximized first
+                for (int i = 0; (i < 2) && (CurrentState() != WindowState.Normal); i++)
+                    ShowWindow(hwnd, SW_RESTORE);
+                break;
+        }
+    }
+
+    public override void SetMinClientSize(int width, int height)
+    {
+        if (isChild)
+            return;
+
+        minClientWidth = Math.Max(width, 0);
+        minClientHeight = Math.Max(height, 0);
+
+        int clientWidth = ClientWidth, clientHeight = ClientHeight;
+
+        if (!fullscreen && (CurrentState() == WindowState.Normal) && ((clientWidth < minClientWidth) || (clientHeight < minClientHeight)))
+            SetClientSize(Math.Max(clientWidth, minClientWidth), Math.Max(clientHeight, minClientHeight));
+    }
+
+    // The user can't make a top-level window smaller than its least client size.
+    void LimitTopLevelSize(MINMAXINFO* info)
+    {
+        RECT frame = new() { Right = minClientWidth, Bottom = minClientHeight };
+        AdjustWindowRectExForDpi(&frame, (uint)GetWindowLongPtrW(hwnd, GWL_STYLE), 0, 0, GetDpiForWindow(hwnd));
+
+        info->MinTrackSize = new POINT
+        {
+            X = Math.Max(info->MinTrackSize.X, frame.Right - frame.Left),
+            Y = Math.Max(info->MinTrackSize.Y, frame.Bottom - frame.Top),
+        };
+    }
+
+    public override void Activate()
+    {
+        nint top = GetAncestor(hwnd, GA_ROOT);
+
+        if (IsIconic(top) != 0)
+            ShowWindow(top, SW_RESTORE);
+
+        SetForegroundWindow(top);
+
+        // A top-level window passes the focus on to its content itself
+        if (top != hwnd)
+            SetFocus(hwnd);
+    }
+
     public override void SetTitle(string title)
     {
         fixed (char* text = title) SetWindowTextW(hwnd, text);
     }
 
-    public override void Show() => ShowWindow(hwnd, isChild ? SW_SHOWNA : SW_SHOW);
+    public override void Show()
+    {
+        if (isChild)
+        {
+            ShowWindow(hwnd, SW_SHOWNA);
+
+            return;
+        }
+
+        // In the state it was given while hidden
+        WindowState? state = pendingState;
+        pendingState = null;
+
+        ShowWindow(hwnd, state switch
+        {
+            WindowState.Maximized => SW_MAXIMIZE,
+            WindowState.Minimized => SW_SHOWMINIMIZED,
+            _ => SW_SHOW,
+        });
+    }
 
     public override void Hide() => ShowWindow(hwnd, SW_HIDE);
 
@@ -870,12 +987,35 @@ internal unsafe class Win32Window : NativeWindow
                 return true;
 
             case WM_SIZE:
+                // The state first: a handler of Resized can tell a maximized size from a normal one
+                if (!isChild && !fullscreen && ((wp == SIZE_RESTORED) || (wp == SIZE_MINIMIZED) || (wp == SIZE_MAXIMIZED)))
+                {
+                    WindowState state = (wp == SIZE_MINIMIZED) ? WindowState.Minimized
+                        : (wp == SIZE_MAXIMIZED) ? WindowState.Maximized : WindowState.Normal;
+
+                    if (state != reportedState)
+                    {
+                        reportedState = state;
+
+                        RaiseStateChanged(state);
+                    }
+                }
+
                 if (wp != SIZE_MINIMIZED) RaiseResized(LowWord(lp), HighWord(lp));
                 return false;
 
             case WM_GETMINMAXINFO:
-                if (!detached) return false;
-                LimitDetachedSize((MINMAXINFO*)lp);
+                if (detached)
+                {
+                    LimitDetachedSize((MINMAXINFO*)lp);
+
+                    return true;
+                }
+
+                if (isChild || ((minClientWidth == 0) && (minClientHeight == 0)))
+                    return false;
+
+                LimitTopLevelSize((MINMAXINFO*)lp);
                 return true;
 
             case WM_DPICHANGED:

@@ -33,7 +33,7 @@ internal unsafe class X11Window : NativeWindow
 {
     const long ChildEvents = ExposureMask | StructureNotifyMask | PointerMotionMask | ButtonPressMask | ButtonReleaseMask |
                              KeyPressMask | KeyReleaseMask | EnterWindowMask | LeaveWindowMask | FocusChangeMask;
-    const long TopLevelEvents = ChildEvents;
+    const long TopLevelEvents = ChildEvents | PropertyChangeMask; // its state (_NET_WM_STATE, WM_STATE)
 
     // ---- the connection ------------------------------------------------------------------------------------------
 
@@ -42,7 +42,7 @@ internal unsafe class X11Window : NativeWindow
     static nuint root;
     static nuint wmProtocols, wmDeleteWindow, netWmName, utf8String, netWmState, netWmStateFullscreen;
     static nuint netWmStateMaximizedVert, netWmStateMaximizedHorz, netFrameExtents, netWorkarea, netWmIcon;
-    static nuint resourceManager;
+    static nuint resourceManager, wmState, wmChangeState, netActiveWindow, netWmStateHidden;
     static double desktopScale = 1;
     const nuint XA_WM_TRANSIENT_FOR = 68;
     static readonly Dictionary<nuint, X11Window> windows = new();
@@ -79,6 +79,10 @@ internal unsafe class X11Window : NativeWindow
         netWorkarea = Atom("_NET_WORKAREA");
         netWmIcon = Atom("_NET_WM_ICON");
         resourceManager = Atom("RESOURCE_MANAGER");
+        wmState = Atom("WM_STATE");
+        wmChangeState = Atom("WM_CHANGE_STATE");
+        netActiveWindow = Atom("_NET_ACTIVE_WINDOW");
+        netWmStateHidden = Atom("_NET_WM_STATE_HIDDEN");
 
         // The desktop's scale, and its changes (the root's RESOURCE_MANAGER property)
         desktopScale = ReadDesktopScale();
@@ -236,6 +240,14 @@ internal unsafe class X11Window : NativeWindow
     bool positioned;
     int windowedX, windowedY;
 
+    // A top-level window: whether it's shown (Show, not Hide), its state as last reported (StateChanged), the state it
+    // shows in when it's hidden, whether WM_HINTS asks to start minimized, and its least client size
+    bool shown;
+    WindowState reportedState;
+    WindowState? pendingState;
+    bool iconicHint;
+    int minClientWidth, minClientHeight;
+
     X11Window(bool isChild) => this.isChild = isChild;
 
     public static X11Window Create(string title, int width, int height, bool resizable, NativeWindow? owner)
@@ -337,6 +349,12 @@ internal unsafe class X11Window : NativeWindow
             hints.MinWidth = hints.MaxWidth = width;
             hints.MinHeight = hints.MaxHeight = height;
         }
+        else if ((minClientWidth > 0) || (minClientHeight > 0))
+        {
+            hints.Flags = PMinSize;
+            hints.MinWidth = minClientWidth;
+            hints.MinHeight = minClientHeight;
+        }
 
         if (detached || positioned)
         {
@@ -365,15 +383,17 @@ internal unsafe class X11Window : NativeWindow
         XFlush(display);
     }
 
+    void Unmaximize() => SendMaximized(false);
+
     // _NET_WM_STATE, which the window manager applies
-    void Unmaximize()
+    void SendMaximized(bool maximized)
     {
         XEvent e = default;
         e.Type = ClientMessage;
         e.Window = window;
         e.MessageType = netWmState;
         e.Format = 32;
-        e.Data0 = 0; // remove
+        e.Data0 = maximized ? 1 : 0; // add, remove
         e.Data1 = (nint)netWmStateMaximizedVert;
         e.Data2 = (nint)netWmStateMaximizedHorz;
         e.Data3 = 1; // from an application
@@ -479,13 +499,166 @@ internal unsafe class X11Window : NativeWindow
 
     public override void Show()
     {
+        if (!isChild && !shown)
+        {
+            // In the state it was given while hidden: _NET_WM_STATE and WM_HINTS are the window's own to set while it's
+            // withdrawn, and the window manager reads them when it's mapped
+            WindowState? state = pendingState;
+            pendingState = null;
+
+            if (state == WindowState.Maximized)
+            {
+                nint* atoms = stackalloc nint[2] { (nint)netWmStateMaximizedVert, (nint)netWmStateMaximizedHorz };
+
+                XChangeProperty(display, window, netWmState, XA_ATOM, 32, PropModeReplace, (byte*)atoms, 2);
+            }
+
+            bool iconic = state == WindowState.Minimized;
+
+            if (iconic || iconicHint)
+            {
+                XWMHints hints = new() { Flags = StateHint, InitialState = iconic ? IconicState : NormalState };
+                XSetWMHints(display, window, &hints);
+
+                iconicHint = iconic;
+            }
+
+            shown = true;
+        }
+
         XMapWindow(display, window);
         XFlush(display);
     }
 
     public override void Hide()
     {
+        if (!isChild)
+            shown = false;
+
         XUnmapWindow(display, window);
+        XFlush(display);
+    }
+
+    public override WindowState State
+    {
+        get
+        {
+            if (isChild)
+                return WindowState.Normal;
+
+            if (!shown && (pendingState is WindowState pending))
+                return pending;
+
+            return CurrentState();
+        }
+    }
+
+    // Minimized: iconic (WM_STATE), or hidden (_NET_WM_STATE); maximized: both ways (_NET_WM_STATE)
+    WindowState CurrentState()
+    {
+        Span<long> values = stackalloc long[16];
+
+        if ((ReadLongs(window, wmState, wmState, values.Slice(0, 1)) == 1) && (values[0] == IconicState))
+            return WindowState.Minimized;
+
+        int count = ReadLongs(window, netWmState, XA_ATOM, values);
+        bool vertical = false, horizontal = false;
+
+        for (int i = 0; i < count; i++)
+        {
+            nuint atom = (nuint)values[i];
+
+            if (atom == netWmStateHidden)
+                return WindowState.Minimized;
+
+            vertical |= atom == netWmStateMaximizedVert;
+            horizontal |= atom == netWmStateMaximizedHorz;
+        }
+
+        return (vertical && horizontal) ? WindowState.Maximized : WindowState.Normal;
+    }
+
+    public override void SetState(WindowState state)
+    {
+        if (isChild || fullscreen)
+            return;
+
+        // Hidden: shown in that state (Show)
+        if (!shown)
+        {
+            pendingState = (state != WindowState.Normal) ? state : null;
+
+            return;
+        }
+
+        if (state == WindowState.Minimized)
+        {
+            // ICCCM 4.1.4: asked of the window manager
+            XEvent e = default;
+            e.Type = ClientMessage;
+            e.Window = window;
+            e.MessageType = wmChangeState;
+            e.Format = 32;
+            e.Data0 = IconicState;
+            XSendEvent(display, root, 0, SubstructureRedirectMask | SubstructureNotifyMask, &e);
+        }
+        else
+        {
+            // Mapping a minimized window restores it
+            if (CurrentState() == WindowState.Minimized)
+                XMapWindow(display, window);
+
+            SendMaximized(state == WindowState.Maximized);
+        }
+
+        XFlush(display);
+    }
+
+    public override void SetMinClientSize(int width, int height)
+    {
+        if (isChild)
+            return;
+
+        minClientWidth = Math.Max(width, 0);
+        minClientHeight = Math.Max(height, 0);
+
+        int clientWidth = ClientWidth, clientHeight = ClientHeight;
+
+        if ((clientWidth < minClientWidth) || (clientHeight < minClientHeight))
+            SetClientSize(Math.Max(clientWidth, minClientWidth), Math.Max(clientHeight, minClientHeight));
+        else
+            SetSizeHints(clientWidth, clientHeight);
+
+        XFlush(display);
+    }
+
+    public override void Activate()
+    {
+        nuint top = TopLevel();
+
+        if (top == 0)
+        {
+            Focus();
+
+            return;
+        }
+
+        if (windows.TryGetValue(top, out X11Window? topWindow) && (topWindow.CurrentState() == WindowState.Minimized))
+            XMapWindow(display, top);
+
+        // _NET_ACTIVE_WINDOW from an application (source 1), at no particular time: the window manager raises and
+        // focuses it, and a top-level window passes the focus on to its content (FocusIn)
+        XEvent e = default;
+        e.Type = ClientMessage;
+        e.Window = top;
+        e.MessageType = netActiveWindow;
+        e.Format = 32;
+        e.Data0 = 1;
+        XSendEvent(display, root, 0, SubstructureRedirectMask | SubstructureNotifyMask, &e);
+
+        if ((top != window) && Viewable)
+            XSetInputFocus(display, window, RevertToParent, 0);
+
         XFlush(display);
     }
 
@@ -803,6 +976,26 @@ internal unsafe class X11Window : NativeWindow
         (x, y, width, height) = (0, 0, XDisplayWidth(display, screen), XDisplayHeight(display, screen));
     }
 
+    // A format-32 property's values of the type (longs, on 64-bit), as many as there are room for: how many were read
+    static int ReadLongs(nuint w, nuint property, nuint type, Span<long> values)
+    {
+        nuint actualType, count, after;
+        int format;
+        byte* data = null;
+
+        if ((XGetWindowProperty(display, w, property, 0, values.Length, 0, type, &actualType, &format, &count, &after, &data) != 0) ||
+            (data == null))
+            return 0;
+
+        int read = ((format == 32) && (actualType == type)) ? Math.Min((int)count, values.Length) : 0;
+
+        new ReadOnlySpan<long>(data, read).CopyTo(values);
+
+        XFree(data);
+
+        return read;
+    }
+
     // A CARDINAL[] property's first values (format 32: longs, on 64-bit)
     static bool ReadCardinals(nuint w, nuint property, Span<long> values)
     {
@@ -1089,6 +1282,20 @@ internal unsafe class X11Window : NativeWindow
                 {
                     XDestroyWindow(display, window);
                     XFlush(display);
+                }
+                break;
+
+            case PropertyNotify:
+                if (!isChild && ((e->PropertyAtom == netWmState) || (e->PropertyAtom == wmState)))
+                {
+                    WindowState state = CurrentState();
+
+                    if (state != reportedState)
+                    {
+                        reportedState = state;
+
+                        RaiseStateChanged(state);
+                    }
                 }
                 break;
 

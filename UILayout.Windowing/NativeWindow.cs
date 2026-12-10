@@ -9,6 +9,15 @@ public enum NativeWindowType
     X11 = 2,
 }
 
+/// <summary>Whether a top-level window is minimized or maximized (fullscreen is separate:
+/// <see cref="NativeWindow.IsFullscreen"/>).</summary>
+public enum WindowState
+{
+    Normal = 0,
+    Minimized = 1,
+    Maximized = 2,
+}
+
 /// <summary>
 /// A native window: a top-level window (<see cref="CreateTopLevel"/>) or a child window inside another
 /// (<see cref="CreateChild"/>), for example one that a graphics library draws into through its handle.
@@ -81,6 +90,31 @@ public abstract class NativeWindow : IDisposable
     /// window where it was. Ignored by an attached child window and while fullscreen.
     /// </summary>
     public abstract void SetClientPosition(int x, int y);
+
+    /// <summary>
+    /// Whether a top-level window is minimized or maximized; <see cref="WindowState.Normal"/> for a child window. While
+    /// fullscreen, the state it goes back to. Before <see cref="Show"/>, the state it will show in.
+    /// </summary>
+    public abstract WindowState State { get; }
+
+    /// <summary>
+    /// Minimizes, maximizes or restores a top-level window. On a hidden window (before <see cref="Show"/>, or after
+    /// <see cref="Hide"/>), the state it shows in. Ignored by child windows and while fullscreen.
+    /// </summary>
+    public abstract void SetState(WindowState state);
+
+    /// <summary>
+    /// The smallest client area (pixels) the user can resize a resizable top-level window to: 0 for no minimum. A window
+    /// smaller than that is made larger. Ignored by child windows (a detached one has its own, see <see cref="Detach"/>).
+    /// </summary>
+    public abstract void SetMinClientSize(int width, int height);
+
+    /// <summary>
+    /// Brings the window's top-level window to the front, restoring it if it's minimized, and gives this window the
+    /// keyboard focus. The system can refuse while another application is in front (Windows then flashes the window's
+    /// taskbar button).
+    /// </summary>
+    public abstract void Activate();
 
     public abstract void SetTitle(string title);
 
@@ -160,6 +194,9 @@ public abstract class NativeWindow : IDisposable
     /// pixels; resize it if its content should keep its size.</summary>
     public event Action<double>? ScaleChanged;
 
+    /// <summary>A top-level window was minimized, maximized or restored (by the user or <see cref="SetState"/>).</summary>
+    public event Action<WindowState>? StateChanged;
+
     /// <summary>The user asked to close the window. Return false to keep it open. Without a handler it closes.</summary>
     public event Func<bool>? CloseRequested;
 
@@ -175,6 +212,8 @@ public abstract class NativeWindow : IDisposable
     protected void RaiseResized(int width, int height) => Resized?.Invoke(width, height);
 
     protected void RaiseScaleChanged(double scale) => ScaleChanged?.Invoke(scale);
+
+    protected void RaiseStateChanged(WindowState state) => StateChanged?.Invoke(state);
 
     protected bool RaiseCloseRequested() => CloseRequested?.Invoke() ?? true;
 
