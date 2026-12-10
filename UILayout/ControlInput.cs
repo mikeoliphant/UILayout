@@ -15,19 +15,10 @@ namespace UILayout
         public static float WheelStep { get; set; } = 0.02f;
 
         /// <summary>
-        /// Whether Shift or Ctrl is held (fine adjustment; hosts and plugins use either, so both work). The layout sees
-        /// key events while it has keyboard focus.
+        /// Whether the "Fine" input is held (by default Shift or Ctrl: hosts and plugins use either, so both work). The
+        /// layout sees key events while it has keyboard focus.
         /// </summary>
-        public static bool IsFine
-        {
-            get
-            {
-                InputManager inputManager = Layout.Current.InputManager;
-
-                return inputManager.IsKeyDown(InputKey.LeftShift) || inputManager.IsKeyDown(InputKey.RightShift) ||
-                    inputManager.IsKeyDown(InputKey.LeftControl) || inputManager.IsKeyDown(InputKey.RightControl);
-            }
-        }
+        public static bool IsFine => Layout.Current.InputManager.IsDown("Fine");
 
         /// <summary>
         /// The arrow keys pressed in this update, as notches of the mouse wheel: Up or Right one up, Down or Left one
@@ -39,10 +30,10 @@ namespace UILayout
         {
             int notches = 0;
 
-            if (inputManager.WasPressed("UpArrow") | inputManager.WasPressed("RightArrow"))
+            if (inputManager.WasPressed("NavUp") | inputManager.WasPressed("NavRight"))
                 notches++;
 
-            if (inputManager.WasPressed("DownArrow") | inputManager.WasPressed("LeftArrow"))
+            if (inputManager.WasPressed("NavDown") | inputManager.WasPressed("NavLeft"))
                 notches--;
 
             return notches;

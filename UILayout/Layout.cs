@@ -200,12 +200,40 @@ namespace UILayout
 
             InputManager = new InputManager();
 
-            InputManager.AddMapping("LeftArrow", new KeyMapping(InputKey.Left) { DoRepeat = true });
-            InputManager.AddMapping("RightArrow", new KeyMapping(InputKey.Right) { DoRepeat = true });
-            InputManager.AddMapping("UpArrow", new KeyMapping(InputKey.Up) { DoRepeat = true });
-            InputManager.AddMapping("DownArrow", new KeyMapping(InputKey.Down) { DoRepeat = true });
-            InputManager.AddMapping("Backspace", new KeyMapping(InputKey.Back) { DoRepeat = true });
-            InputManager.AddMapping("Enter", new KeyMapping(InputKey.Enter) { DoRepeat = true });
+            AddDefaultMappings();
+        }
+
+        /// <summary>
+        /// The named inputs UILayout's elements read, named for what they do, with their keyboard defaults. An app
+        /// adds its own mappings to them (a gamepad's buttons to "Confirm", "Cancel" and the "Nav" ones, for example).
+        /// The "Text" ones are a focused text box's editing keys, kept apart so that something mapped to "Confirm"
+        /// doesn't also end editing. Keys a plugin editor would only read now and then don't claim them from its host
+        /// (<see cref="KeyMapping.ClaimsKeys"/>).
+        /// </summary>
+        void AddDefaultMappings()
+        {
+            // Dialogs and lists
+            InputManager.AddMapping("Confirm", new KeyMapping(InputKey.Enter) { DoRepeat = true });
+            InputManager.AddMapping("Cancel", new KeyMapping(InputKey.Escape) { ClaimsKeys = false });
+
+            // Moving a highlight or a value
+            InputManager.AddMapping("NavLeft", new KeyMapping(InputKey.Left) { DoRepeat = true });
+            InputManager.AddMapping("NavRight", new KeyMapping(InputKey.Right) { DoRepeat = true });
+            InputManager.AddMapping("NavUp", new KeyMapping(InputKey.Up) { DoRepeat = true });
+            InputManager.AddMapping("NavDown", new KeyMapping(InputKey.Down) { DoRepeat = true });
+            InputManager.AddMapping("NavPageUp", new KeyMapping(InputKey.PageUp) { DoRepeat = true, ClaimsKeys = false });
+            InputManager.AddMapping("NavPageDown", new KeyMapping(InputKey.PageDown) { DoRepeat = true, ClaimsKeys = false });
+            InputManager.AddMapping("NavFirst", new KeyMapping(InputKey.Home) { ClaimsKeys = false });
+            InputManager.AddMapping("NavLast", new KeyMapping(InputKey.End) { ClaimsKeys = false });
+
+            // Fine adjustment, while held (hosts and plugins use either key)
+            InputManager.AddMapping("Fine", new KeyMapping(InputKey.LeftShift, InputKey.RightShift, InputKey.LeftControl, InputKey.RightControl) { ClaimsKeys = false });
+
+            // A focused text box's editing
+            InputManager.AddMapping("TextLeft", new KeyMapping(InputKey.Left) { DoRepeat = true });
+            InputManager.AddMapping("TextRight", new KeyMapping(InputKey.Right) { DoRepeat = true });
+            InputManager.AddMapping("TextDelete", new KeyMapping(InputKey.Back) { DoRepeat = true });
+            InputManager.AddMapping("TextEnter", new KeyMapping(InputKey.Enter) { DoRepeat = true });
         }
 
         public virtual void Exiting()

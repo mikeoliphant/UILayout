@@ -417,7 +417,7 @@ namespace UILayout
 
                 Blink();
 
-                if (inputManager.WasPressed("LeftArrow"))
+                if (inputManager.WasPressed("TextLeft"))
                 {
                     if (InsertPosition > 0)
                     {
@@ -426,7 +426,7 @@ namespace UILayout
                         UpdateCursor();
                     }
                 }
-                else if (inputManager.WasPressed("RightArrow"))
+                else if (inputManager.WasPressed("TextRight"))
                 {
                     if (InsertPosition < text.Count)
                     {
@@ -435,14 +435,14 @@ namespace UILayout
                         UpdateCursor();
                     }
                 }            
-                else if (inputManager.WasPressed("Backspace"))
+                else if (inputManager.WasPressed("TextDelete"))
                 {
                     if (InsertPosition > 0)
                     {
                         RemoveChar();
                     }
                 }
-                else if (inputManager.WasPressed("Enter"))
+                else if (inputManager.WasPressed("TextEnter"))
                 {
                     // Done editing: focus goes first, so the action can give it to something else (a next field)
                     Layout.Current.SetFocus(null);

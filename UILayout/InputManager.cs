@@ -123,8 +123,9 @@ namespace UILayout
         }
 
         /// <summary>
-        /// Whether any key mapping reads the key. For example a plugin editor tells its host which keys it uses (the
-        /// others can stay host shortcuts). Does not allocate.
+        /// Whether any key mapping that claims its keys (<see cref="KeyMapping.ClaimsKeys"/>) reads the key. For
+        /// example a plugin editor tells its host which keys it uses (the others can stay host shortcuts). Does not
+        /// allocate.
         /// </summary>
         public bool IsKeyMapped(InputKey key)
         {
@@ -132,7 +133,7 @@ namespace UILayout
             {
                 foreach (IInputMapping mapping in mappings)
                 {
-                    if ((mapping is KeyMapping keyMapping) && keyMapping.UsesKey(key))
+                    if ((mapping is KeyMapping keyMapping) && keyMapping.ClaimsKeys && keyMapping.UsesKey(key))
                         return true;
                 }
             }

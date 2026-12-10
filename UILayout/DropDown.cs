@@ -474,7 +474,7 @@ namespace UILayout
             {
                 base.HandleInput(inputManager);
 
-                if (inputManager.WasPressed(InputKey.Escape))
+                if (inputManager.WasPressed("Cancel"))
                 {
                     if (CloseAction != null)
                         CloseAction();
@@ -482,7 +482,7 @@ namespace UILayout
                     return;
                 }
 
-                if (inputManager.WasPressed("Enter"))
+                if (inputManager.WasPressed("Confirm"))
                 {
                     // Nothing is highlighted when the list opened without a selection and the mouse hasn't moved
                     if (highlighted >= 0)
@@ -515,22 +515,22 @@ namespace UILayout
             {
                 int page = Math.Max(1, Shown - 1);
 
-                if (inputManager.WasPressed("UpArrow"))
+                if (inputManager.WasPressed("NavUp"))
                     return highlighted - 1;
 
-                if (inputManager.WasPressed("DownArrow"))
+                if (inputManager.WasPressed("NavDown"))
                     return highlighted + 1;
 
-                if (inputManager.WasPressed(InputKey.PageUp))
+                if (inputManager.WasPressed("NavPageUp"))
                     return highlighted - page;
 
-                if (inputManager.WasPressed(InputKey.PageDown))
+                if (inputManager.WasPressed("NavPageDown"))
                     return highlighted + page;
 
-                if (inputManager.WasPressed(InputKey.Home))
+                if (inputManager.WasPressed("NavFirst"))
                     return 0;
 
-                if (inputManager.WasPressed(InputKey.End))
+                if (inputManager.WasPressed("NavLast"))
                     return owner.items.Count - 1;
 
                 return null;

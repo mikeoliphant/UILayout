@@ -114,6 +114,13 @@ namespace UILayout
     {
         public InputKey Modifier { get; set; }
 
+        /// <summary>
+        /// Whether <see cref="InputManager.IsKeyMapped"/> counts this mapping's keys (default true). False for keys
+        /// read only now and then (Escape to close a list, a modifier for fine adjustment), which a plugin editor
+        /// leaves to its host's shortcuts.
+        /// </summary>
+        public bool ClaimsKeys { get; set; } = true;
+
         InputKey[] keys;
 
         public override bool IsDown(InputManager inputManager)

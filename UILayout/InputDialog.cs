@@ -96,20 +96,20 @@ namespace UILayout
 
         public override void HandleInput(InputManager inputManager)
         {
-            // An element with focus (a text box) has Enter for itself. Asked before its input: a text box gives up the
-            // focus as it takes Enter.
-            bool enterIsDialogs = Layout.Current.FocusedElement == null;
+            // An element with focus (a text box) has its own input ("TextEnter", by default the same key as "Confirm").
+            // Asked before its input: a text box gives up the focus as it takes Enter.
+            bool confirmIsDialogs = Layout.Current.FocusedElement == null;
 
             base.HandleInput(inputManager);
 
-            if (enterIsDialogs && inputManager.WasPressed("Enter"))
+            if (confirmIsDialogs && inputManager.WasPressed("Confirm"))
             {
                 inputStack.DoPrimaryInput();
 
                 return;
             }
 
-            if (inputManager.WasPressed(InputKey.Escape))
+            if (inputManager.WasPressed("Cancel"))
                 inputStack.DoCancelInput();
         }
 
