@@ -20,7 +20,7 @@ internal static unsafe class Win32Api
 
     public const uint WS_OVERLAPPEDWINDOW = 0x00CF0000, WS_THICKFRAME = 0x00040000, WS_MAXIMIZEBOX = 0x00010000,
         WS_CHILD = 0x40000000, WS_POPUP = 0x80000000, WS_VISIBLE = 0x10000000, WS_CLIPCHILDREN = 0x02000000,
-        WS_CLIPSIBLINGS = 0x04000000, WS_CAPTION = 0x00C00000, WS_SYSMENU = 0x00080000;
+        WS_CLIPSIBLINGS = 0x04000000, WS_CAPTION = 0x00C00000, WS_SYSMENU = 0x00080000, WS_MAXIMIZE = 0x01000000;
 
     public const uint CS_VREDRAW = 0x0001, CS_HREDRAW = 0x0002, CS_DBLCLKS = 0x0008, CS_OWNDC = 0x0020;
 
@@ -88,6 +88,14 @@ internal static unsafe class Win32Api
     public struct MONITORINFO { public uint Size; public RECT Monitor, Work; public uint Flags; }
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct WINDOWPLACEMENT
+    {
+        public uint Length, Flags, ShowCmd;
+        public POINT MinPosition, MaxPosition;
+        public RECT NormalPosition;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct PAINTSTRUCT
     {
         public nint Hdc;
@@ -137,6 +145,9 @@ internal static unsafe class Win32Api
     public static extern int SetWindowPos(nint hwnd, nint insertAfter, int x, int y, int cx, int cy, uint flags);
     [DllImport(User32)] public static extern int ShowWindow(nint hwnd, int cmd);
     [DllImport(User32)] public static extern int IsZoomed(nint hwnd);
+    [DllImport(User32)] public static extern int IsIconic(nint hwnd);
+    [DllImport(User32)] public static extern int IsWindowVisible(nint hwnd);
+    [DllImport(User32)] public static extern int GetWindowPlacement(nint hwnd, WINDOWPLACEMENT* placement);
     [DllImport(User32)] public static extern int SetWindowTextW(nint hwnd, char* text);
     [DllImport(User32)] public static extern int GetClientRect(nint hwnd, RECT* rect);
     [DllImport(User32)] public static extern int AdjustWindowRectExForDpi(RECT* rect, uint style, int menu, uint exStyle, uint dpi);
@@ -150,7 +161,8 @@ internal static unsafe class Win32Api
     [DllImport(User32)] public static extern nint GetCapture();
     [DllImport(User32)] public static extern int TrackMouseEvent(TRACKMOUSEEVENT* tme);
     [DllImport(User32)] public static extern int ScreenToClient(nint hwnd, POINT* point);
-    [DllImport(User32)] public static extern int ClientToScreen(nint hwnd, POINT* point);    [DllImport(User32)] public static extern int GetCursorPos(POINT* point);
+    [DllImport(User32)] public static extern int ClientToScreen(nint hwnd, POINT* point);
+    [DllImport(User32)] public static extern int GetCursorPos(POINT* point);
     [DllImport(User32)] public static extern nint WindowFromPoint(POINT point);
     [DllImport(User32)] public static extern nint SetCursor(nint cursor);
     [DllImport(User32)] public static extern nint LoadCursorW(nint instance, nint name);
@@ -164,6 +176,7 @@ internal static unsafe class Win32Api
     [DllImport(User32)] public static extern nint SetWindowLongPtrW(nint hwnd, int index, nint value);
     [DllImport(User32)] public static extern nint SetParent(nint child, nint parent);
     [DllImport(User32)] public static extern nint MonitorFromWindow(nint hwnd, uint flags);
+    [DllImport(User32)] public static extern nint MonitorFromRect(RECT* rect, uint flags);
     [DllImport(User32)] public static extern int GetMonitorInfoW(nint monitor, MONITORINFO* info);
     [DllImport(User32)] public static extern int GetSystemMetrics(int index);
     [DllImport(User32)] public static extern int SetForegroundWindow(nint hwnd);

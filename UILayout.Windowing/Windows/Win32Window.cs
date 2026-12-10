@@ -67,7 +67,7 @@ internal unsafe class Win32Window : NativeWindow
         self = GCHandle.Alloc(this);
     }
 
-    public static Win32Window Create(string title, int width, int height, bool resizable)
+    public static Win32Window Create(string title, int width, int height, bool resizable, NativeWindow? owner)
     {
         RegisterClasses();
 
@@ -77,11 +77,15 @@ internal unsafe class Win32Window : NativeWindow
         RECT frame = new() { Right = width, Bottom = height };
         AdjustWindowRectExForDpi(&frame, style, 0, 0, GetDpiForSystem());
 
+        // The owner's top-level window (a top-level window's "parent" is its owner). Windows destroys owned windows
+        // with their owner.
+        nint ownerHwnd = (owner != null) ? GetAncestor(owner.Handle, GA_ROOT) : 0;
+
         var window = new Win32Window(isChild: false);
         fixed (char* cls = TopLevelClass, text = title)
         {
             window.hwnd = CreateWindowExW(0, cls, text, style, CW_USEDEFAULT, CW_USEDEFAULT, frame.Right - frame.Left,
-                frame.Bottom - frame.Top, 0, 0, GetModuleHandleW(null), GCHandle.ToIntPtr(window.self));
+                frame.Bottom - frame.Top, ownerHwnd, 0, GetModuleHandleW(null), GCHandle.ToIntPtr(window.self));
         }
         window.CheckCreated();
         window.SetClientSize(width, height); // for the DPI of the monitor it opened on
@@ -234,6 +238,125 @@ internal unsafe class Win32Window : NativeWindow
 
     public override void SetPosition(int x, int y) =>
         SetWindowPos(hwnd, 0, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+
+    public override (int X, int Y) ClientPosition
+    {
+        get
+        {
+            bool ownWindow = !isChild || detached;
+
+            // Where it goes back to: the frame it had, with the client area where that style puts it (unless it was
+            // maximized: then its place when restored, below)
+            if (ownWindow && fullscreen && (((uint)windowedStyle & WS_MAXIMIZE) == 0))
+                return ClientOrigin(windowedRect, (uint)windowedStyle);
+
+            if (ownWindow && (fullscreen || (IsIconic(hwnd) != 0) || (IsZoomed(hwnd) != 0)))
+            {
+                WINDOWPLACEMENT placement = new() { Length = (uint)sizeof(WINDOWPLACEMENT) };
+
+                if (GetWindowPlacement(hwnd, &placement) != 0)
+                {
+                    RECT normal = placement.NormalPosition;
+
+                    // In workspace coordinates: from the top left of its monitor's work area, not of the monitor
+                    MONITORINFO monitor = new() { Size = (uint)sizeof(MONITORINFO) };
+
+                    if (GetMonitorInfoW(MonitorFromRect(&normal, MONITOR_DEFAULTTONEAREST), &monitor) != 0)
+                    {
+                        int dx = monitor.Work.Left - monitor.Monitor.Left;
+                        int dy = monitor.Work.Top - monitor.Monitor.Top;
+
+                        normal = new RECT { Left = normal.Left + dx, Top = normal.Top + dy, Right = normal.Right + dx, Bottom = normal.Bottom + dy };
+                    }
+
+                    return ClientOrigin(normal, fullscreen ? (uint)windowedStyle : (uint)GetWindowLongPtrW(hwnd, GWL_STYLE));
+                }
+            }
+
+            POINT origin = default;
+            ClientToScreen(hwnd, &origin);
+
+            return (origin.X, origin.Y);
+        }
+    }
+
+    // Where the client area's top left is in a window of the given style and frame (as GetWindowRect has it)
+    (int X, int Y) ClientOrigin(RECT frame, uint style)
+    {
+        RECT borders = default;
+        AdjustWindowRectExForDpi(&borders, style, 0, 0, GetDpiForWindow(hwnd));
+
+        return (frame.Left - borders.Left, frame.Top - borders.Top);
+    }
+
+    public override void SetClientPosition(int x, int y)
+    {
+        if ((isChild && !detached) || fullscreen)
+            return;
+
+        // Twice for a window minimized from maximized: it's restored maximized first
+        for (int i = 0; (i < 2) && ((IsIconic(hwnd) != 0) || (IsZoomed(hwnd) != 0)); i++)
+            ShowWindow(hwnd, SW_RESTORE);
+
+        // Twice: on a monitor with another DPI the frame changes (WM_DPICHANGED), and the client area moves in it
+        MoveClientTo(x, y);
+        MoveClientTo(x, y);
+
+        // Then the frame as drawn onto that monitor's work area
+        RECT window;
+        GetWindowRect(hwnd, &window);
+
+        DrawnFrame(out RECT visible);
+
+        RECT target = visible;
+        MoveOntoWorkArea(hwnd, ref target);
+
+        if ((target.Left != visible.Left) || (target.Top != visible.Top))
+        {
+            SetWindowPos(hwnd, 0, window.Left + target.Left - visible.Left, window.Top + target.Top - visible.Top, 0, 0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+
+    // The frame as drawn (VisibleFrame). DWM has none for a hidden window (it gives the window's rectangle): then the
+    // rectangle without its invisible resize borders, as Windows 10 and 11 draw them: all of the left, right and
+    // bottom borders but one pixel, none of the top.
+    void DrawnFrame(out RECT frame)
+    {
+        if (IsWindowVisible(hwnd) != 0)
+        {
+            VisibleFrame(hwnd, out frame);
+
+            return;
+        }
+
+        RECT window, borders = default;
+        GetWindowRect(hwnd, &window);
+        AdjustWindowRectExForDpi(&borders, (uint)GetWindowLongPtrW(hwnd, GWL_STYLE), 0, 0, GetDpiForWindow(hwnd));
+
+        frame = new RECT
+        {
+            Left = window.Left + Math.Max(-borders.Left - 1, 0),
+            Top = window.Top,
+            Right = window.Right - Math.Max(borders.Right - 1, 0),
+            Bottom = window.Bottom - Math.Max(borders.Bottom - 1, 0),
+        };
+    }
+
+    void MoveClientTo(int x, int y)
+    {
+        POINT origin = default;
+        ClientToScreen(hwnd, &origin);
+
+        if ((origin.X == x) && (origin.Y == y))
+            return;
+
+        RECT window;
+        GetWindowRect(hwnd, &window);
+
+        SetWindowPos(hwnd, 0, window.Left + x - origin.X, window.Top + y - origin.Y, 0, 0,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
 
     public override void SetTitle(string title)
     {

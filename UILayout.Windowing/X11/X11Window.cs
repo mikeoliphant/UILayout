@@ -19,7 +19,9 @@ namespace UILayout.Windowing;
 ///   from XRandR (libXrandr, loaded if it's there); without it, the whole screen, which spans every monitor. A top-level
 ///   window asks the window manager.
 /// - Detaching moves a child window to the root as a window of its own, transient for its former top-level window,
-///   with its client area where it's asked to be (StaticGravity); it's withdrawn (ICCCM) before it goes back.
+///   with its client area where it's asked to be (StaticGravity); it's withdrawn (ICCCM) before it goes back. A
+///   top-level window placed with SetClientPosition gets the same hints. An owned top-level window is transient for its
+///   owner, and destroyed with it (as on Windows).
 /// - The display scale is the desktop's: X11 has no standard one, so it's the toolkits' convention, Xft.dpi in the
 ///   X resources (RESOURCE_MANAGER on the root window; KDE and GNOME set it, 96 x the scale) divided by 96, else
 ///   GDK_SCALE, else 1. One scale for every window and monitor; when the resources change (the user changes the
@@ -227,9 +229,16 @@ internal unsafe class X11Window : NativeWindow
     int placedX, placedY;
     int detachedMinWidth, detachedMinHeight;
 
+    // A top-level window: the window that owns it (transient for), and whether it was placed (SetClientPosition, at
+    // placedX, placedY) or is left to the window manager. Where it was before going fullscreen.
+    nuint owner;
+    bool destroyedWithOwner;
+    bool positioned;
+    int windowedX, windowedY;
+
     X11Window(bool isChild) => this.isChild = isChild;
 
-    public static X11Window Create(string title, int width, int height, bool resizable)
+    public static X11Window Create(string title, int width, int height, bool resizable, NativeWindow? owner)
     {
         nint d = Display;
         var w = new X11Window(isChild: false) { resizable = resizable, lastWidth = width, lastHeight = height };
@@ -244,7 +253,51 @@ internal unsafe class X11Window : NativeWindow
         w.SetSizeHints(width, height);
         w.SetTitle(title);
         w.SetIcon();
+
+        w.owner = (owner as X11Window)?.TopLevel() ?? 0;
+
+        if (w.owner != 0)
+            XSetTransientForHint(d, w.window, w.owner);
+
         return w;
+    }
+
+    // The window of its own this window is in: itself for a top-level or detached window, else the nearest such
+    // ancestor of ours (0 if none, as for an editor in another application's window).
+    nuint TopLevel()
+    {
+        if (!isChild || detached)
+            return window;
+
+        for (nuint w = window; w != 0;)
+        {
+            w = Parent(w);
+
+            if ((w == 0) || (w == root))
+                break;
+
+            if (windows.TryGetValue(w, out X11Window? ancestor) && (!ancestor.isChild || ancestor.detached))
+                return w;
+        }
+
+        return 0;
+    }
+
+    // Windows owned by a window that is going are destroyed with it, as Windows does (their DestroyNotify raises Closed).
+    static void DestroyOwned(nuint ownerWindow)
+    {
+        foreach (X11Window w in windows.Values.ToArray())
+        {
+            if ((w.owner != ownerWindow) || (w.window == 0))
+                continue;
+
+            w.owner = 0;
+            w.destroyedWithOwner = true;
+
+            XDestroyWindow(display, w.window);
+        }
+
+        XFlush(display);
     }
 
     public override NativeWindow CreateChild(int x, int y, int width, int height)
@@ -263,31 +316,41 @@ internal unsafe class X11Window : NativeWindow
         return child;
     }
 
-    // A window that isn't resizable gets the same minimum and maximum size. A detached one gets its minimum, with its
-    // client area where it was placed (StaticGravity: the window manager puts the frame around it).
+    // A window that isn't resizable gets the same minimum and maximum size. A detached one gets its minimum. A detached
+    // or placed one has its client area where it was placed (StaticGravity: the window manager puts the frame around it).
     void SetSizeHints(int width, int height)
     {
+        if (isChild && !detached)
+            return;
+
+        XSizeHints hints = new();
+
         if (detached)
         {
-            XSizeHints detachedHints = new()
-            {
-                Flags = USPosition | PPosition | PMinSize | PWinGravity,
-                X = placedX, Y = placedY,
-                MinWidth = detachedMinWidth, MinHeight = detachedMinHeight,
-                WinGravity = StaticGravity,
-            };
-            XSetWMNormalHints(display, window, &detachedHints);
-
-            return;
+            hints.Flags = PMinSize;
+            hints.MinWidth = detachedMinWidth;
+            hints.MinHeight = detachedMinHeight;
+        }
+        else if (!resizable)
+        {
+            hints.Flags = PMinSize | PMaxSize;
+            hints.MinWidth = hints.MaxWidth = width;
+            hints.MinHeight = hints.MaxHeight = height;
         }
 
-        if (isChild || resizable) return;
-        XSizeHints hints = new() { Flags = PMinSize | PMaxSize, MinWidth = width, MinHeight = height, MaxWidth = width, MaxHeight = height };
+        if (detached || positioned)
+        {
+            hints.Flags |= USPosition | PPosition | PWinGravity;
+            hints.X = placedX;
+            hints.Y = placedY;
+            hints.WinGravity = StaticGravity;
+        }
+
         XSetWMNormalHints(display, window, &hints);
     }
 
-    // A resizable window's hints are cleared (no minimum or maximum); one that stops being resizable is unmaximized
-    // (_NET_WM_STATE, which the window manager applies) and fixed at its size.
+    // A resizable window loses its minimum and maximum; one that stops being resizable is unmaximized and fixed at its
+    // size.
     public override void SetResizable(bool value)
     {
         if (isChild || (value == resizable))
@@ -295,15 +358,16 @@ internal unsafe class X11Window : NativeWindow
 
         resizable = value;
 
-        if (resizable)
-        {
-            XSizeHints hints = new() { Flags = 0 };
-            XSetWMNormalHints(display, window, &hints);
-            XFlush(display);
+        if (!resizable)
+            Unmaximize();
 
-            return;
-        }
+        SetSizeHints(ClientWidth, ClientHeight);
+        XFlush(display);
+    }
 
+    // _NET_WM_STATE, which the window manager applies
+    void Unmaximize()
+    {
         XEvent e = default;
         e.Type = ClientMessage;
         e.Window = window;
@@ -314,9 +378,6 @@ internal unsafe class X11Window : NativeWindow
         e.Data2 = (nint)netWmStateMaximizedHorz;
         e.Data3 = 1; // from an application
         XSendEvent(display, root, 0, SubstructureRedirectMask | SubstructureNotifyMask, &e);
-
-        SetSizeHints(ClientWidth, ClientHeight);
-        XFlush(display);
     }
 
     // ---- NativeWindow ------------------------------------------------------------------------------------------
@@ -353,6 +414,55 @@ internal unsafe class X11Window : NativeWindow
     public override void SetPosition(int x, int y)
     {
         XMoveWindow(display, window, x, y);
+        XFlush(display);
+    }
+
+    public override (int X, int Y) ClientPosition
+    {
+        get
+        {
+            if (!isChild && fullscreen)
+                return (windowedX, windowedY);
+
+            RootPosition(window, out int x, out int y);
+
+            return (x, y);
+        }
+    }
+
+    public override void SetClientPosition(int x, int y)
+    {
+        if ((isChild && !detached) || fullscreen)
+            return;
+
+        int width = ClientWidth, height = ClientHeight;
+
+        // A window that isn't framed yet (hidden) is assumed to get a frame like its owner's
+        var frame = FrameInsetsOf(window);
+
+        if ((frame == (0, 0, 0, 0)) && (owner != 0))
+            frame = FrameInsetsOf(owner);
+
+        // Onto the work area there, with the frame: the right and bottom edges first, so the left and top edges stay on it
+        var area = WorkAreaAt(x - frame.Left, y - frame.Top, frame.Left + width + frame.Right, frame.Top + height + frame.Bottom);
+
+        int left = Math.Min(x, area.X + area.Width - frame.Right - width);
+        int top = Math.Min(y, area.Y + area.Height - frame.Bottom - height);
+
+        placedX = Math.Max(left, area.X + frame.Left);
+        placedY = Math.Max(top, area.Y + frame.Top);
+
+        if (!detached)
+        {
+            positioned = true;
+
+            Unmaximize();
+        }
+
+        // The client area there, the frame around it (StaticGravity), now and when it's shown
+        SetSizeHints(width, height);
+
+        XMoveWindow(display, window, placedX, placedY);
         XFlush(display);
     }
 
@@ -552,22 +662,29 @@ internal unsafe class X11Window : NativeWindow
     {
         get
         {
-            MonitorOf(window, ClientWidth, ClientHeight, out int monitorX, out int monitorY, out int monitorWidth,
-                out int monitorHeight);
+            RootPosition(window, out int x, out int y);
 
-            ManagerWorkArea(out int areaX, out int areaY, out int areaWidth, out int areaHeight);
-
-            // The monitor, less what the window manager keeps for panels (if they overlap at all)
-            int left = Math.Max(monitorX, areaX);
-            int top = Math.Max(monitorY, areaY);
-            int right = Math.Min(monitorX + monitorWidth, areaX + areaWidth);
-            int bottom = Math.Min(monitorY + monitorHeight, areaY + areaHeight);
-
-            if ((right <= left) || (bottom <= top))
-                return (monitorX, monitorY, monitorWidth, monitorHeight);
-
-            return (left, top, right - left, bottom - top);
+            return WorkAreaAt(x, y, ClientWidth, ClientHeight);
         }
+    }
+
+    // The work area of the monitor a rectangle on the root is mostly on (as WorkArea)
+    static (int X, int Y, int Width, int Height) WorkAreaAt(int x, int y, int width, int height)
+    {
+        MonitorAt(x, y, width, height, out int monitorX, out int monitorY, out int monitorWidth, out int monitorHeight);
+
+        ManagerWorkArea(out int areaX, out int areaY, out int areaWidth, out int areaHeight);
+
+        // The monitor, less what the window manager keeps for panels (if they overlap at all)
+        int left = Math.Max(monitorX, areaX);
+        int top = Math.Max(monitorY, areaY);
+        int right = Math.Min(monitorX + monitorWidth, areaX + areaWidth);
+        int bottom = Math.Min(monitorY + monitorHeight, areaY + areaHeight);
+
+        if ((right <= left) || (bottom <= top))
+            return (monitorX, monitorY, monitorWidth, monitorHeight);
+
+        return (left, top, right - left, bottom - top);
     }
 
     public override (int Left, int Top, int Right, int Bottom) FrameInsets =>
@@ -634,12 +751,19 @@ internal unsafe class X11Window : NativeWindow
     // The monitor a window is mostly on (XRandR), or the whole screen: the nearest monitor when it's on none.
     static void MonitorOf(nuint w, int width, int height, out int x, out int y, out int monitorWidth, out int monitorHeight)
     {
+        RootPosition(w, out int left, out int top);
+
+        MonitorAt(left, top, width, height, out x, out y, out monitorWidth, out monitorHeight);
+    }
+
+    // The monitor a rectangle on the root is mostly on, as MonitorOf.
+    static void MonitorAt(int left, int top, int width, int height, out int x, out int y, out int monitorWidth,
+        out int monitorHeight)
+    {
         (x, y, monitorWidth, monitorHeight) = (0, 0, XDisplayWidth(display, screen), XDisplayHeight(display, screen));
 
         var monitors = GetMonitors(display, root);
         if (monitors.Length == 0) return;
-
-        RootPosition(w, out int left, out int top);
 
         long best = long.MinValue;
         foreach (var m in monitors)
@@ -752,6 +876,10 @@ internal unsafe class X11Window : NativeWindow
     // _NET_WM_STATE_FULLSCREEN, which the window manager applies.
     bool SetTopLevelFullscreen(bool fullscreen)
     {
+        // Where it goes back to (ClientPosition)
+        if (fullscreen)
+            RootPosition(window, out windowedX, out windowedY);
+
         XEvent e = default;
         e.Type = ClientMessage;
         e.Window = window;
@@ -777,7 +905,12 @@ internal unsafe class X11Window : NativeWindow
         if (fullscreen) SetFullscreen(false);
         if (blankCursor != 0) XFreeCursor(display, blankCursor);
         windows.Remove(window);
-        XDestroyWindow(display, window);
+        DestroyOwned(window);
+
+        // Its owner's going may have destroyed it already (its DestroyNotify not read yet)
+        if (!destroyedWithOwner)
+            XDestroyWindow(display, window);
+
         XFlush(display);
         window = 0;
     }
@@ -961,6 +1094,7 @@ internal unsafe class X11Window : NativeWindow
 
             case DestroyNotify:
                 windows.Remove(window);
+                DestroyOwned(window);
                 window = 0;
                 RaiseClosed();
                 break;

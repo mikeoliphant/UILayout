@@ -23,10 +23,19 @@ public abstract class NativeWindow : IDisposable
     /// Creates a top-level window with a client area of the given size, hidden until <see cref="Show"/>. A window
     /// that isn't <paramref name="resizable"/> can't be resized by the user (its size can still be set).
     /// </summary>
-    public static NativeWindow CreateTopLevel(string title, int width, int height, bool resizable)
+    public static NativeWindow CreateTopLevel(string title, int width, int height, bool resizable) =>
+        CreateTopLevel(title, width, height, resizable, null);
+
+    /// <summary>
+    /// Creates a top-level window as <see cref="CreateTopLevel(string, int, int, bool)"/> does, owned by
+    /// <paramref name="owner"/>'s top-level window (none if null): it stays above its owner, minimizes with it, and is
+    /// closed with it (raising <see cref="Closed"/>, not <see cref="CloseRequested"/>). It usually has no taskbar entry of
+    /// its own. On X11 it's transient for the owner.
+    /// </summary>
+    public static NativeWindow CreateTopLevel(string title, int width, int height, bool resizable, NativeWindow? owner)
     {
-        if (OperatingSystem.IsWindows()) return Win32Window.Create(title, width, height, resizable);
-        if (OperatingSystem.IsLinux()) return X11Window.Create(title, width, height, resizable);
+        if (OperatingSystem.IsWindows()) return Win32Window.Create(title, width, height, resizable, owner);
+        if (OperatingSystem.IsLinux()) return X11Window.Create(title, width, height, resizable, owner);
         throw new PlatformNotSupportedException("UILayout.Windowing supports Windows and Linux (X11)");
     }
 
@@ -57,6 +66,21 @@ public abstract class NativeWindow : IDisposable
 
     /// <summary>Moves the window: within its parent's client area for a child window, on the screen otherwise.</summary>
     public abstract void SetPosition(int x, int y);
+
+    /// <summary>
+    /// Where the client area's top left is on the screen (pixels), to save a window's place and restore it with
+    /// <see cref="SetClientPosition"/>. For a top-level window that is fullscreen, where it goes back to; on Windows
+    /// also for a minimized or maximized one (on X11 a maximized window's is where it is now).
+    /// </summary>
+    public abstract (int X, int Y) ClientPosition { get; }
+
+    /// <summary>
+    /// Moves a top-level or detached window so that its client area's top left is at (x, y) on the screen, then onto the
+    /// work area of the monitor it's on there (the nearest one if none, see <see cref="WorkArea"/>) if it doesn't fit.
+    /// A maximized window is restored first, and on Windows a minimized one. Works before <see cref="Show"/>, to open a
+    /// window where it was. Ignored by an attached child window and while fullscreen.
+    /// </summary>
+    public abstract void SetClientPosition(int x, int y);
 
     public abstract void SetTitle(string title);
 
