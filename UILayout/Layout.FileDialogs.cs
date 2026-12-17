@@ -142,6 +142,10 @@ namespace UILayout
 
         public static string SelectFile(string initialPath, string patternName, string patternWildcard)
         {
+            // Without a trailing slash, zenity takes the folder's name as a file's and starts in the folder above
+            if (System.IO.Directory.Exists(initialPath))
+                initialPath = initialPath.TrimEnd('/') + "/";
+
             List<string> zenity = ["--file-selection"];
             List<string> kdialog = ["--getopenfilename", string.IsNullOrEmpty(initialPath) ? "." : initialPath];
 
