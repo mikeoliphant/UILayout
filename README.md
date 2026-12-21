@@ -97,7 +97,7 @@ image sheets at each density when the app builds:
   <ImageSheetIncludeReferences>true</ImageSheetIncludeReferences>
 </PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="UILayout.ImageSheetProcessor" Version="0.1.1" PrivateAssets="all" />
+  <PackageReference Include="UILayout.ImageSheetProcessor" Version="0.1.2" PrivateAssets="all" />
   <ImageSource Include="Images\*.svg" ForceWhite="true" />
 </ItemGroup>
 ```

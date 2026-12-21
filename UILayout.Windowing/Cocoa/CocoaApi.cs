@@ -165,6 +165,7 @@ internal static unsafe class CocoaApi
 
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern nint msgSend(nint self, nint sel);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern nint msgSend(nint self, nint sel, nint a);
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern nint msgSend(nint self, nint sel, double a);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern nint msgSend(nint self, nint sel, nint a, nint b);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern nint msgSend(nint self, nint sel, nint a, nint b, nint c);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern nint msgSend(nint self, nint sel, nuint a, nint b, nint c, byte d);
@@ -202,6 +203,9 @@ internal static unsafe class CocoaApi
     public static nint Send(nint self, string sel, nint a, nint b, nint c) => msgSend(self, Sel(sel), a, b, c);
     public static nint SendNextEvent(nint app, nuint mask, nint until, nint mode, bool dequeue) =>
         msgSend(app, Sel("nextEventMatchingMask:untilDate:inMode:dequeue:"), mask, until, mode, dequeue ? (byte)1 : (byte)0);
+
+    /// <summary>An NSDate so many seconds from now (autoreleased).</summary>
+    public static nint DateIn(double seconds) => msgSend(Class("NSDate"), Sel("dateWithTimeIntervalSinceNow:"), seconds);
 
     public static bool SendBool(nint self, string sel) => msgSendBool(self, Sel(sel)) != 0;
     public static bool SendBool(nint self, string sel, nint a) => msgSendBool(self, Sel(sel), a) != 0;

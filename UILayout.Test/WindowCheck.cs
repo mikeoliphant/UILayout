@@ -204,7 +204,8 @@ namespace UILayout.Test
                 activity.Dispose();
             }
 
-            Check(count > 30, "timers run");
+            // Only that they run: GitHub's Macs take 30 ms for a plain wait of 10
+            Check(count > 10, "timers run");
 
             Screenshot("start");
 

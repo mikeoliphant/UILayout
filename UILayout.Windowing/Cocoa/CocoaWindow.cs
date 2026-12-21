@@ -829,9 +829,9 @@ internal unsafe class CocoaWindow : NativeWindow
     // ---- the loop --------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// WindowLoop.Run on macOS: the application's events. WindowLoop's timers run from one run loop timer, set to when the
-    /// next one is due, in the run loop's common modes: they go on while the system runs a loop of its own (resizing a
-    /// window, an open menu).
+    /// WindowLoop.Run on macOS: the application's events, waiting for them until WindowLoop's next timer is due. A run
+    /// loop timer in the common modes, set to the same time, keeps those timers going while the system runs a loop of its
+    /// own (resizing a window, an open menu). It isn't enough by itself: it was seen to come later than the wait ends.
     /// </summary>
     internal static void RunLoop()
     {
@@ -844,7 +844,6 @@ internal unsafe class CocoaWindow : NativeWindow
 
         nint mode = Send(String("kCFRunLoopDefaultMode"), "copy"); // NSDefaultRunLoopMode
         nint distantPast = Send(Send(Class("NSDate"), "distantPast"), "retain");
-        nint distantFuture = Send(Send(Class("NSDate"), "distantFuture"), "retain");
 
         loopTimer = CFRunLoopTimerCreate(0, CFAbsoluteTimeGetCurrent() + Never, Never, 0, 0, &TimerFired, 0);
         CFRunLoopAddTimer(CFRunLoopGetCurrent(), loopTimer, CommonModes);
@@ -863,9 +862,9 @@ internal unsafe class CocoaWindow : NativeWindow
             {
                 using var pool = new AutoreleasePool();
 
-                SetLoopTimer();
+                double wait = SetLoopTimer();
 
-                nint next = SendNextEvent(app, EventMaskAny, distantFuture, mode, dequeue: true);
+                nint next = SendNextEvent(app, EventMaskAny, DateIn(wait), mode, dequeue: true);
 
                 while (next != 0)
                 {
@@ -876,7 +875,6 @@ internal unsafe class CocoaWindow : NativeWindow
                     next = SendNextEvent(app, EventMaskAny, distantPast, mode, dequeue: true);
                 }
 
-                // While events keep coming, the run loop doesn't get to its timers
                 if (!WindowLoop.Quitting) RunTimers();
             }
         }
@@ -890,21 +888,21 @@ internal unsafe class CocoaWindow : NativeWindow
 
             Send(mode, "release");
             Send(distantPast, "release");
-            Send(distantFuture, "release");
         }
     }
 
     // Seconds: as good as never
     const double Never = 1e9;
 
-    static void SetLoopTimer()
+    // Sets it to the next timer's time, and returns the seconds until then
+    static double SetLoopTimer()
     {
-        if (loopTimer == 0) return;
-
         // Timers that can't run now (RunTimers) are looked at again a little later, not at once
         double wait = Math.Clamp(WindowLoop.SecondsUntilNextTimer, runningTimers ? 0.05 : 0, Never);
 
-        CFRunLoopTimerSetNextFireDate(loopTimer, CFAbsoluteTimeGetCurrent() + wait);
+        if (loopTimer != 0) CFRunLoopTimerSetNextFireDate(loopTimer, CFAbsoluteTimeGetCurrent() + wait);
+
+        return wait;
     }
 
     // Not inside of a timer that is still running: a file dialog opened from one runs a loop of its own
