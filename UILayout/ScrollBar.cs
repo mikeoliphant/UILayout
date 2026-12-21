@@ -69,11 +69,14 @@ namespace UILayout
 
     /// <summary>
     /// A vertical scroll bar: the theme's scroll thumb, as long as the part of the list that's in view, at where it is.
-    /// Drag the thumb, or press above or below it to scroll by a page. The thumb takes the accent color when the
+    /// It gets no shorter than <see cref="MinThumbLength"/>, however long the list. Drag the thumb, or press above or below it to scroll by a page. The thumb takes the accent color when the
     /// mouse is over it and while it's dragged.
     /// </summary>
     public class VerticalScrollBar : UIElementWrapper
     {
+        /// <summary>The shortest the thumb gets, in layout units: long enough to grab.</summary>
+        public const float MinThumbLength = 16;
+
         public IScrollable Scrollable { get; set; }
 
         float visiblePercent = 1.0f;
@@ -141,7 +144,8 @@ namespace UILayout
 
         public override void UpdateContentLayout()
         {
-            if (visiblePercent >= 1.0f)
+            // All of it in view (also when there's nothing, or no size yet)
+            if (!(visiblePercent < 1.0f))
             {
                 bar.DesiredHeight = ContentBounds.Height;
 
@@ -149,9 +153,12 @@ namespace UILayout
             }
             else
             {
-                bar.DesiredHeight = visiblePercent * ContentBounds.Height;
+                bar.DesiredHeight = Math.Min(Math.Max(visiblePercent * ContentBounds.Height, MinThumbLength), ContentBounds.Height);
 
-                bar.Margin = new LayoutPadding(0, (int)(ContentBounds.Height * scrollPercent));
+                // scrollPercent goes from 0 to what's out of view (1 - visiblePercent), the thumb from end to end
+                float room = ContentBounds.Height - bar.DesiredHeight;
+
+                bar.Margin = new LayoutPadding(0, (int)(room * Math.Clamp(scrollPercent / (1.0f - visiblePercent), 0, 1)));
             }
 
             base.UpdateContentLayout();
@@ -201,7 +208,8 @@ namespace UILayout
                             yOffset = ContentBounds.Bottom - bar.DesiredHeight;
                         }
 
-                        float percent = (yOffset - ContentBounds.Top) / ContentBounds.Height;
+                        float room = ContentBounds.Height - bar.DesiredHeight;
+                        float percent = (room > 0) ? (((yOffset - ContentBounds.Top) / room) * (1.0f - visiblePercent)) : 0;
 
                         // The list scrolls there, and sets the bar to where it got (when it moved); with nothing to
                         // scroll, the bar just follows

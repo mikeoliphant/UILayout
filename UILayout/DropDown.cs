@@ -289,8 +289,8 @@ namespace UILayout
         /// <summary>
         /// The open list: an <see cref="Frame"/> with the accent border, holding a row per visible item. The
         /// highlighted item's row has the active background; the chosen item's text is in the accent color. Scrolls
-        /// with the mouse wheel, or dragged up and down (a touch screen), when there are more items than it shows, with
-        /// the theme's scroll thumb at the right showing where.
+        /// with the mouse wheel, its scroll bar at the right, or dragged up and down (a touch screen), when there are more
+        /// items than it shows.
         /// </summary>
         /// <remarks>
         /// The highlight starts on the chosen item and follows the mouse when it moves over a row. Keys: Up and Down
@@ -298,14 +298,20 @@ namespace UILayout
         /// the highlighted item; Escape closes the list. Escape and the Page, Home and End keys are read directly,
         /// without key mappings, so a plugin editor doesn't claim them from its host while no list is open.
         /// </remarks>
-        class DropDownList : Frame, IPopup
+        class DropDownList : Frame, IPopup, IScrollable
         {
             const float RowPadY = 4;
-            const float ThumbWidth = 6;
+
+            // The scroll bar's thumb, and the room around it, where it can be pressed too
+            const float ThumbWidth = 8;
+            const float ThumbPadLeft = 4;
+            const float ThumbPadRight = 2;
+            const float ScrollBarWidth = ThumbPadLeft + ThumbWidth + ThumbPadRight;
 
             DropDown<T> owner;
             List<Row> rows = new List<Row>();
-            NinePatchWrapper thumb;
+            VerticalStack rowStack;
+            VerticalScrollBar scrollBar;
             Dock content;
             float rowHeight;
             int top;
@@ -326,28 +332,28 @@ namespace UILayout
 
                 rowHeight = owner.Font.TextHeight + (2 * RowPadY);
 
-                VerticalStack stack = new VerticalStack { HorizontalAlignment = EHorizontalAlignment.Stretch };
+                rowStack = new VerticalStack { HorizontalAlignment = EHorizontalAlignment.Stretch };
 
                 for (int i = 0; i < Shown; i++)
                 {
                     Row row = new Row(this, i, owner.Font) { DesiredHeight = rowHeight };
 
                     rows.Add(row);
-                    stack.Children.Add(row);
+                    rowStack.Children.Add(row);
                 }
 
-                thumb = new NinePatchWrapper(theme.ScrollThumb)
+                scrollBar = new VerticalScrollBar
                 {
                     HorizontalAlignment = EHorizontalAlignment.Right,
-                    VerticalAlignment = EVerticalAlignment.Top,
+                    VerticalAlignment = EVerticalAlignment.Stretch,
                     DesiredWidth = ThumbWidth,
-                    Color = theme.Border,
-                    Visible = owner.items.Count > Shown
+                    Padding = new LayoutPadding(ThumbPadLeft, 0, ThumbPadRight, 0),
+                    Scrollable = this
                 };
 
                 content = new Dock();
-                content.Children.Add(stack);
-                content.Children.Add(thumb);
+                content.Children.Add(rowStack);
+                content.Children.Add(scrollBar);
 
                 Content = content;
             }
@@ -373,6 +379,13 @@ namespace UILayout
             /// <summary>Brings it up to date for an opening: its width, the chosen item in view.</summary>
             public void Prepare()
             {
+                // The rows end where the scroll bar starts
+                bool scrolls = owner.items.Count > Shown;
+                float scrollBarWidth = scrolls ? ScrollBarWidth : 0;
+
+                scrollBar.Visible = scrolls;
+                rowStack.Margin = new LayoutPadding(0, 0, scrollBarWidth, 0);
+
                 // As wide as the widest item, but no wider than the room from the drop-down's left edge to the layout's
                 // right edge, so it's always below the drop-down, lined up with it (items that don't fit are cut short
                 // with "..."). The popup makes it at least as wide as the drop-down.
@@ -382,7 +395,7 @@ namespace UILayout
                 {
                     owner.Font.MeasureString(item.Text, out float textWidth, out _);
 
-                    width = Math.Max(width, textWidth + (2 * Row.TextMarginX) + ContentPadding.Left + ContentPadding.Right + ThumbWidth);
+                    width = Math.Max(width, textWidth + (2 * Row.TextMarginX) + ContentPadding.Left + ContentPadding.Right + scrollBarWidth);
                 }
 
                 DesiredWidth = Math.Min(width, Layout.Current.Bounds.Right - owner.ContentBounds.X);
@@ -411,14 +424,8 @@ namespace UILayout
                     rows[i].Text.TextColor = (index == owner.selected) ? theme.Accent : theme.Text;
                 }
 
-                if (thumb.Visible)
-                {
-                    float track = Shown * rowHeight;
-
-                    // No shorter than the thumb image's corners.
-                    thumb.DesiredHeight = Math.Max(thumb.Image.LogicalHeight, track * Shown / owner.items.Count);
-                    thumb.Margin = new LayoutPadding(0, track * top / owner.items.Count, 1, 0);
-                }
+                scrollBar.SetVisiblePercent((float)Shown / owner.items.Count);
+                scrollBar.SetScrollPercent((float)top / owner.items.Count);
 
                 content.UpdateContentLayout();
 
@@ -513,8 +520,6 @@ namespace UILayout
             // Where a key moves the highlight to (unclamped), or null for no key
             int? KeyTarget(InputManager inputManager)
             {
-                int page = Math.Max(1, Shown - 1);
-
                 if (inputManager.WasPressed("NavUp"))
                     return highlighted - 1;
 
@@ -522,10 +527,10 @@ namespace UILayout
                     return highlighted + 1;
 
                 if (inputManager.WasPressed("NavPageUp"))
-                    return highlighted - page;
+                    return highlighted - PageSize;
 
                 if (inputManager.WasPressed("NavPageDown"))
-                    return highlighted + page;
+                    return highlighted + PageSize;
 
                 if (inputManager.WasPressed("NavFirst"))
                     return 0;
@@ -550,6 +555,35 @@ namespace UILayout
 
                 return true;
             }
+
+            // The scroll bar's (IScrollable)
+            public void ScrollBackward()
+            {
+                ScrollTo(top - 1);
+            }
+
+            public void ScrollForward()
+            {
+                ScrollTo(top + 1);
+            }
+
+            public void ScrollPageBackward()
+            {
+                ScrollTo(top - PageSize);
+            }
+
+            public void ScrollPageForward()
+            {
+                ScrollTo(top + PageSize);
+            }
+
+            public void SetScrollPercent(float scrollPercent)
+            {
+                ScrollTo((int)MathF.Round(scrollPercent * owner.items.Count));
+            }
+
+            // One item less than it shows, so one stays in view
+            int PageSize => Math.Max(1, Shown - 1);
 
             // A press on a row: dragging up or down from it scrolls the list with the finger (a touch screen has no
             // wheel; the mouse can do it too); a release on the row without that chooses its item

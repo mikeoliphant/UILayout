@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Drawing;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -12,8 +13,8 @@ namespace UILayout
     /// <summary>
     /// A box for typing a line of text: a <see cref="Frame"/> around the text and its cursor. The border takes the
     /// accent color while it has focus (it gets it when clicked, or from <see cref="Focus"/>) and when the mouse is over
-    /// it. Enter calls <see cref="EnterAction"/> and gives up the focus. Dragging the mouse selects text; Ctrl+C
-    /// and Ctrl+X copy and cut it, and Ctrl+V pastes the clipboard's text, as one line.
+    /// it. Enter calls <see cref="EnterAction"/> and gives up the focus. Dragging the mouse selects text, a
+    /// double-click a word; Ctrl+C and Ctrl+X copy and cut it, and Ctrl+V pastes the clipboard's text, as one line.
     /// </summary>
     public class TextBox : Frame
     {
@@ -151,6 +152,12 @@ namespace UILayout
             // next character when it's off an end
             float dragX;
             float dragScrollSecs = 0;
+
+            // The last press, for a double-click (none if it became a drag)
+            const float MaxDoubleClickSecs = 0.5f;
+            const float MaxDoubleClickDistance = 5;
+            long lastPressTime = 0;
+            Vector2 lastPressPosition;
 
             RectF cursorRect;
             float blinkSecs = 0;
@@ -417,6 +424,52 @@ namespace UILayout
                 return endDrawChar;
             }
 
+            // Whether a press is the second of a double-click (a third is a first again)
+            bool IsDoubleClick(in Vector2 position)
+            {
+                bool isDouble = (lastPressTime != 0) &&
+                    (Stopwatch.GetElapsedTime(lastPressTime).TotalSeconds < MaxDoubleClickSecs) &&
+                    (Vector2.Distance(position, lastPressPosition) < MaxDoubleClickDistance);
+
+                lastPressTime = isDouble ? 0 : Stopwatch.GetTimestamp();
+                lastPressPosition = position;
+
+                return isDouble;
+            }
+
+            // Selects the word at x (as GetTextX): the letters, digits and underscores together there, or the spaces,
+            // or the other characters (a path's separator). Past the text, its last word.
+            void SelectWord(float x)
+            {
+                if (startDrawChar == endDrawChar)
+                    return;
+
+                int start = startDrawChar;
+
+                while ((start < (endDrawChar - 1)) && (x >= GetTextX(start + 1)))
+                    start++;
+
+                int end = start + 1;
+                int kind = CharKind(text[start]);
+
+                while ((start > 0) && (CharKind(text[start - 1]) == kind))
+                    start--;
+
+                while ((end < text.Count) && (CharKind(text[end]) == kind))
+                    end++;
+
+                MoveTo(start);
+                MoveTo(end, select: true);
+            }
+
+            static int CharKind(char c)
+            {
+                if (char.IsWhiteSpace(c))
+                    return 0;
+
+                return (char.IsLetterOrDigit(c) || (c == '_')) ? 1 : 2;
+            }
+
             // The mouse is held off an end of the box while selecting: the text scrolls by, 30 characters a second
             void DragScroll()
             {
@@ -555,11 +608,21 @@ namespace UILayout
 
                         blinkSecs = 0;
 
+#if ANDROID
                         MoveTo(FindPosition(touch.Position.X - ContentBounds.X));
 
-#if ANDROID
                         ShowKeyboardInput();
 #else
+                        if (IsDoubleClick(touch.Position))
+                        {
+                            // Not captured: moving before the release leaves the word selected
+                            SelectWord(touch.Position.X - ContentBounds.X);
+
+                            return true;
+                        }
+
+                        MoveTo(FindPosition(touch.Position.X - ContentBounds.X));
+
                         // Dragging from here selects
                         dragX = touch.Position.X - ContentBounds.X;
                         dragScrollSecs = 0;
@@ -573,6 +636,9 @@ namespace UILayout
                     case ETouchState.Held:
                         if (!HaveTouchCapture)
                             break;
+
+                        if (Vector2.Distance(touch.Position, lastPressPosition) >= MaxDoubleClickDistance)
+                            lastPressTime = 0;
 
                         dragX = touch.Position.X - ContentBounds.X;
 

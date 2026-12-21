@@ -239,6 +239,11 @@ namespace UILayout.Test
             colorDropDown.SetItems(colors.Select(c => (c, c)), select: 4);
             colorDropDown.SelectAction = ShowChoices;
 
+            // Many items, for its list's scroll bar
+            DropDown<int> longDropDown = new DropDown<int>();
+
+            longDropDown.SetItems(Enumerable.Range(0, 128).Select(i => ("Item " + i, i)), select: 64);
+
             fruitList = new CheckList<string>()
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
@@ -301,7 +306,8 @@ namespace UILayout.Test
 
             ShowChoices();
 
-            return Section(Header("Input controls"), Row("Drop-down", colorDropDown), Row("Check list", fruitFrame),
+            return Section(Header("Input controls"), Row("Drop-down", colorDropDown), Row("Long drop-down", longDropDown),
+                Row("Check list", fruitFrame),
                 Row("Buttons", buttons), Row("Text box", nameBox), Row("Slider", levelSlider),
                 Row("Chosen", choiceText));
         }
