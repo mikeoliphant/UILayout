@@ -129,6 +129,10 @@ namespace UILayout.Test
             if (OperatingSystem.IsMacOS())
             {
                 using (MacEvents.BeginActivity()) CountLoop("Timer without a window, latency critical");
+
+                MacEvents.MeasureWaits(Console.WriteLine);
+
+                CountLoop("Timer without a window, at user interactive priority");
             }
         }
 

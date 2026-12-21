@@ -44,6 +44,7 @@ namespace UILayout.Test
         [DllImport(CG)] static extern int CGDisplaySetDisplayMode(uint display, IntPtr mode, IntPtr options);
 
         [DllImport(CF)] static extern void CFRelease(IntPtr obj);
+        [DllImport(CF)] static extern int CFRunLoopRunInMode(IntPtr mode, double seconds, byte returnAfterSourceHandled);
         [DllImport(CF)] static extern nint CFArrayGetCount(IntPtr array);
         [DllImport(CF)] static extern IntPtr CFArrayGetValueAtIndex(IntPtr array, nint index);
 
@@ -103,6 +104,57 @@ namespace UILayout.Test
             Send(activity, Sel("retain"));
 
             return new Activity { Info = info, Token = activity };
+        }
+
+        [DllImport("libSystem.dylib")] static extern uint qos_class_self();
+        [DllImport("libSystem.dylib")] static extern int pthread_set_qos_class_self_np(uint qosClass, int relativePriority);
+        [DllImport("libSystem.dylib")] static extern int usleep(uint microseconds);
+
+        [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern IntPtr DateIn(IntPtr self, IntPtr sel, double seconds);
+        [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern IntPtr NextEvent(IntPtr self, IntPtr sel, nuint mask, IntPtr until, IntPtr mode, byte dequeue);
+
+        /// <summary>
+        /// How long waits of 10 ms really take, by the plain system call, the run loop, and Cocoa's event queue (which
+        /// WindowLoop uses): whether a slow loop is the machine's doing or ours. Then again with this thread at the priority
+        /// an app opened from the Finder has, which it's left at.
+        /// </summary>
+        public static void MeasureWaits(Action<string> log)
+        {
+            const uint userInteractive = 0x21;
+
+            IntPtr mode = Marshal.ReadIntPtr(NativeLibrary.GetExport(NativeLibrary.Load(CF), "kCFRunLoopDefaultMode"));
+
+            for (int pass = 0; pass < 2; pass++)
+            {
+                log("Waits of 10 ms at priority class 0x" + qos_class_self().ToString("x") +
+                    ": system " + Average(() => usleep(10000)) +
+                    ", run loop " + Average(() => CFRunLoopRunInMode(mode, 0.01, 0)) +
+                    ", events " + Average(() => WaitForEvent(mode)));
+
+                if (pass == 0)
+                    log("Priority set to user interactive: error " + pthread_set_qos_class_self_np(userInteractive, 0));
+            }
+        }
+
+        // 10 ms without an event: one that comes is handled, and the wait goes on
+        static void WaitForEvent(IntPtr mode)
+        {
+            IntPtr until = DateIn(objc_getClass("NSDate"), Sel("dateWithTimeIntervalSinceNow:"), 0.01);
+            IntPtr e;
+
+            while ((e = NextEvent(App, Sel("nextEventMatchingMask:untilDate:inMode:dequeue:"), nuint.MaxValue, until, mode, 1)) != IntPtr.Zero)
+                Send(App, Sel("sendEvent:"), e);
+        }
+
+        static string Average(Action wait)
+        {
+            const int count = 40;
+
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+
+            for (int i = 0; i < count; i++) wait();
+
+            return (clock.Elapsed.TotalMilliseconds / count).ToString("0.0") + " ms";
         }
 
         class Activity : IDisposable
