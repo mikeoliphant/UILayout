@@ -188,6 +188,15 @@ namespace UILayout
         }
     }
 
+    /// <summary>Which end of a text goes when it's cut short (<see cref="FittedTextBlock.CutPosition"/>).</summary>
+    public enum ETextCutPosition
+    {
+        /// <summary>The end: "A long line of..."</summary>
+        End,
+        /// <summary>The start, for text whose end says most, as a file's path: "...\Recordings\Guitar.wav"</summary>
+        Start
+    }
+
     /// <summary>
     /// Text that's cut short with "..." when it doesn't fit its width. Its size is the whole text's, so layout gives it
     /// the room it wants when there is some; it draws the shortened text when there isn't. Give it a stretched alignment
@@ -258,6 +267,26 @@ namespace UILayout
         /// it's given: stretch it, or it has no width.
         /// </summary>
         public bool RequestTextWidth { get; set; } = true;
+
+        ETextCutPosition cutPosition = ETextCutPosition.End;
+
+        /// <summary>Which end of the text is cut when it doesn't fit: the end (the default), or the start. A change is
+        /// redrawn.</summary>
+        public ETextCutPosition CutPosition
+        {
+            get { return cutPosition; }
+
+            set
+            {
+                if (cutPosition == value)
+                    return;
+
+                cutPosition = value;
+                fittedWidth = -1;
+
+                InvalidateVisual();
+            }
+        }
 
         /// <summary>Whether the text is cut short to fit the room it has (as laid out).</summary>
         public bool IsCut
@@ -333,7 +362,8 @@ namespace UILayout
 
             for (int length = full.Length - 1; length > 0; length--)
             {
-                string cut = full.Substring(0, length) + "...";
+                string cut = (cutPosition == ETextCutPosition.Start) ?
+                    ("..." + full.Substring(full.Length - length)) : (full.Substring(0, length) + "...");
 
                 TextFont.MeasureString(cut, out float cutWidth, out _);
 

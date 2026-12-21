@@ -371,8 +371,17 @@ namespace UILayout.Test
                 VerticalAlignment = EVerticalAlignment.Center
             };
 
+            FittedTextBlock fittedPath = new FittedTextBlock()
+            {
+                Text = "C:\\Users\\Someone\\Documents\\Recordings\\Guitar\\A path that keeps its end, the file name.wav",
+                CutPosition = ETextCutPosition.Start,
+                RequestTextWidth = false,
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                VerticalAlignment = EVerticalAlignment.Center
+            };
+
             return Section(Header("Text"), Row("Font", mainText), Row("Small font", smallText),
-                Row("Fitted", fittedText));
+                Row("Fitted", fittedText), Row("Fitted path", fittedPath));
         }
 
         // An outlined group of rows.
