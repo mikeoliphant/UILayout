@@ -20,6 +20,9 @@ namespace UILayout.Test
         TextBox nameBox;
         Slider levelSlider;
 
+        /// <summary>For WindowCheck, which types in it.</summary>
+        internal TextBox NameBox => nameBox;
+
         public LayoutTest()
         {
             UITheme theme = Layout.Current.Theme;

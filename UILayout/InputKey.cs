@@ -60,6 +60,10 @@ namespace UILayout
         X = 88,
         Y = 89,
         Z = 90,
+        /// <summary>The left Windows key; the left Command key on macOS.</summary>
+        LeftWindows = 91,
+        /// <summary>The right Windows key; the right Command key on macOS.</summary>
+        RightWindows = 92,
         NumPad0 = 96,
         NumPad1 = 97,
         NumPad2 = 98,

@@ -226,23 +226,39 @@ namespace UILayout
             InputManager.AddMapping("NavFirst", new KeyMapping(InputKey.Home) { ClaimsKeys = false });
             InputManager.AddMapping("NavLast", new KeyMapping(InputKey.End) { ClaimsKeys = false });
 
+            // The key that makes a letter a command: Ctrl, or Cmd on macOS
+            bool isMac = OperatingSystem.IsMacOS();
+
+            InputKey leftCommand = isMac ? InputKey.LeftWindows : InputKey.LeftControl;
+            InputKey rightCommand = isMac ? InputKey.RightWindows : InputKey.RightControl;
+
             // Fine adjustment, while held (hosts and plugins use either key)
-            InputManager.AddMapping("Fine", new KeyMapping(InputKey.LeftShift, InputKey.RightShift, InputKey.LeftControl, InputKey.RightControl) { ClaimsKeys = false });
+            InputManager.AddMapping("Fine", new KeyMapping(InputKey.LeftShift, InputKey.RightShift, leftCommand, rightCommand) { ClaimsKeys = false });
 
             // A focused text box's editing
             InputManager.AddMapping("TextLeft", new KeyMapping(InputKey.Left) { DoRepeat = true });
             InputManager.AddMapping("TextRight", new KeyMapping(InputKey.Right) { DoRepeat = true });
             InputManager.AddMapping("TextHome", new KeyMapping(InputKey.Home) { ClaimsKeys = false });
             InputManager.AddMapping("TextEnd", new KeyMapping(InputKey.End) { ClaimsKeys = false });
+
+            // Mac keyboards often have no Home and End keys
+            if (isMac)
+            {
+                InputManager.AddMapping("TextHome", new KeyMapping(InputKey.Left) { Modifier = leftCommand, ClaimsKeys = false });
+                InputManager.AddMapping("TextHome", new KeyMapping(InputKey.Left) { Modifier = rightCommand, ClaimsKeys = false });
+                InputManager.AddMapping("TextEnd", new KeyMapping(InputKey.Right) { Modifier = leftCommand, ClaimsKeys = false });
+                InputManager.AddMapping("TextEnd", new KeyMapping(InputKey.Right) { Modifier = rightCommand, ClaimsKeys = false });
+            }
+
             InputManager.AddMapping("TextDelete", new KeyMapping(InputKey.Back) { DoRepeat = true });
             InputManager.AddMapping("TextDeleteForward", new KeyMapping(InputKey.Delete) { DoRepeat = true, ClaimsKeys = false });
             InputManager.AddMapping("TextEnter", new KeyMapping(InputKey.Enter) { DoRepeat = true });
-            InputManager.AddMapping("TextCopy", new KeyMapping(InputKey.C) { Modifier = InputKey.LeftControl, ClaimsKeys = false });
-            InputManager.AddMapping("TextCopy", new KeyMapping(InputKey.C) { Modifier = InputKey.RightControl, ClaimsKeys = false });
-            InputManager.AddMapping("TextCut", new KeyMapping(InputKey.X) { Modifier = InputKey.LeftControl, ClaimsKeys = false });
-            InputManager.AddMapping("TextCut", new KeyMapping(InputKey.X) { Modifier = InputKey.RightControl, ClaimsKeys = false });
-            InputManager.AddMapping("TextPaste", new KeyMapping(InputKey.V) { Modifier = InputKey.LeftControl, ClaimsKeys = false });
-            InputManager.AddMapping("TextPaste", new KeyMapping(InputKey.V) { Modifier = InputKey.RightControl, ClaimsKeys = false });
+            InputManager.AddMapping("TextCopy", new KeyMapping(InputKey.C) { Modifier = leftCommand, ClaimsKeys = false });
+            InputManager.AddMapping("TextCopy", new KeyMapping(InputKey.C) { Modifier = rightCommand, ClaimsKeys = false });
+            InputManager.AddMapping("TextCut", new KeyMapping(InputKey.X) { Modifier = leftCommand, ClaimsKeys = false });
+            InputManager.AddMapping("TextCut", new KeyMapping(InputKey.X) { Modifier = rightCommand, ClaimsKeys = false });
+            InputManager.AddMapping("TextPaste", new KeyMapping(InputKey.V) { Modifier = leftCommand, ClaimsKeys = false });
+            InputManager.AddMapping("TextPaste", new KeyMapping(InputKey.V) { Modifier = rightCommand, ClaimsKeys = false });
         }
 
         public virtual void Exiting()

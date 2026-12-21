@@ -7,6 +7,8 @@ public enum NativeWindowType
     Win32 = 1,
     /// <summary>Linux: an X11 Window id.</summary>
     X11 = 2,
+    /// <summary>macOS: an NSView (the window's content view).</summary>
+    Cocoa = 3,
 }
 
 /// <summary>Whether a top-level window is minimized or maximized (fullscreen is separate:
@@ -24,7 +26,7 @@ public enum WindowState
 ///
 /// Sizes and positions are window pixels; <see cref="Scale"/> is the window's display scale (1 = 96 DPI). Windows
 /// belong to the thread that creates them, which runs <see cref="WindowLoop.Run"/>; their members and events are
-/// called on that thread.
+/// called on that thread. On macOS that must be the process's main thread.
 /// </summary>
 public abstract class NativeWindow : IDisposable
 {
@@ -45,14 +47,17 @@ public abstract class NativeWindow : IDisposable
     {
         if (OperatingSystem.IsWindows()) return Win32Window.Create(title, width, height, resizable, owner);
         if (OperatingSystem.IsLinux()) return X11Window.Create(title, width, height, resizable, owner);
-        throw new PlatformNotSupportedException("UILayout.Windowing supports Windows and Linux (X11)");
+        if (OperatingSystem.IsMacOS()) return CocoaWindow.Create(title, width, height, resizable, owner);
+        throw new PlatformNotSupportedException("UILayout.Windowing supports Windows, Linux (X11) and macOS");
     }
 
     /// <summary>The platform's kind of window, or null where windows aren't supported.</summary>
     public static NativeWindowType? PlatformWindowType =>
-        OperatingSystem.IsWindows() ? NativeWindowType.Win32 : OperatingSystem.IsLinux() ? NativeWindowType.X11 : null;
+        OperatingSystem.IsWindows() ? NativeWindowType.Win32 : OperatingSystem.IsLinux() ? NativeWindowType.X11
+        : OperatingSystem.IsMacOS() ? NativeWindowType.Cocoa : null;
 
-    /// <summary>Creates a visible child window at the given position in this window's client area.</summary>
+    /// <summary>Creates a visible child window at the given position in this window's client area. Not on macOS yet
+    /// (PlatformNotSupportedException).</summary>
     public abstract NativeWindow CreateChild(int x, int y, int width, int height);
 
     public abstract IntPtr Handle { get; }
@@ -61,6 +66,13 @@ public abstract class NativeWindow : IDisposable
 
     /// <summary>The display scale of the window's monitor (1 = 96 DPI).</summary>
     public abstract double Scale { get; }
+
+    /// <summary>
+    /// Whether the system keeps a top-level window's size on the screen when its <see cref="Scale"/> changes, so its size
+    /// in pixels changes along (macOS). Otherwise it keeps its size in pixels, and an app that wants its content to keep
+    /// its size resizes it (see <see cref="ScaleChanged"/>).
+    /// </summary>
+    public virtual bool ResizesWithScale => false;
 
     public abstract int ClientWidth { get; }
 
@@ -79,7 +91,7 @@ public abstract class NativeWindow : IDisposable
     /// <summary>
     /// Where the client area's top left is on the screen (pixels), to save a window's place and restore it with
     /// <see cref="SetClientPosition"/>. For a top-level window that is fullscreen, where it goes back to; on Windows
-    /// also for a minimized or maximized one (on X11 a maximized window's is where it is now).
+    /// also for a minimized or maximized one (on X11 and macOS a maximized window's is where it is now).
     /// </summary>
     public abstract (int X, int Y) ClientPosition { get; }
 
@@ -191,7 +203,7 @@ public abstract class NativeWindow : IDisposable
     public event Action<int, int>? Resized;
 
     /// <summary>The window moved to a monitor with another display scale. A top-level window keeps its size in
-    /// pixels; resize it if its content should keep its size.</summary>
+    /// pixels; resize it if its content should keep its size (unless <see cref="ResizesWithScale"/>).</summary>
     public event Action<double>? ScaleChanged;
 
     /// <summary>A top-level window was minimized, maximized or restored (by the user or <see cref="SetState"/>).</summary>

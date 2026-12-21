@@ -28,7 +28,8 @@ public static class WindowLoop
 
         if (OperatingSystem.IsWindows()) Win32Window.RunLoop();
         else if (OperatingSystem.IsLinux()) X11Window.RunLoop();
-        else throw new PlatformNotSupportedException("UILayout.Windowing supports Windows and Linux (X11)");
+        else if (OperatingSystem.IsMacOS()) CocoaWindow.RunLoop();
+        else throw new PlatformNotSupportedException("UILayout.Windowing supports Windows, Linux (X11) and macOS");
 
         failure?.Throw();
     }

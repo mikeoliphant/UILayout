@@ -7,7 +7,7 @@ namespace UILayout.Windowing;
 /// <summary>
 /// The application's icon, as Windows shows it: the one its project sets (ApplicationIcon), which the compiler also puts
 /// in the entry assembly as a Win32 resource, on every platform. Read here for platforms whose windows don't take it from
-/// the executable (X11). Only the first icon's 32-bit bitmap images are read (the usual 16 to 128 pixel sizes): its PNG
+/// the executable (X11, and macOS without an app bundle). Only the first icon's 32-bit bitmap images are read (the usual 16 to 128 pixel sizes): its PNG
 /// ones (usually the 256 pixel size) would need a decoder.
 /// </summary>
 internal static class ApplicationIcon

@@ -47,7 +47,7 @@ namespace UILayout
         static delegate* unmanaged<IntPtr, IntPtr, int> SDL_GL_MakeCurrent;
         static delegate* unmanaged<uint, uint, void> SDL_FlushEvents;
         static delegate* unmanaged<byte*> SDL_GetError;
-        // The platform's "current context" query (wglGetCurrentContext / glXGetCurrentContext), or null.
+        // The platform's "current context" query (wglGetCurrentContext / glXGetCurrentContext / NSOpenGLContext's), or null.
         static delegate* unmanaged<IntPtr> GetNativeCurrentContext;
 
         // MonoGame's thread bookkeeping (internal class Microsoft.Xna.Framework.Threading): the id of its "UI
@@ -66,7 +66,7 @@ namespace UILayout
         KeyboardState keyboardState;
         bool keyboardChanged;
 
-        /// <param name="nativeWindow">The window to draw into (HWND, X11 Window).</param>
+        /// <param name="nativeWindow">The window to draw into (HWND, X11 Window, NSView).</param>
         /// <param name="width">Its width in window pixels.</param>
         /// <param name="height">Its height in window pixels.</param>
         /// <param name="vsync">
@@ -95,6 +95,9 @@ namespace UILayout
 
             sdlWindow = SDL_CreateWindowFrom(nativeWindow);
             Check(sdlWindow != IntPtr.Zero, "SDL_CreateWindowFrom");
+
+            // SDL sets a window it didn't create to a low resolution on a Retina display
+            if (OperatingSystem.IsMacOS()) CocoaGL.UseFullResolution(nativeWindow);
 
             SetSdlGameWindowInstance(new EmbeddedGameWindow(this));
 
@@ -176,6 +179,10 @@ namespace UILayout
             if (sizeChanged)
             {
                 sizeChanged = false;
+
+                // The context follows its view when told to
+                if (OperatingSystem.IsMacOS()) CocoaGL.Update(glContext);
+
                 GraphicsDevice.PresentationParameters.BackBufferWidth = ScreenWidth;
                 GraphicsDevice.PresentationParameters.BackBufferHeight = ScreenHeight;
                 GraphicsDevice.Viewport = new Viewport(0, 0, ScreenWidth, ScreenHeight);
@@ -419,7 +426,15 @@ namespace UILayout
             SDL_FlushEvents = (delegate* unmanaged<uint, uint, void>)NativeLibrary.GetExport(sdl, "SDL_FlushEvents");
             SDL_GetError = (delegate* unmanaged<byte*>)NativeLibrary.GetExport(sdl, "SDL_GetError");
 
-            // SDL's context handle is the platform's (HGLRC / GLXContext), so it can be compared with this.
+            // SDL's context handle is the platform's (HGLRC / GLXContext / NSOpenGLContext), so it can be compared with
+            // this.
+            if (OperatingSystem.IsMacOS())
+            {
+                GetNativeCurrentContext = &CocoaGL.GetCurrentContext;
+
+                return;
+            }
+
             (string library, string export) = OperatingSystem.IsWindows() ? ("opengl32.dll", "wglGetCurrentContext")
                                             : OperatingSystem.IsLinux() ? ("libGL.so.1", "glXGetCurrentContext") : (null, null);
             if (library != null && NativeLibrary.TryLoad(library, out IntPtr gl) && NativeLibrary.TryGetExport(gl, export, out IntPtr query))

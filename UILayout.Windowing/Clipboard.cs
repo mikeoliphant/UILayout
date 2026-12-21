@@ -15,6 +15,7 @@ public static class Clipboard
     {
         if (OperatingSystem.IsWindows()) return Win32Clipboard.GetText();
         if (OperatingSystem.IsLinux()) return X11Clipboard.GetText();
+        if (OperatingSystem.IsMacOS()) return CocoaClipboard.GetText();
 
         return null;
     }
@@ -30,6 +31,7 @@ public static class Clipboard
 
         if (OperatingSystem.IsWindows()) return Win32Clipboard.SetText(text);
         if (OperatingSystem.IsLinux()) return X11Clipboard.SetText(text);
+        if (OperatingSystem.IsMacOS()) return CocoaClipboard.SetText(text);
 
         return false;
     }

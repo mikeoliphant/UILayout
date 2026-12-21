@@ -12,11 +12,11 @@ Tested platforms:
 - Linux x64 (X11)
 - Android (MonoGame)
 
-macOS is not currently directly supported. If you are interested in Mac support, and are willing to do some testing, please open an issue.
+macOS (Apple Silicon) support is new and experimental: `LayoutWindow` apps only, not yet inside another application's window. I don't have a Mac to test on, so if you try it, please open an issue with how it went.
 
 # Architecture
 
-- **Cross-platform:** one code base on Windows, Linux and Android, with SkiaSharp or MonoGame underneath.
+- **Cross-platform:** one code base on Windows, Linux, macOS and Android, with SkiaSharp or MonoGame underneath.
 - **High performance:** a retained element tree, laid out when it changes, drawn in batches.
 - **Hardware acceleration:** GPU rendering with the MonoGame backend.
 - **Low GC pressure:** steady-state frames don't allocate, so the garbage collector stays quiet (important for audio and
@@ -53,7 +53,7 @@ UILayout is on NuGet. Reference one backend:
   window.
 - **UILayout.Skia:** UILayout drawn with SkiaSharp (CPU), in a `LayoutWindow`.
 
-They bring in **UILayout.Windowing** (native windows on Windows and X11). An app with images of its own also references
+They bring in **UILayout.Windowing** (native windows on Windows, X11 and macOS). An app with images of its own also references
 **UILayout.ImageSheetProcessor** (see "Images" below).
 
 From source, the projects are the same, plus **UILayout.MonoGame.Game** (the MonoGame backend as a MonoGame `Game`, for

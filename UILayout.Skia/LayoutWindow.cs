@@ -304,7 +304,7 @@ namespace UILayout
         }
 
         // The window moved to a monitor with another scale: the layout draws at it, and the window keeps its size in
-        // layout units (a top-level window keeps its pixels).
+        // layout units (a top-level window keeps its pixels, except on macOS).
         void ScaleChanged(double newScale)
         {
             if (closed) return;
@@ -317,7 +317,7 @@ namespace UILayout
 
             scale = Layout.TotalScale;
 
-            ResizeForScale(oldScale);
+            if (!window.ResizesWithScale) ResizeForScale(oldScale);
 
             CreateSurface(window.ClientWidth, window.ClientHeight);
 

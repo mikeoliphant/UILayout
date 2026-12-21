@@ -1,0 +1,1462 @@
+using System.Runtime.InteropServices;
+using static UILayout.Windowing.CocoaApi;
+
+namespace UILayout.Windowing;
+
+/// <summary>
+/// macOS (Cocoa) implementation: an NSWindow with a content view of our own, which is the window's handle and takes its
+/// input. Everything here happens on the process's main thread, which is Cocoa's rule.
+/// - Cocoa works in points, with the origin at the bottom left. Here everything is pixels from the top left, as on the
+///   other platforms: points times the window's display scale (2 on a Retina display). A place on the screen is taken
+///   the same way, so its pixels are the ones of the screen it's on.
+/// - The size on screen is what the system keeps when a window moves to a display with another scale: its size in pixels
+///   changes along (<see cref="ResizesWithScale"/>).
+/// - SDL, when it wraps the view for OpenGL, watches the window through notifications and leaves its delegate alone
+///   (there is one already), so there's nothing to take back in KeepControl.
+/// - Fullscreen is a borderless window covering its screen, as on the other platforms, not a space of its own: it
+///   happens at once, and the green button zooms (<see cref="WindowState.Maximized"/>).
+/// - Child windows (and with them detaching) aren't supported yet.
+/// </summary>
+internal unsafe class CocoaWindow : NativeWindow
+{
+    // Windows by their view and by their delegate
+    static readonly Dictionary<nint, CocoaWindow> windows = new();
+
+    static nint app;
+    static nint windowClass, viewClass, delegateClass, appDelegateClass;
+
+    // The loop's timer, which runs WindowLoop's (null outside of RunLoop), and whether they're running now
+    static nint loopTimer;
+    static bool runningTimers;
+
+    readonly CocoaWindow? owner;
+    readonly List<CocoaWindow> owned = new();
+
+    nint window, view, windowDelegate;
+
+    double scale;
+    int lastWidth, lastHeight;
+    bool placed;
+    bool shown;
+
+    int buttons;
+    double wheelRemainder;
+    bool cursorVisible = true;
+    bool cursorInside;
+    bool cursorHidden;
+    nuint markedLength;
+    bool layered;
+
+    WindowState reportedState;
+    WindowState? pendingState;
+    int minClientWidth, minClientHeight;
+
+    bool fullscreen;
+    nuint windowedStyle;
+    CGRect windowedFrame;
+    bool windowedZoomed;
+
+    CocoaWindow(CocoaWindow? owner)
+    {
+        this.owner = owner;
+    }
+
+    public static CocoaWindow Create(string title, int width, int height, bool resizable, NativeWindow? owner)
+    {
+        using var pool = new AutoreleasePool();
+
+        if (!SendBool(Class("NSThread"), "isMainThread"))
+            throw new InvalidOperationException("On macOS, windows can only be created on the process's main thread");
+
+        StartApplication();
+        RegisterClasses();
+
+        var window = new CocoaWindow(owner as CocoaWindow);
+        window.CreateWindow(title, width, height, resizable);
+
+        return window;
+    }
+
+    void CreateWindow(string title, int width, int height, bool resizable)
+    {
+        nuint style = StyleTitled | StyleClosable | StyleMiniaturizable | (resizable ? StyleResizable : 0);
+
+        scale = SendDouble(Send(Class("NSScreen"), "mainScreen"), "backingScaleFactor");
+
+        if (scale <= 0) scale = 1;
+
+        CGRect content = new() { Width = Points(width), Height = Points(height) };
+
+        window = InitWindow(Alloc(windowClass), content, style);
+
+        if (window == 0) throw new InvalidOperationException("NSWindow could not be created");
+
+        // Ours to release (Destroyed), not the close button's
+        SendVoid(window, "setReleasedWhenClosed:", false);
+
+        view = InitWithFrame(Alloc(viewClass), content);
+        windowDelegate = New(delegateClass);
+
+        windows[view] = this;
+        windows[windowDelegate] = this;
+
+        Send(window, "setDelegate:", windowDelegate);
+        Send(window, "setContentView:", view);
+        Send(window, "makeFirstResponder:", view);
+        Send(window, "setCollectionBehavior:", (nint)BehaviorFullScreenNone);
+        Send(window, "setBackgroundColor:", Send(Class("NSColor"), "blackColor")); // as on Windows
+        SendVoid(window, "setAcceptsMouseMovedEvents:", true);
+
+        // Moves, and the pointer coming and going, wherever the view is in the window
+        nint area = InitTrackingArea(Alloc("NSTrackingArea"),
+            TrackEnterExit | TrackMove | TrackActiveInActiveApp | TrackInVisibleRect, view);
+
+        Send(view, "addTrackingArea:", area);
+        Send(area, "release");
+
+        SetTitle(title);
+
+        scale = CurrentScale();
+
+        SetClientSize(width, height); // for the scale of the screen it opened on
+
+        lastWidth = ClientWidth;
+        lastHeight = ClientHeight;
+
+        owner?.owned.Add(this);
+    }
+
+    // ---- the application -----------------------------------------------------------------------------------------
+
+    // The process's NSApplication. In an app of our own it's set up here: in the Dock, with a menu, and an icon. In
+    // someone else's process (it's running already, or has a delegate) it's left as it is.
+    static void StartApplication()
+    {
+        if (app != 0) return;
+
+        app = Send(Class("NSApplication"), "sharedApplication");
+
+        if (SendBool(app, "isRunning") || (Send(app, "delegate") != 0)) return;
+
+        // Holding a key repeats it, instead of offering accents
+        nint defaults = Send(Class("NSDictionary"), "dictionaryWithObject:forKey:",
+            Send(Class("NSNumber"), "numberWithInteger:", 0), String("ApplePressAndHoldEnabled"));
+
+        Send(Send(Class("NSUserDefaults"), "standardUserDefaults"), "registerDefaults:", defaults);
+
+        // Without an app bundle, a process gets no Dock icon or menu bar otherwise
+        Send(app, "setActivationPolicy:", ActivationPolicyRegular);
+
+        appDelegateClass = MakeClass("NSObject", "UILayoutWindowingAppDelegate", "NSApplicationDelegate",
+            ("applicationShouldTerminate:", (nint)(delegate* unmanaged<nint, nint, nint, nuint>)&ApplicationShouldTerminate, "Q@:@"));
+
+        Send(app, "setDelegate:", New(appDelegateClass));
+
+        CreateMenu();
+
+        // A bundle has its own icon
+        if (Send(Send(Class("NSBundle"), "mainBundle"), "bundleIdentifier") == 0)
+            SetApplicationIcon();
+
+        Send(app, "finishLaunching");
+    }
+
+    // The menu every app has: hiding and quitting, and the window's own commands. Editing keys (Cmd+C) aren't in it, so
+    // they reach the window as keys.
+    static void CreateMenu()
+    {
+        string name = Text(Send(Send(Class("NSProcessInfo"), "processInfo"), "processName")) ?? "";
+
+        nint bar = NewMenu("");
+
+        nint appMenu = AddMenu(bar, name);
+        AddItem(appMenu, "Hide " + name, "hide:", "h");
+        AddItem(appMenu, "Show All", "unhideAllApplications:", "");
+        AddSeparator(appMenu);
+        AddItem(appMenu, "Quit " + name, "terminate:", "q");
+
+        nint windowMenu = AddMenu(bar, "Window");
+        AddItem(windowMenu, "Minimize", "performMiniaturize:", "m");
+        AddItem(windowMenu, "Zoom", "performZoom:", "");
+        AddItem(windowMenu, "Close", "performClose:", "w");
+
+        Send(app, "setMainMenu:", bar);
+        Send(app, "setWindowsMenu:", windowMenu);
+
+        static nint NewMenu(string title) => Send(Send(Alloc("NSMenu"), "initWithTitle:", String(title)), "autorelease");
+
+        static nint AddMenu(nint bar, string title)
+        {
+            nint item = AddItem(bar, title, null, "");
+            nint menu = NewMenu(title);
+
+            Send(item, "setSubmenu:", menu);
+
+            return menu;
+        }
+
+        static nint AddItem(nint menu, string title, string? action, string key) =>
+            Send(menu, "addItemWithTitle:action:keyEquivalent:", String(title), (action != null) ? Sel(action) : 0, String(key));
+
+        static void AddSeparator(nint menu) => Send(menu, "addItem:", Send(Class("NSMenuItem"), "separatorItem"));
+    }
+
+    static void SetApplicationIcon()
+    {
+        var images = ApplicationIcon.Images;
+
+        if (images.Count == 0) return;
+
+        var (width, height, argb) = images[0];
+
+        nint cgImage = CreateImage(MemoryMarshal.AsBytes(argb.AsSpan()), width, height, width * 4, ImageAlphaFirst);
+
+        if (cgImage == 0) return;
+
+        nint image = InitImage(Alloc("NSImage"), cgImage, new CGSize { Width = width, Height = height });
+
+        Send(app, "setApplicationIconImage:", image);
+
+        Send(image, "release");
+        CFRelease(cgImage);
+    }
+
+    // Quit (the menu, the Dock, logging out): every window is asked as its close button does. The process isn't ended
+    // here: closing its window ends the app's loop, and the app goes on from there.
+    [UnmanagedCallersOnly]
+    static nuint ApplicationShouldTerminate(nint self, nint sel, nint sender)
+    {
+        try
+        {
+            foreach (CocoaWindow window in windows.Values.Distinct().ToArray())
+            {
+                if (window.owner == null) window.RequestClose();
+            }
+        }
+        catch (Exception e)
+        {
+            WindowLoop.Fail(e);
+        }
+
+        return TerminateCancel;
+    }
+
+    // ---- NativeWindow ----------------------------------------------------------------------------------------
+
+    public override nint Handle => view;
+
+    public override NativeWindowType WindowType => NativeWindowType.Cocoa;
+
+    public override double Scale => scale;
+
+    public override bool ResizesWithScale => true;
+
+    double CurrentScale()
+    {
+        double current = SendDouble(window, "backingScaleFactor");
+
+        return (current > 0) ? current : 1;
+    }
+
+    int Pixels(double points) => (int)Math.Round(points * scale);
+
+    // Whole points, as the system places windows: enough for the pixels
+    double Points(int pixels) => Math.Ceiling(pixels / scale);
+
+    public override int ClientWidth => Pixels(SendRect(view, "bounds").Width);
+
+    public override int ClientHeight => Pixels(SendRect(view, "bounds").Height);
+
+    public override NativeWindow CreateChild(int x, int y, int width, int height) =>
+        throw new PlatformNotSupportedException("UILayout.Windowing has no child windows on macOS yet");
+
+    public override void SetClientSize(int width, int height)
+    {
+        if (window == 0) return;
+
+        using var pool = new AutoreleasePool();
+
+        if (fullscreen)
+        {
+            windowedFrame = FrameWithSize(windowedFrame, windowedStyle, width, height);
+
+            return;
+        }
+
+        SetFrame(FrameWithSize(SendRect(window, "frame"), Style, width, height));
+
+        // Not placed yet: in the middle of the screen, a little up
+        if (!placed && !shown) Send(window, "center");
+    }
+
+    nuint Style => (nuint)Send(window, "styleMask");
+
+    // The frame around a client area of the given size, with its top left where the given frame's is
+    CGRect FrameWithSize(CGRect frame, nuint style, int width, int height)
+    {
+        CGRect borders = Borders(style);
+
+        double newWidth = Points(width) + borders.Width;
+        double newHeight = Points(height) + borders.Height;
+
+        return new CGRect { X = frame.X, Y = frame.Top - newHeight, Width = newWidth, Height = newHeight };
+    }
+
+    // What a window's frame adds to its content: where the content's origin puts the frame's, and by how much it's larger
+    CGRect Borders(nuint style)
+    {
+        // The title bar's height, for a style the window may not have now (fullscreen)
+        nint cls = Class("NSWindow");
+        CGRect content = new() { Width = 1000, Height = 1000 };
+        CGRect frame = SendRect(cls, "frameRectForContentRect:styleMask:", content, style);
+
+        return new CGRect { X = frame.X, Y = frame.Y, Width = frame.Width - content.Width, Height = frame.Height - content.Height };
+    }
+
+    void SetFrame(CGRect frame) => SendVoid(window, "setFrame:display:", frame, true);
+
+    public override void SetResizable(bool resizable)
+    {
+        if (window == 0) return;
+
+        using var pool = new AutoreleasePool();
+
+        if (fullscreen)
+        {
+            windowedStyle = resizable ? (windowedStyle | StyleResizable) : (windowedStyle & ~StyleResizable);
+
+            return;
+        }
+
+        nuint style = Style;
+        nuint wanted = resizable ? (style | StyleResizable) : (style & ~StyleResizable);
+
+        if (wanted == style) return;
+
+        if (!resizable && (CurrentState() == WindowState.Maximized))
+            Send(window, "zoom:", 0);
+
+        Send(window, "setStyleMask:", (nint)wanted);
+        Send(window, "makeFirstResponder:", view);
+    }
+
+    public override void SetPosition(int x, int y)
+    {
+        if ((window == 0) || fullscreen) return;
+
+        using var pool = new AutoreleasePool();
+
+        placed = true;
+
+        CGPoint point = ScreenPoints(x, y);
+
+        SendVoid(window, "setFrameTopLeftPoint:", new CGPoint { X = point.X, Y = PrimaryHeight() - point.Y });
+    }
+
+    // ---- the screen ------------------------------------------------------------------------------------------
+
+    // Cocoa's screen coordinates go up from the bottom left of the first screen (the one with the menu bar)
+    static double PrimaryHeight()
+    {
+        nint screens = Send(Class("NSScreen"), "screens");
+
+        return (Send(screens, "count") > 0) ? SendRect(Send(screens, "objectAtIndex:", 0), "frame").Height : 0;
+    }
+
+    // Pixels on the screen (from the top left of the first one) to points. A place's pixels are the ones of the screen it's
+    // on, so the screen it falls on at that screen's scale is the one meant.
+    CGPoint ScreenPoints(int x, int y)
+    {
+        double height = PrimaryHeight();
+        nint screens = Send(Class("NSScreen"), "screens");
+        nint count = Send(screens, "count");
+
+        for (nint i = 0; i < count; i++)
+        {
+            nint screen = Send(screens, "objectAtIndex:", i);
+            double screenScale = SendDouble(screen, "backingScaleFactor");
+
+            if (screenScale <= 0) continue;
+
+            CGRect frame = SendRect(screen, "frame");
+            CGPoint point = new() { X = x / screenScale, Y = y / screenScale };
+
+            double top = height - frame.Top;
+
+            if ((point.X >= frame.X) && (point.X < frame.Right) && (point.Y >= top) && (point.Y < top + frame.Height))
+                return point;
+        }
+
+        return new CGPoint { X = x / scale, Y = y / scale };
+    }
+
+    nint Screen()
+    {
+        nint screen = Send(window, "screen");
+
+        // None while it's off all of them
+        return (screen != 0) ? screen : Send(Class("NSScreen"), "mainScreen");
+    }
+
+    // The client area within the window's frame, on the screen (points, y up)
+    static CGRect ContentRect(CGRect frame, CGRect borders) => new()
+    {
+        X = frame.X - borders.X,
+        Y = frame.Y - borders.Y,
+        Width = frame.Width - borders.Width,
+        Height = frame.Height - borders.Height,
+    };
+
+    public override (int X, int Y) ClientPosition
+    {
+        get
+        {
+            if (window == 0) return (0, 0);
+
+            using var pool = new AutoreleasePool();
+
+            // A minimized window's frame is the one it goes back to; a zoomed one's is where it is now
+            CGRect frame = fullscreen ? windowedFrame : SendRect(window, "frame");
+            CGRect content = ContentRect(frame, Borders(fullscreen ? windowedStyle : Style));
+
+            return (Pixels(content.X), Pixels(PrimaryHeight() - content.Top));
+        }
+    }
+
+    public override void SetClientPosition(int x, int y)
+    {
+        if ((window == 0) || fullscreen) return;
+
+        using var pool = new AutoreleasePool();
+
+        if (shown) SetState(WindowState.Normal);
+
+        placed = true;
+
+        CGRect borders = Borders(Style);
+        CGRect frame = SendRect(window, "frame");
+        CGPoint point = ScreenPoints(x, y);
+
+        // The content's top is the frame's less the title bar
+        frame.X = point.X + borders.X;
+        frame.Y = PrimaryHeight() - point.Y - (frame.Height - borders.Height) + borders.Y;
+
+        SetFrame(frame);
+
+        // Then the frame onto that screen's work area: the right and bottom edges first, so the left and top edges stay
+        // on it
+        CGRect work = SendRect(Screen(), "visibleFrame");
+
+        frame = SendRect(window, "frame");
+
+        double left = Math.Max(Math.Min(frame.X, work.Right - frame.Width), work.X);
+        double bottom = Math.Min(Math.Max(frame.Y, work.Y), work.Top - frame.Height);
+
+        if ((left != frame.X) || (bottom != frame.Y))
+        {
+            frame.X = left;
+            frame.Y = bottom;
+
+            SetFrame(frame);
+        }
+    }
+
+    public override (int X, int Y, int Width, int Height) WorkArea
+    {
+        get
+        {
+            using var pool = new AutoreleasePool();
+
+            CGRect work = SendRect(Screen(), "visibleFrame");
+
+            // Whole points inside it, so that a window of this size fits
+            return (Pixels(work.X), Pixels(PrimaryHeight() - work.Top), Pixels(Math.Floor(work.Width)), Pixels(Math.Floor(work.Height)));
+        }
+    }
+
+    public override (int Left, int Top, int Right, int Bottom) FrameInsets
+    {
+        get
+        {
+            if ((window == 0) || fullscreen) return (0, 0, 0, 0);
+
+            CGRect borders = Borders(Style);
+
+            int left = Pixels(-borders.X);
+            int bottom = Pixels(-borders.Y);
+
+            return (left, Pixels(borders.Height) - bottom, Pixels(borders.Width) - left, bottom);
+        }
+    }
+
+    // ---- state -----------------------------------------------------------------------------------------------
+
+    public override WindowState State
+    {
+        get
+        {
+            if (fullscreen) return windowedZoomed ? WindowState.Maximized : WindowState.Normal;
+
+            if (!shown && (pendingState is WindowState pending)) return pending;
+
+            return CurrentState();
+        }
+    }
+
+    WindowState CurrentState()
+    {
+        if (SendBool(window, "isMiniaturized")) return WindowState.Minimized;
+
+        // A window that isn't resizable always says it's zoomed
+        return (((Style & StyleResizable) != 0) && SendBool(window, "isZoomed")) ? WindowState.Maximized : WindowState.Normal;
+    }
+
+    public override void SetState(WindowState state)
+    {
+        if ((window == 0) || fullscreen) return;
+
+        // Hidden: shown in that state (Show)
+        if (!shown)
+        {
+            pendingState = (state != WindowState.Normal) ? state : null;
+
+            return;
+        }
+
+        using var pool = new AutoreleasePool();
+
+        ApplyState(state);
+    }
+
+    void ApplyState(WindowState state)
+    {
+        if (state == WindowState.Minimized)
+        {
+            Send(window, "miniaturize:", 0);
+
+            return;
+        }
+
+        if (SendBool(window, "isMiniaturized")) Send(window, "deminiaturize:", 0);
+
+        // zoom: goes there and back
+        bool zoomed = SendBool(window, "isZoomed");
+
+        if (((Style & StyleResizable) != 0) && (zoomed != (state == WindowState.Maximized)))
+            Send(window, "zoom:", 0);
+    }
+
+    void ReportState()
+    {
+        if (fullscreen || (window == 0)) return;
+
+        WindowState state = CurrentState();
+
+        if (state == reportedState) return;
+
+        reportedState = state;
+
+        RaiseStateChanged(state);
+    }
+
+    public override void SetMinClientSize(int width, int height)
+    {
+        if (window == 0) return;
+
+        using var pool = new AutoreleasePool();
+
+        minClientWidth = Math.Max(width, 0);
+        minClientHeight = Math.Max(height, 0);
+
+        ApplyMinClientSize();
+
+        int clientWidth = ClientWidth, clientHeight = ClientHeight;
+
+        if (!fullscreen && (CurrentState() == WindowState.Normal) && ((clientWidth < minClientWidth) || (clientHeight < minClientHeight)))
+            SetClientSize(Math.Max(clientWidth, minClientWidth), Math.Max(clientHeight, minClientHeight));
+    }
+
+    void ApplyMinClientSize() =>
+        SendVoid(window, "setContentMinSize:", new CGSize { Width = Points(minClientWidth), Height = Points(minClientHeight) });
+
+    public override void Activate()
+    {
+        if (window == 0) return;
+
+        using var pool = new AutoreleasePool();
+
+        if (SendBool(window, "isMiniaturized")) Send(window, "deminiaturize:", 0);
+
+        SendVoid(app, "activateIgnoringOtherApps:", true);
+
+        Send(window, "makeKeyAndOrderFront:", 0);
+
+        Focus();
+    }
+
+    public override void SetTitle(string title)
+    {
+        using var pool = new AutoreleasePool();
+
+        Send(window, "setTitle:", String(title));
+    }
+
+    public override void Show()
+    {
+        if ((window == 0) || shown) return;
+
+        using var pool = new AutoreleasePool();
+
+        shown = true;
+
+        WindowState? state = pendingState;
+        pendingState = null;
+
+        // Stays above its owner, and minimizes with it (it also moves with it, which is how macOS does it)
+        if ((owner != null) && (owner.window != 0))
+            Send(owner.window, "addChildWindow:ordered:", window, WindowAbove);
+
+        if (state is WindowState wanted) ApplyState(wanted);
+
+        if (state != WindowState.Minimized)
+        {
+            Send(window, "makeKeyAndOrderFront:", 0);
+
+            SendVoid(app, "activateIgnoringOtherApps:", true);
+        }
+
+        SendVoid(view, "setNeedsDisplay:", true);
+    }
+
+    public override void Hide()
+    {
+        if ((window == 0) || !shown) return;
+
+        using var pool = new AutoreleasePool();
+
+        shown = false;
+        placed = true; // it shows again where it was
+
+        if ((owner != null) && (owner.window != 0))
+            Send(owner.window, "removeChildWindow:", window);
+
+        Send(window, "orderOut:", 0);
+    }
+
+    public override void Focus() => Send(window, "makeFirstResponder:", view);
+
+    // ---- cursor ----------------------------------------------------------------------------------------------
+
+    public override bool SetCursorVisible(bool visible)
+    {
+        cursorVisible = visible;
+
+        ApplyCursor();
+
+        return true;
+    }
+
+    // Hiding is the whole app's, and counted: once, while the pointer is over the window
+    void ApplyCursor()
+    {
+        bool hide = !cursorVisible && cursorInside && (window != 0);
+
+        if (hide == cursorHidden) return;
+
+        cursorHidden = hide;
+
+        Send(Class("NSCursor"), hide ? "hide" : "unhide");
+    }
+
+    // ---- pixels ----------------------------------------------------------------------------------------------
+
+    // The view's layer shows an image of all of it: the system keeps the image, so it needs its own copy
+    public override bool PresentPixels(ReadOnlySpan<byte> pixels, int width, int height, int stride, int x, int y, int areaWidth,
+        int areaHeight)
+    {
+        if (!ClipArea(pixels.Length, width, height, stride, ref x, ref y, ref areaWidth, ref areaHeight)) return true;
+
+        if (window == 0) return false;
+
+        using var pool = new AutoreleasePool();
+
+        // Only for content that shows pixels: an OpenGL context brings what its view needs
+        if (!layered)
+        {
+            SendVoid(view, "setWantsLayer:", true);
+
+            layered = true;
+        }
+
+        nint layer = Send(view, "layer");
+        nint image = CreateImage(pixels, width, height, stride, ImageAlphaNoneSkipFirst);
+
+        if ((layer == 0) || (image == 0))
+        {
+            if (image != 0) CFRelease(image);
+
+            return false;
+        }
+
+        Send(layer, "setContents:", image);
+
+        CFRelease(image);
+
+        return true;
+    }
+
+    // ---- fullscreen, detaching -------------------------------------------------------------------------------
+
+    public override bool IsFullscreen => fullscreen;
+
+    public override bool SetFullscreen(bool fullscreen)
+    {
+        if ((window == 0) || (fullscreen == this.fullscreen)) return this.fullscreen;
+
+        using var pool = new AutoreleasePool();
+
+        if (fullscreen)
+        {
+            if (SendBool(window, "isMiniaturized")) Send(window, "deminiaturize:", 0);
+
+            windowedStyle = Style;
+            windowedFrame = SendRect(window, "frame");
+            windowedZoomed = CurrentState() == WindowState.Maximized;
+
+            CGRect screen = SendRect(Screen(), "frame");
+
+            this.fullscreen = true;
+
+            // The menu bar and the Dock come back at the screen's edges
+            Send(app, "setPresentationOptions:", (nint)(PresentationAutoHideDock | PresentationAutoHideMenuBar));
+            Send(window, "setStyleMask:", (nint)StyleBorderless);
+
+            SetFrame(screen);
+        }
+        else
+        {
+            Send(app, "setPresentationOptions:", (nint)PresentationDefault);
+            Send(window, "setStyleMask:", (nint)windowedStyle);
+
+            SetFrame(windowedFrame);
+
+            this.fullscreen = false;
+        }
+
+        // Another style is another frame view: the title and the focus are given again
+        Send(window, "makeFirstResponder:", view);
+
+        if (shown) Send(window, "makeKeyAndOrderFront:", 0);
+
+        CheckSize();
+        ReportState();
+
+        return this.fullscreen;
+    }
+
+    public override bool Detach(string title, int x, int y, int minWidth, int minHeight) => false;
+
+    public override bool TryGetDetachedPosition(out int x, out int y)
+    {
+        x = y = 0;
+
+        return false;
+    }
+
+    public override void Attach(int x, int y) { }
+
+    public override bool IsDetached => false;
+
+    public override void KeepControl() { }
+
+    // ---- closing ---------------------------------------------------------------------------------------------
+
+    // As the close button does
+    void RequestClose()
+    {
+        if (window == 0) return;
+
+        if (fullscreen) SetFullscreen(false);
+
+        if (RaiseCloseRequested()) Dispose();
+    }
+
+    public override void Dispose()
+    {
+        if (window == 0) return;
+
+        using var pool = new AutoreleasePool();
+
+        if (fullscreen) SetFullscreen(false);
+
+        Send(window, "close"); // windowWillClose: releases the rest
+    }
+
+    // The window is closing, whoever asked for it
+    void Destroyed()
+    {
+        if (window == 0) return;
+
+        foreach (CocoaWindow child in owned.ToArray())
+            child.Dispose();
+
+        owner?.owned.Remove(this);
+
+        if ((owner != null) && (owner.window != 0))
+            Send(owner.window, "removeChildWindow:", window);
+
+        nint closing = window, closingView = view, closingDelegate = windowDelegate;
+
+        window = 0;
+        ApplyCursor(); // shown again
+
+        view = 0;
+        windowDelegate = 0;
+
+        windows.Remove(closingView);
+        windows.Remove(closingDelegate);
+
+        Send(closing, "setDelegate:", 0);
+
+        // Later: this can be inside of a message to any of them
+        Send(closing, "autorelease");
+        Send(closingView, "autorelease");
+        Send(closingDelegate, "autorelease");
+
+        RaiseClosed();
+    }
+
+    // ---- the loop --------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// WindowLoop.Run on macOS: the application's events. WindowLoop's timers run from one run loop timer, set to when the
+    /// next one is due, in the run loop's common modes: they go on while the system runs a loop of its own (resizing a
+    /// window, an open menu).
+    /// </summary>
+    internal static void RunLoop()
+    {
+        using var outer = new AutoreleasePool();
+
+        if (!SendBool(Class("NSThread"), "isMainThread"))
+            throw new InvalidOperationException("On macOS, WindowLoop.Run must be called on the process's main thread");
+
+        StartApplication();
+
+        nint mode = Send(String("kCFRunLoopDefaultMode"), "copy"); // NSDefaultRunLoopMode
+        nint distantPast = Send(Send(Class("NSDate"), "distantPast"), "retain");
+        nint distantFuture = Send(Send(Class("NSDate"), "distantFuture"), "retain");
+
+        loopTimer = CFRunLoopTimerCreate(0, CFAbsoluteTimeGetCurrent() + Never, Never, 0, 0, &TimerFired, 0);
+        CFRunLoopAddTimer(CFRunLoopGetCurrent(), loopTimer, CommonModes);
+
+        // An event of our own ends the wait below (any thread)
+        WindowLoop.Wake = () =>
+        {
+            using var pool = new AutoreleasePool();
+
+            Send(app, "postEvent:atStart:", ApplicationEvent(), 0);
+        };
+
+        try
+        {
+            while (!WindowLoop.Quitting)
+            {
+                using var pool = new AutoreleasePool();
+
+                SetLoopTimer();
+
+                nint next = SendNextEvent(app, EventMaskAny, distantFuture, mode, dequeue: true);
+
+                while (next != 0)
+                {
+                    Dispatch(next);
+
+                    if (WindowLoop.Quitting) break;
+
+                    next = SendNextEvent(app, EventMaskAny, distantPast, mode, dequeue: true);
+                }
+
+                // While events keep coming, the run loop doesn't get to its timers
+                if (!WindowLoop.Quitting) RunTimers();
+            }
+        }
+        finally
+        {
+            WindowLoop.Wake = null;
+
+            CFRunLoopTimerInvalidate(loopTimer);
+            CFRelease(loopTimer);
+            loopTimer = 0;
+
+            Send(mode, "release");
+            Send(distantPast, "release");
+            Send(distantFuture, "release");
+        }
+    }
+
+    // Seconds: as good as never
+    const double Never = 1e9;
+
+    static void SetLoopTimer()
+    {
+        if (loopTimer == 0) return;
+
+        // Timers that can't run now (RunTimers) are looked at again a little later, not at once
+        double wait = Math.Clamp(WindowLoop.SecondsUntilNextTimer, runningTimers ? 0.05 : 0, Never);
+
+        CFRunLoopTimerSetNextFireDate(loopTimer, CFAbsoluteTimeGetCurrent() + wait);
+    }
+
+    // Not inside of a timer that is still running: a file dialog opened from one runs a loop of its own
+    static void RunTimers()
+    {
+        if (runningTimers) return;
+
+        runningTimers = true;
+
+        try
+        {
+            WindowLoop.RunDueTimers();
+        }
+        finally
+        {
+            runningTimers = false;
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    static void TimerFired(nint timer, nint info)
+    {
+        // The loop's own pool is only emptied when an event arrives
+        using var pool = new AutoreleasePool();
+
+        try
+        {
+            if (WindowLoop.Quitting) return;
+
+            RunTimers();
+            SetLoopTimer();
+        }
+        catch (Exception e)
+        {
+            WindowLoop.Fail(e);
+        }
+    }
+
+    static void Dispatch(nint e)
+    {
+        // The application keeps the release of a key held with Cmd to itself: the window gets it from here
+        if (((nuint)Send(e, "type") == EventKeyUp) && (((nuint)Send(e, "modifierFlags") & ModifierCommand) != 0))
+            Send(Send(app, "keyWindow"), "sendEvent:", e);
+        else
+            Send(app, "sendEvent:", e);
+    }
+
+    // ---- our classes -----------------------------------------------------------------------------------------
+
+    static void RegisterClasses()
+    {
+        if (windowClass != 0) return;
+
+        // How the methods' parameters are described to the runtime
+        const string rect = "{CGRect={CGPoint=dd}{CGSize=dd}}", range = "{_NSRange=QQ}";
+        string boolean = (RuntimeInformation.ProcessArchitecture == Architecture.X64) ? "c" : "B";
+
+        nint yes = (nint)(delegate* unmanaged<nint, nint, byte>)&Yes;
+
+        // A borderless window (fullscreen) can't take the keyboard otherwise
+        windowClass = MakeClass("NSWindow", "UILayoutWindowingWindow", null,
+            ("canBecomeKeyWindow", yes, boolean + "@:"),
+            ("canBecomeMainWindow", yes, boolean + "@:"));
+
+        delegateClass = MakeClass("NSObject", "UILayoutWindowingDelegate", "NSWindowDelegate",
+            ("windowShouldClose:", (nint)(delegate* unmanaged<nint, nint, nint, byte>)&WindowShouldClose, boolean + "@:@"),
+            ("windowWillClose:", (nint)(delegate* unmanaged<nint, nint, nint, void>)&WindowWillClose, "v@:@"),
+            ("windowDidResize:", (nint)(delegate* unmanaged<nint, nint, nint, void>)&WindowDidResize, "v@:@"),
+            ("windowDidMiniaturize:", (nint)(delegate* unmanaged<nint, nint, nint, void>)&WindowDidResize, "v@:@"),
+            ("windowDidDeminiaturize:", (nint)(delegate* unmanaged<nint, nint, nint, void>)&WindowDidResize, "v@:@"),
+            ("windowDidChangeBackingProperties:", (nint)(delegate* unmanaged<nint, nint, nint, void>)&WindowDidResize, "v@:@"),
+            ("windowDidBecomeKey:", (nint)(delegate* unmanaged<nint, nint, nint, void>)&WindowDidBecomeKey, "v@:@"),
+            ("windowDidResignKey:", (nint)(delegate* unmanaged<nint, nint, nint, void>)&WindowDidResignKey, "v@:@"));
+
+        nint mouse = (nint)(delegate* unmanaged<nint, nint, nint, void>)&MouseMoved;
+        nint press = (nint)(delegate* unmanaged<nint, nint, nint, void>)&MousePressed;
+        nint release = (nint)(delegate* unmanaged<nint, nint, nint, void>)&MouseReleased;
+
+        // Text goes through the system's text input (NSTextInputClient), which has the keyboard layout and dead keys
+        viewClass = MakeClass("NSView", "UILayoutWindowingView", "NSTextInputClient",
+            ("isFlipped", yes, boolean + "@:"), // y down
+            ("isOpaque", yes, boolean + "@:"),
+            ("acceptsFirstResponder", yes, boolean + "@:"),
+            ("wantsUpdateLayer", yes, boolean + "@:"),
+            ("updateLayer", (nint)(delegate* unmanaged<nint, nint, void>)&UpdateLayer, "v@:"),
+            ("mouseMoved:", mouse, "v@:@"),
+            ("mouseDragged:", mouse, "v@:@"),
+            ("rightMouseDragged:", mouse, "v@:@"),
+            ("otherMouseDragged:", mouse, "v@:@"),
+            ("mouseDown:", press, "v@:@"),
+            ("rightMouseDown:", press, "v@:@"),
+            ("otherMouseDown:", press, "v@:@"),
+            ("mouseUp:", release, "v@:@"),
+            ("rightMouseUp:", release, "v@:@"),
+            ("otherMouseUp:", release, "v@:@"),
+            ("mouseEntered:", (nint)(delegate* unmanaged<nint, nint, nint, void>)&MouseEntered, "v@:@"),
+            ("mouseExited:", (nint)(delegate* unmanaged<nint, nint, nint, void>)&MouseExited, "v@:@"),
+            ("scrollWheel:", (nint)(delegate* unmanaged<nint, nint, nint, void>)&ScrollWheel, "v@:@"),
+            ("keyDown:", (nint)(delegate* unmanaged<nint, nint, nint, void>)&KeyPressed, "v@:@"),
+            ("keyUp:", (nint)(delegate* unmanaged<nint, nint, nint, void>)&KeyReleased, "v@:@"),
+            ("flagsChanged:", (nint)(delegate* unmanaged<nint, nint, nint, void>)&FlagsChanged, "v@:@"),
+            ("insertText:replacementRange:", (nint)(delegate* unmanaged<nint, nint, nint, NSRange, void>)&InsertText, "v@:@" + range),
+            ("setMarkedText:selectedRange:replacementRange:", (nint)(delegate* unmanaged<nint, nint, nint, NSRange, NSRange, void>)&SetMarkedText, "v@:@" + range + range),
+            ("unmarkText", (nint)(delegate* unmanaged<nint, nint, void>)&UnmarkText, "v@:"),
+            ("hasMarkedText", (nint)(delegate* unmanaged<nint, nint, byte>)&HasMarkedText, boolean + "@:"),
+            ("markedRange", (nint)(delegate* unmanaged<nint, nint, NSRange>)&MarkedRange, range + "@:"),
+            ("selectedRange", (nint)(delegate* unmanaged<nint, nint, NSRange>)&SelectedRange, range + "@:"),
+            ("validAttributesForMarkedText", (nint)(delegate* unmanaged<nint, nint, nint>)&ValidAttributes, "@@:"),
+            ("attributedSubstringForProposedRange:actualRange:", (nint)(delegate* unmanaged<nint, nint, NSRange, nint, nint>)&AttributedSubstring, "@@:" + range + "^" + range),
+            ("characterIndexForPoint:", (nint)(delegate* unmanaged<nint, nint, CGPoint, nuint>)&CharacterIndex, "Q@:{CGPoint=dd}"),
+            ("firstRectForCharacterRange:actualRange:", (nint)(delegate* unmanaged<nint, nint, NSRange, nint, CGRect>)&FirstRect, rect + "@:" + range + "^" + range),
+            ("doCommandBySelector:", (nint)(delegate* unmanaged<nint, nint, nint, void>)&DoCommand, "v@::"));
+    }
+
+    [UnmanagedCallersOnly]
+    static byte Yes(nint self, nint sel) => 1;
+
+    // Runs a window's handler: an exception must not go through Cocoa's frames, it ends the loop
+    static void With(nint self, nint argument, Action<CocoaWindow, nint> handler)
+    {
+        if (!windows.TryGetValue(self, out CocoaWindow? window)) return;
+
+        try
+        {
+            handler(window, argument);
+        }
+        catch (Exception e)
+        {
+            WindowLoop.Fail(e);
+        }
+    }
+
+    // ---- window events ---------------------------------------------------------------------------------------
+
+    [UnmanagedCallersOnly]
+    static byte WindowShouldClose(nint self, nint sel, nint sender)
+    {
+        bool close = false;
+
+        if (windows.TryGetValue(self, out CocoaWindow? window))
+        {
+            try
+            {
+                close = window.RaiseCloseRequested();
+            }
+            catch (Exception e)
+            {
+                WindowLoop.Fail(e);
+            }
+        }
+
+        return close ? (byte)1 : (byte)0;
+    }
+
+    [UnmanagedCallersOnly]
+    static void WindowWillClose(nint self, nint sel, nint notification) => With(self, 0, static (window, _) => window.Destroyed());
+
+    // Also minimized, brought back, or on a display with another scale
+    [UnmanagedCallersOnly]
+    static void WindowDidResize(nint self, nint sel, nint notification) => With(self, 0, static (window, _) =>
+    {
+        // The state first: a handler of Resized can tell a maximized size from a normal one
+        window.ReportState();
+        window.CheckSize();
+    });
+
+    // Reports another scale, then another size in pixels (which comes with it)
+    void CheckSize()
+    {
+        if (window == 0) return;
+
+        double newScale = CurrentScale();
+        bool scaled = newScale != scale;
+
+        if (scaled)
+        {
+            scale = newScale;
+
+            ApplyMinClientSize();
+
+            RaiseScaleChanged(scale);
+        }
+
+        int width = ClientWidth, height = ClientHeight;
+
+        if ((width != lastWidth) || (height != lastHeight))
+        {
+            lastWidth = width;
+            lastHeight = height;
+
+            RaiseResized(width, height);
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    static void WindowDidBecomeKey(nint self, nint sel, nint notification) => With(self, 0, static (window, _) =>
+    {
+        window.ReleaseLostButtons();
+        window.SendInput(WindowInputEventType.FocusGained, CurrentFlags());
+    });
+
+    [UnmanagedCallersOnly]
+    static void WindowDidResignKey(nint self, nint sel, nint notification) => With(self, 0, static (window, _) =>
+    {
+        window.markedLength = 0;
+        window.ReleaseLostButtons();
+        window.SendInput(WindowInputEventType.FocusLost, CurrentFlags());
+    });
+
+    [UnmanagedCallersOnly]
+    static void UpdateLayer(nint self, nint sel) => With(self, 0, static (window, _) => window.RaiseExposed());
+
+    // ---- mouse -----------------------------------------------------------------------------------------------
+
+    static nuint CurrentFlags() => (nuint)Send(Class("NSEvent"), "modifierFlags");
+
+    void SendInput(WindowInputEventType type, nuint flags, int x = 0, int y = 0, MouseButton button = MouseButton.Left, int wheel = 0,
+        int key = 0, int character = 0)
+    {
+        KeyModifiers modifiers = KeyModifiers.None;
+        if ((flags & ModifierShift) != 0) modifiers |= KeyModifiers.Shift;
+        if ((flags & ModifierControl) != 0) modifiers |= KeyModifiers.Control;
+        if ((flags & ModifierOption) != 0) modifiers |= KeyModifiers.Alt;
+        if ((flags & ModifierCommand) != 0) modifiers |= KeyModifiers.Meta;
+
+        WindowInputEvent e = new()
+        {
+            Type = type,
+            Modifiers = modifiers,
+            X = x,
+            Y = y,
+            Button = button,
+            WheelDelta = wheel,
+            Key = key,
+            Character = character,
+        };
+
+        RaiseInput(in e);
+    }
+
+    // A point in the window (points, y up) in the client area's pixels
+    (int X, int Y) ClientPixels(CGPoint point)
+    {
+        point = SendPoint(view, "convertPoint:fromView:", point, 0);
+
+        return ((int)Math.Floor(point.X * scale), (int)Math.Floor(point.Y * scale));
+    }
+
+    void SendMouse(WindowInputEventType type, nint e, MouseButton button = MouseButton.Left, int wheel = 0)
+    {
+        var (x, y) = ClientPixels(SendPoint(e, "locationInWindow"));
+
+        SendInput(type, (nuint)Send(e, "modifierFlags"), x, y, button, wheel);
+    }
+
+    // The system keeps sending a drag's moves, and its release, to the view it began in
+    [UnmanagedCallersOnly]
+    static void MouseMoved(nint self, nint sel, nint e) => With(self, e, static (window, e) => window.SendMouse(WindowInputEventType.MouseMove, e));
+
+    static bool Button(nint e, out MouseButton button)
+    {
+        // Ours are in the same order: left, right, middle
+        nint number = Send(e, "buttonNumber");
+
+        button = (MouseButton)number;
+
+        return (number >= 0) && (number <= 2);
+    }
+
+    [UnmanagedCallersOnly]
+    static void MousePressed(nint self, nint sel, nint e) => With(self, e, static (window, e) =>
+    {
+        if (!Button(e, out MouseButton button)) return;
+
+        window.buttons |= 1 << (int)button;
+
+        window.SendMouse(WindowInputEventType.MouseDown, e, button);
+    });
+
+    [UnmanagedCallersOnly]
+    static void MouseReleased(nint self, nint sel, nint e) => With(self, e, static (window, e) =>
+    {
+        if (!Button(e, out MouseButton button) || ((window.buttons & (1 << (int)button)) == 0)) return; // the press went elsewhere
+
+        window.buttons &= ~(1 << (int)button);
+
+        window.SendMouse(WindowInputEventType.MouseUp, e, button);
+    });
+
+    // Buttons released where the window didn't hear of it (in a dialog that opened while one was down)
+    void ReleaseLostButtons()
+    {
+        if (buttons == 0) return;
+
+        int held = (int)Send(Class("NSEvent"), "pressedMouseButtons");
+        var (x, y) = ClientPixels(SendPoint(window, "mouseLocationOutsideOfEventStream"));
+
+        for (int button = 0; button < 3; button++)
+        {
+            int bit = 1 << button;
+
+            if (((buttons & bit) == 0) || ((held & bit) != 0)) continue;
+
+            buttons &= ~bit;
+
+            SendInput(WindowInputEventType.MouseUp, CurrentFlags(), x, y, (MouseButton)button);
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    static void MouseEntered(nint self, nint sel, nint e) => With(self, e, static (window, _) =>
+    {
+        window.cursorInside = true;
+        window.ApplyCursor();
+    });
+
+    [UnmanagedCallersOnly]
+    static void MouseExited(nint self, nint sel, nint e) => With(self, e, static (window, e) =>
+    {
+        window.cursorInside = false;
+        window.ApplyCursor();
+
+        window.SendInput(WindowInputEventType.MouseLeave, (nuint)Send(e, "modifierFlags"));
+    });
+
+    // A trackpad (or Magic Mouse) scrolls by points: ten are a notch, as SDL has it. A wheel gives lines, sped up by the
+    // system, a slow notch being a fraction of one: at least a notch each.
+    [UnmanagedCallersOnly]
+    static void ScrollWheel(nint self, nint sel, nint e) => With(self, e, static (window, e) =>
+    {
+        double delta = SendDouble(e, "scrollingDeltaY");
+
+        if (delta == 0) return;
+
+        int wheel;
+
+        if (SendBool(e, "hasPreciseScrollingDeltas"))
+        {
+            // Whole units now, the rest with the next one
+            window.wheelRemainder += delta * 12;
+
+            wheel = (int)window.wheelRemainder;
+
+            window.wheelRemainder -= wheel;
+        }
+        else
+        {
+            wheel = 120 * Math.Sign(delta) * (int)Math.Ceiling(Math.Abs(delta));
+        }
+
+        if (wheel != 0) window.SendMouse(WindowInputEventType.MouseWheel, e, wheel: wheel);
+    });
+
+    // ---- keys and text ---------------------------------------------------------------------------------------
+
+    [UnmanagedCallersOnly]
+    static void KeyPressed(nint self, nint sel, nint e) => With(self, e, static (window, e) =>
+    {
+        nuint flags = (nuint)Send(e, "modifierFlags");
+        int key = VirtualKey(SendUShort(e, "keyCode"));
+
+        // Keys that go into text being composed (an input method's) aren't the app's
+        if ((key != 0) && (window.markedLength == 0)) window.SendInput(WindowInputEventType.KeyDown, flags, key: key);
+
+        // Shortcuts don't type. The handler may have closed the window.
+        if (((flags & ModifierCommand) != 0) || (window.view == 0)) return;
+
+        Send(window.view, "interpretKeyEvents:", Send(Class("NSArray"), "arrayWithObject:", e));
+    });
+
+    [UnmanagedCallersOnly]
+    static void KeyReleased(nint self, nint sel, nint e) => With(self, e, static (window, e) =>
+    {
+        int key = VirtualKey(SendUShort(e, "keyCode"));
+
+        if (key != 0) window.SendInput(WindowInputEventType.KeyUp, (nuint)Send(e, "modifierFlags"), key: key);
+    });
+
+    // A modifier went down or up: which one, and the flags as they are now
+    [UnmanagedCallersOnly]
+    static void FlagsChanged(nint self, nint sel, nint e) => With(self, e, static (window, e) =>
+    {
+        nuint flags = (nuint)Send(e, "modifierFlags");
+        ushort code = SendUShort(e, "keyCode");
+
+        (nuint either, nuint bit, nuint other) = code switch
+        {
+            0x38 => (ModifierShift, LeftShift, RightShift),
+            0x3C => (ModifierShift, RightShift, LeftShift),
+            0x3B => (ModifierControl, LeftControl, RightControl),
+            0x3E => (ModifierControl, RightControl, LeftControl),
+            0x3A => (ModifierOption, LeftOption, RightOption),
+            0x3D => (ModifierOption, RightOption, LeftOption),
+            0x37 => (ModifierCommand, LeftCommand, RightCommand),
+            0x36 => (ModifierCommand, RightCommand, LeftCommand),
+            _ => default((nuint, nuint, nuint)),
+        };
+
+        int key = VirtualKey(code);
+
+        if ((either == 0) || (key == 0)) return;
+
+        // Events made by programs (remote control) may not say which side: then it's this key's
+        bool down = ((flags & either) != 0) && (((flags & bit) != 0) || ((flags & other) == 0));
+
+        window.SendInput(down ? WindowInputEventType.KeyDown : WindowInputEventType.KeyUp, flags, key: key);
+    });
+
+    // Typed text, after the keyboard layout, dead keys and input methods
+    [UnmanagedCallersOnly]
+    static void InsertText(nint self, nint sel, nint text, NSRange replacement) => With(self, text, static (window, text) =>
+    {
+        window.markedLength = 0;
+
+        nuint flags = CurrentFlags();
+
+        foreach (System.Text.Rune rune in (Text(text) ?? "").EnumerateRunes())
+        {
+            // Control characters are keys, and so are the function keys, which Cocoa has as characters
+            if ((rune.Value < 0x20) || (rune.Value == 0x7F) || ((rune.Value >= 0xF700) && (rune.Value <= 0xF7FF))) continue;
+
+            window.SendInput(WindowInputEventType.Text, flags, character: rune.Value);
+        }
+    });
+
+    // Text being composed (a dead key, an input method) isn't shown, only taken once it's done
+    [UnmanagedCallersOnly]
+    static void SetMarkedText(nint self, nint sel, nint text, NSRange selected, NSRange replacement) =>
+        With(self, text, static (window, text) => window.markedLength = (nuint)(Text(text) ?? "").Length);
+
+    [UnmanagedCallersOnly]
+    static void UnmarkText(nint self, nint sel) => With(self, 0, static (window, _) => window.markedLength = 0);
+
+    static nuint MarkedLength(nint self) => windows.TryGetValue(self, out CocoaWindow? window) ? window.markedLength : 0;
+
+    [UnmanagedCallersOnly]
+    static byte HasMarkedText(nint self, nint sel) => (MarkedLength(self) > 0) ? (byte)1 : (byte)0;
+
+    [UnmanagedCallersOnly]
+    static NSRange MarkedRange(nint self, nint sel)
+    {
+        nuint length = MarkedLength(self);
+
+        return new NSRange { Location = (length > 0) ? 0 : NotFound, Length = length };
+    }
+
+    [UnmanagedCallersOnly]
+    static NSRange SelectedRange(nint self, nint sel) => new() { Location = NotFound };
+
+    [UnmanagedCallersOnly]
+    static nint ValidAttributes(nint self, nint sel) => Send(Class("NSArray"), "array");
+
+    [UnmanagedCallersOnly]
+    static nint AttributedSubstring(nint self, nint sel, NSRange range, nint actual) => 0;
+
+    [UnmanagedCallersOnly]
+    static nuint CharacterIndex(nint self, nint sel, CGPoint point) => 0;
+
+    // Where an input method puts its list of candidates: by the window's bottom left (the text's place isn't known here)
+    [UnmanagedCallersOnly]
+    static CGRect FirstRect(nint self, nint sel, NSRange range, nint actual)
+    {
+        if (!windows.TryGetValue(self, out CocoaWindow? window)) return default;
+
+        CGRect frame = SendRect(window.window, "frame");
+
+        return new CGRect { X = frame.X, Y = frame.Y };
+    }
+
+    // Keys that don't type (arrows, Return) come here as commands: they were sent as keys already
+    [UnmanagedCallersOnly]
+    static void DoCommand(nint self, nint sel, nint command) { }
+
+    // A Mac key code (a place on the keyboard, named for the US layout) -> Windows virtual-key code, 0 for keys without one
+    static int VirtualKey(ushort code) => (code < virtualKeys.Length) ? virtualKeys[code] : 0;
+
+    static readonly byte[] virtualKeys = MakeVirtualKeys();
+
+    static byte[] MakeVirtualKeys()
+    {
+        byte[] keys = new byte[0x80];
+
+        // The letters and digits
+        Set("ASDFHGZXCV", 0x00);
+        Set("BQWERYT", 0x0B);
+        Set("1234", 0x12);
+
+        void Set(string characters, int first)
+        {
+            for (int i = 0; i < characters.Length; i++) keys[first + i] = (byte)characters[i];
+        }
+
+        (int Code, char Key)[] rest = [(0x16, '6'), (0x17, '5'), (0x19, '9'), (0x1A, '7'), (0x1C, '8'), (0x1D, '0'), (0x1F, 'O'),
+            (0x20, 'U'), (0x22, 'I'), (0x23, 'P'), (0x25, 'L'), (0x26, 'J'), (0x28, 'K'), (0x2D, 'N'), (0x2E, 'M')];
+
+        foreach (var (code, key) in rest) keys[code] = (byte)key;
+
+        keys[0x18] = 0xBB;                  // =
+        keys[0x1B] = 0xBD;                  // -
+        keys[0x1E] = 0xDD;                  // ]
+        keys[0x21] = 0xDB;                  // [
+        keys[0x27] = 0xDE;                  // '
+        keys[0x29] = 0xBA;                  // ;
+        keys[0x2A] = 0xDC;                  // backslash
+        keys[0x2B] = 0xBC;                  // ,
+        keys[0x2C] = 0xBF;                  // /
+        keys[0x2F] = 0xBE;                  // .
+        keys[0x32] = 0xC0;                  // `
+        keys[0x0A] = 0xE2;                  // the key ISO keyboards have next to the left Shift
+
+        keys[0x24] = keys[0x4C] = 0x0D;     // Return, keypad Enter
+        keys[0x30] = 0x09;                  // Tab
+        keys[0x31] = 0x20;                  // Space
+        keys[0x33] = 0x08;                  // Delete (backwards)
+        keys[0x35] = 0x1B;                  // Escape
+        keys[0x72] = 0x2D;                  // Help (Insert)
+        keys[0x73] = 0x24;                  // Home
+        keys[0x74] = 0x21;                  // Page Up
+        keys[0x75] = 0x2E;                  // Forward Delete
+        keys[0x77] = 0x23;                  // End
+        keys[0x79] = 0x22;                  // Page Down
+        keys[0x7B] = 0x25;                  // Left
+        keys[0x7C] = 0x27;                  // Right
+        keys[0x7D] = 0x28;                  // Down
+        keys[0x7E] = 0x26;                  // Up
+
+        keys[0x37] = 0x5B;                  // Command, left and right (the Windows keys)
+        keys[0x36] = 0x5C;
+        keys[0x38] = 0xA0;                  // Shift
+        keys[0x3C] = 0xA1;
+        keys[0x3B] = 0xA2;                  // Control
+        keys[0x3E] = 0xA3;
+        keys[0x3A] = 0xA4;                  // Option
+        keys[0x3D] = 0xA5;
+
+        keys[0x41] = 0x6E;                  // the keypad
+        keys[0x43] = 0x6A;
+        keys[0x45] = 0x6B;
+        keys[0x47] = 0x90;                  // Clear (Num Lock)
+        keys[0x4B] = 0x6F;
+        keys[0x4E] = 0x6D;
+
+        for (int i = 0; i <= 7; i++) keys[0x52 + i] = (byte)(0x60 + i);
+
+        keys[0x5B] = 0x68;
+        keys[0x5C] = 0x69;
+
+        // F1 to F15 are all over the place
+        byte[] functionKeys = [0x7A, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65, 0x6D, 0x67, 0x6F, 0x69, 0x6B, 0x71];
+
+        for (int i = 0; i < functionKeys.Length; i++) keys[functionKeys[i]] = (byte)(0x70 + i);
+
+        return keys;
+    }
+}

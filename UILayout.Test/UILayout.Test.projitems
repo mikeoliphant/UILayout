@@ -10,5 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)LayoutTest.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)MacEvents.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)WindowCheck.cs" />
   </ItemGroup>
 </Project>

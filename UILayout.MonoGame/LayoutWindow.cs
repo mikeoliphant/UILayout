@@ -162,6 +162,10 @@ namespace UILayout
 
                 window.Show();
 
+                // On macOS a drawing surface set up while the window was hidden has to be updated once it shows
+                if (OperatingSystem.IsMacOS())
+                    host.Resize(window.ClientWidth, window.ClientHeight);
+
                 Tick(0);
 
                 window.Focus();
@@ -267,7 +271,7 @@ namespace UILayout
         }
 
         // The window moved to a monitor with another scale: the layout draws at it, and the window keeps its size in
-        // layout units (a top-level window keeps its pixels).
+        // layout units (a top-level window keeps its pixels, except on macOS).
         void ScaleChanged(double newScale)
         {
             if (newScale == scale) return;
@@ -278,7 +282,7 @@ namespace UILayout
 
             Layout.DisplayScale = (float)scale;
 
-            ResizeForScale(oldScale);
+            if (!window.ResizesWithScale) ResizeForScale(oldScale);
 
             lastTotalScale = Layout.TotalScale;
 

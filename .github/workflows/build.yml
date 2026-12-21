@@ -1,9 +1,17 @@
 # Builds UILayout (both backends, Windowing, the image processor and the test apps) on Windows and Linux. The NuGet
 # packages are packed only by release.yml.
+#
+# macOS only when asked for (Actions > Build > Run workflow, "macos"): its runners are scarce. There the test apps also
+# run, checking their own windows (UILayout.Test/WindowCheck.cs); their screenshots are the run's artifact.
 name: Build
 
 on:
   workflow_dispatch:
+    inputs:
+      macos:
+        description: "Also build and check macOS"
+        type: boolean
+        default: false
   # Every pull request gets the full check (no path filters)
   pull_request:
   # Pushes to master, except for documentation-only changes
@@ -26,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: ${{ fromJSON(inputs.macos && '["windows-latest","ubuntu-latest","macos-latest"]' || '["windows-latest","ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
 
@@ -41,3 +49,28 @@ jobs:
 
     - name: Build
       run: dotnet build UILayout.sln -c Release
+
+    # Each on its own, whatever became of the others
+    - name: Check the MonoGame window
+      if: ${{ !cancelled() && runner.os == 'macOS' }}
+      timeout-minutes: 3
+      run: MonoGameTest/bin/Release/net10.0/MonoGameTest --check screenshots/monogame
+
+    - name: Check the Skia window
+      if: ${{ !cancelled() && runner.os == 'macOS' }}
+      timeout-minutes: 3
+      run: SkiaTest/bin/Release/net10.0/SkiaTest --check screenshots/skia
+
+    - name: Check the file dialog
+      if: ${{ !cancelled() && runner.os == 'macOS' }}
+      timeout-minutes: 3
+      run: MonoGameTest/bin/Release/net10.0/MonoGameTest --check-dialog screenshots/dialog
+
+    - name: Upload the screenshots
+      if: ${{ !cancelled() && runner.os == 'macOS' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: macos-screenshots
+        path: screenshots
+        retention-days: 7
+        if-no-files-found: warn

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 	<!--
-		UILayout on MonoGame (DesktopGL), Windows and Linux (X11): drawing into a native window, either one owned by
+		UILayout on MonoGame (DesktopGL), Windows, Linux (X11) and macOS: drawing into a native window, either one owned by
 		someone else (a plugin editor's, through MonoGameHost) or a window of its own (LayoutWindow, a top-level window
 		from UILayout.Windowing), so apps and plugin editors share one window path.
 	-->

@@ -3,7 +3,7 @@
   <!--
     Native windows for apps and hosts written in C#: top-level and child windows with their native handles, a message
     loop with timers, input events, cursor, fullscreen, detaching and DPI. Managed only: it calls the operating
-    system's own libraries (user32 on Windows, libX11 on Linux), so nothing is built per platform.
+    system's own libraries (user32 on Windows, libX11 on Linux, AppKit on macOS), so nothing is built per platform.
 
     Independent of the rest of UILayout: it references nothing of UILayout's (no layout, MonoGame or Skia types), so
     it can become a repository of its own. What ties a window to a layout lives on UILayout's side.
@@ -14,7 +14,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>UILayout.Windowing</RootNamespace>
-    <Description>Native windows for .NET apps on Windows and Linux (X11): top-level and child windows, a message loop, input and DPI. Used by UILayout's backends.</Description>
+    <Description>Native windows for .NET apps on Windows, Linux (X11) and macOS: top-level and child windows, a message loop, input and DPI. Used by UILayout's backends.</Description>
   </PropertyGroup>
 
   <Import Project="..\Package.props" />

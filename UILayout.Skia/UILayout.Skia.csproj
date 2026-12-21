@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 	<!--
 		SkiaSharp apps with windows of their own: LayoutWindow draws a UILayout layout with Skia on the CPU, redrawing only
-		what changed, and shows it in a top-level window (UILayout.Windowing). Windows and Linux (X11).
+		what changed, and shows it in a top-level window (UILayout.Windowing). Windows, Linux (X11) and macOS.
 	-->
 	<PropertyGroup>
 		<TargetFramework>net10.0</TargetFramework>

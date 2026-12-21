@@ -547,21 +547,22 @@ namespace UILayout
                 // Not the Ctrl keys with the right Alt: Windows reports AltGr, which types characters, as Ctrl+Alt
                 bool altGr = inputManager.IsKeyDown(InputKey.RightAlt);
 
-                if (inputManager.WasPressed("TextLeft"))
-                {
-                    MoveTo(HasSelection ? SelectionStart : (InsertPosition - 1));
-                }
-                else if (inputManager.WasPressed("TextRight"))
-                {
-                    MoveTo(HasSelection ? SelectionEnd : (InsertPosition + 1));
-                }
-                else if (inputManager.WasPressed("TextHome"))
+                // The line's ends first: on macOS they are the arrows with Cmd
+                if (inputManager.WasPressed("TextHome"))
                 {
                     MoveTo(0);
                 }
                 else if (inputManager.WasPressed("TextEnd"))
                 {
                     MoveTo(text.Count);
+                }
+                else if (inputManager.WasPressed("TextLeft"))
+                {
+                    MoveTo(HasSelection ? SelectionStart : (InsertPosition - 1));
+                }
+                else if (inputManager.WasPressed("TextRight"))
+                {
+                    MoveTo(HasSelection ? SelectionEnd : (InsertPosition + 1));
                 }
                 else if (inputManager.WasPressed("TextDelete"))
                 {

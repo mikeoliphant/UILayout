@@ -45,7 +45,7 @@ namespace UILayout
             using var selectFileDialog = new NativeFileDialog()
                 .SelectFile();
 
-            if (!string.IsNullOrEmpty(patternName))
+            if (!string.IsNullOrEmpty(patternName) && !MatchesNothing(patternWildcard))
                 selectFileDialog.AddFilter(patternName, patternWildcard);
 
             string file;
@@ -58,6 +58,12 @@ namespace UILayout
             }
 
             return null;
+        }
+
+        // The macOS dialog takes a filter's patterns as extensions: with "*", for any file, no file could be chosen
+        static bool MatchesNothing(string patternWildcard)
+        {
+            return OperatingSystem.IsMacOS() && ((patternWildcard == null) || patternWildcard.Contains('*'));
         }
 
         public string GetSaveFile(string initialPath, string defaultName)
@@ -87,7 +93,7 @@ namespace UILayout
                 using var saveFileDialog = new NativeFileDialog()
                     .SaveFile();
 
-                if (!string.IsNullOrEmpty(patternName))
+                if (!string.IsNullOrEmpty(patternName) && !MatchesNothing(patternWildcard))
                     saveFileDialog.AddFilter(patternName, patternWildcard);
 
                 var result = saveFileDialog.Open(out file, initialPath, defaultName);
