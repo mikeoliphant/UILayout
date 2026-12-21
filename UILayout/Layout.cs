@@ -232,8 +232,13 @@ namespace UILayout
             // A focused text box's editing
             InputManager.AddMapping("TextLeft", new KeyMapping(InputKey.Left) { DoRepeat = true });
             InputManager.AddMapping("TextRight", new KeyMapping(InputKey.Right) { DoRepeat = true });
+            InputManager.AddMapping("TextHome", new KeyMapping(InputKey.Home) { ClaimsKeys = false });
+            InputManager.AddMapping("TextEnd", new KeyMapping(InputKey.End) { ClaimsKeys = false });
             InputManager.AddMapping("TextDelete", new KeyMapping(InputKey.Back) { DoRepeat = true });
+            InputManager.AddMapping("TextDeleteForward", new KeyMapping(InputKey.Delete) { DoRepeat = true, ClaimsKeys = false });
             InputManager.AddMapping("TextEnter", new KeyMapping(InputKey.Enter) { DoRepeat = true });
+            InputManager.AddMapping("TextPaste", new KeyMapping(InputKey.V) { Modifier = InputKey.LeftControl, ClaimsKeys = false });
+            InputManager.AddMapping("TextPaste", new KeyMapping(InputKey.V) { Modifier = InputKey.RightControl, ClaimsKeys = false });
         }
 
         public virtual void Exiting()

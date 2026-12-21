@@ -45,6 +45,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)UIElement.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)UITheme.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Layout.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Layout.Clipboard.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Layout.FileDialogs.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Layout.Scale.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Layout.ToolTips.cs" />

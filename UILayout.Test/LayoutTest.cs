@@ -168,6 +168,13 @@ namespace UILayout.Test
             buttons.Children.Add(new TextButton("Native File Selection", () =>
                 Layout.Current.GetFile(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments))));
 
+            buttons.Children.Add(new TextButton("Copy Text", () =>
+                Layout.Current.ShowContinuePopup(Layout.Current.SetClipboardText("Copied from UILayout:\n\u00e9 \u20ac") ?
+                    "Copied" : "Couldn't copy")));
+
+            buttons.Children.Add(new TextButton("Show Clipboard Text", () =>
+                Layout.Current.ShowContinuePopup(Layout.Current.GetClipboardText() ?? "No text on the clipboard")));
+
             foreach (UIElement button in buttons.Children)
                 button.HorizontalAlignment = EHorizontalAlignment.Stretch;
 

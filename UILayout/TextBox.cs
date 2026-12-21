@@ -12,7 +12,7 @@ namespace UILayout
     /// <summary>
     /// A box for typing a line of text: a <see cref="Frame"/> around the text and its cursor. The border takes the
     /// accent color while it has focus (it gets it when clicked, or from <see cref="Focus"/>) and when the mouse is over
-    /// it. Enter calls <see cref="EnterAction"/> and gives up the focus.
+    /// it. Enter calls <see cref="EnterAction"/> and gives up the focus. Ctrl+V pastes the clipboard's text, as one line.
     /// </summary>
     public class TextBox : Frame
     {
@@ -137,8 +137,11 @@ namespace UILayout
             public Action EnterAction { get; set; } = null;
 
             List<char> text = new();
+
+            // The part of the text that shows (the end is exclusive)
             int startDrawChar = 0;
             int endDrawChar = 0;
+
             RectF cursorRect;
             float blinkSecs = 0;
             int maxSize;
@@ -166,22 +169,14 @@ namespace UILayout
 
             public void SetText(string text)
             {
-                if (string.IsNullOrEmpty(text))
-                {
-                    this.text.Clear();
+                this.text.Clear();
 
-                    startDrawChar = 0;
-                    endDrawChar = 0;
-                    InsertPosition = 0;
-                }
-                else
-                {
-                    this.text = new List<char>(text);
+                if (!string.IsNullOrEmpty(text))
+                    this.text.AddRange(text);
 
-                    startDrawChar = 0;
-                    endDrawChar = this.text.Count - 1;
-                    InsertPosition = endDrawChar + 1;
-                }
+                startDrawChar = 0;
+                endDrawChar = 0;
+                InsertPosition = this.text.Count;
 
                 if (LayoutBounds.Width > 0)
                     UpdateCursor();
@@ -224,91 +219,100 @@ namespace UILayout
                 UpdateCursor();
             }
 
-            float GetVisibleTextWidth()
+            // Whether that part of the text (the end is exclusive) fits in the box
+            bool Fits(int start, int end)
             {
-                float width;
-                float height;
+                TextFont.MeasureString(CollectionsMarshal.AsSpan<char>(text).Slice(start, end - start), out float width, out _);
 
-                TextFont.MeasureString(CollectionsMarshal.AsSpan<char>(text).Slice(startDrawChar, endDrawChar - startDrawChar), out width, out height);
-
-                return width;
+                return width < ContentBounds.Width;
             }
 
             void AddChar(char c)
             {
                 text.Insert(InsertPosition, c);
                 InsertPosition++;
-                endDrawChar++;
 
                 UpdateCursor();
             }
 
-            void RemoveChar()
+            void RemoveCharAt(int position)
             {
-                if (InsertPosition > 0)
-                {
-                    text.RemoveAt(InsertPosition - 1);
+                if ((position < 0) || (position >= text.Count))
+                    return;
+
+                text.RemoveAt(position);
+
+                if (InsertPosition > position)
                     InsertPosition--;
-                    endDrawChar--;
+
+                UpdateCursor();
+            }
+
+            void MoveTo(int position)
+            {
+                if ((position < 0) || (position > text.Count) || (position == InsertPosition))
+                    return;
+
+                InsertPosition = position;
+
+                UpdateCursor();
+            }
+
+            // The clipboard's text at the cursor, as much as there is room for. Line breaks, other control characters
+            // and what the font doesn't have are left out, as when typing.
+            void Paste()
+            {
+                string pasted = Layout.Current.GetClipboardText();
+
+                if (string.IsNullOrEmpty(pasted))
+                    return;
+
+                List<char> chars = new();
+
+                foreach (char c in pasted)
+                {
+                    if ((text.Count + chars.Count) >= maxSize)
+                        break;
+
+                    if (!char.IsControl(c) && TextFont.HasGlyph(c))
+                        chars.Add(c);
                 }
 
+                text.InsertRange(InsertPosition, chars);
+                InsertPosition += chars.Count;
+
+                blinkSecs = 0;
+
                 UpdateCursor();
             }
 
+            // After the text, the cursor or the size changed: the part of the text that shows always has the cursor in
+            // it, moves only as far as it has to, and fills the box where there's text for it.
             void UpdateCursor()
             {
+                // The cursor is off the start: a few characters before it show too
                 if (InsertPosition < startDrawChar)
-                {
                     startDrawChar = Math.Max(InsertPosition - 5, 0);
-                }
 
-                if (InsertPosition > endDrawChar)
+                // The furthest back it can start with the cursor still in the box
+                int firstStart = InsertPosition;
+
+                while ((firstStart > startDrawChar) && Fits(firstStart - 1, InsertPosition))
+                    firstStart--;
+
+                startDrawChar = firstStart;
+
+                // As much after the cursor as there is room for
+                endDrawChar = InsertPosition;
+
+                while ((endDrawChar < text.Count) && Fits(startDrawChar, endDrawChar + 1))
+                    endDrawChar++;
+
+                // Room left after the end of the text: more of what's before
+                if (endDrawChar == text.Count)
                 {
-                    endDrawChar = Math.Min(endDrawChar + 5, text.Count);
-                }
-
-                // Down to no characters at most: with no room (a window far too small for the layout), even those are
-                // too wide
-                while ((endDrawChar > startDrawChar) && (GetVisibleTextWidth() >= ContentBounds.Width))
-                {
-                    if (endDrawChar > InsertPosition)
-                    {
-                        endDrawChar--;
-                    }
-                    else
-                    {
-                        startDrawChar++;
-                    }
-                }
-
-                while (GetVisibleTextWidth() < ContentBounds.Width)
-                {
-                    if (endDrawChar < (text.Count - 1))
-                    {
-                        endDrawChar++;
-
-                        if (GetVisibleTextWidth() >= ContentBounds.Width)
-                        {
-                            endDrawChar--;
-
-                            break;
-                        }
-                    }
-                    else if (startDrawChar > 0)
-                    {
+                    while ((startDrawChar > 0) && Fits(startDrawChar - 1, endDrawChar))
                         startDrawChar--;
-
-                        if (GetVisibleTextWidth() >= ContentBounds.Width)
-                        {
-                            startDrawChar++;
-
-                            break;
-                        }
-                    }
-                    else
-                    {
-                        break;
-                    }
                 }
 
                 float width;
@@ -348,7 +352,7 @@ namespace UILayout
 
                 InsertPosition = startDrawChar;
 
-                do
+                while (InsertPosition < endDrawChar)
                 {
                     TextFont.MeasureString(CollectionsMarshal.AsSpan<char>(text).Slice(startDrawChar, InsertPosition - startDrawChar), out width, out height);
 
@@ -359,7 +363,6 @@ namespace UILayout
 
                     InsertPosition++;
                 }
-                while (InsertPosition < endDrawChar);
 
                 UpdateCursor();
 
@@ -419,28 +422,32 @@ namespace UILayout
 
                 if (inputManager.WasPressed("TextLeft"))
                 {
-                    if (InsertPosition > 0)
-                    {
-                        InsertPosition--;
-
-                        UpdateCursor();
-                    }
+                    MoveTo(InsertPosition - 1);
                 }
                 else if (inputManager.WasPressed("TextRight"))
                 {
-                    if (InsertPosition < text.Count)
-                    {
-                        InsertPosition++;
-
-                        UpdateCursor();
-                    }
-                }            
+                    MoveTo(InsertPosition + 1);
+                }
+                else if (inputManager.WasPressed("TextHome"))
+                {
+                    MoveTo(0);
+                }
+                else if (inputManager.WasPressed("TextEnd"))
+                {
+                    MoveTo(text.Count);
+                }
                 else if (inputManager.WasPressed("TextDelete"))
                 {
-                    if (InsertPosition > 0)
-                    {
-                        RemoveChar();
-                    }
+                    RemoveCharAt(InsertPosition - 1);
+                }
+                else if (inputManager.WasPressed("TextDeleteForward"))
+                {
+                    RemoveCharAt(InsertPosition);
+                }
+                else if (inputManager.WasPressed("TextPaste") && !inputManager.IsKeyDown(InputKey.RightAlt))
+                {
+                    // Not with the right Alt: Windows reports AltGr, which types characters, as Ctrl+Alt
+                    Paste();
                 }
                 else if (inputManager.WasPressed("TextEnter"))
                 {
