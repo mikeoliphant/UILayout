@@ -12,7 +12,8 @@ namespace UILayout
     /// <summary>
     /// A box for typing a line of text: a <see cref="Frame"/> around the text and its cursor. The border takes the
     /// accent color while it has focus (it gets it when clicked, or from <see cref="Focus"/>) and when the mouse is over
-    /// it. Enter calls <see cref="EnterAction"/> and gives up the focus. Ctrl+V pastes the clipboard's text, as one line.
+    /// it. Enter calls <see cref="EnterAction"/> and gives up the focus. Dragging the mouse selects text; Ctrl+C
+    /// and Ctrl+X copy and cut it, and Ctrl+V pastes the clipboard's text, as one line.
     /// </summary>
     public class TextBox : Frame
     {
@@ -142,6 +143,15 @@ namespace UILayout
             int startDrawChar = 0;
             int endDrawChar = 0;
 
+            // The selected text is what's between here and the cursor (none when they are the same)
+            int selectionAnchor = 0;
+            UIColor selectionColor;
+
+            // While dragging a selection: where the mouse is, from the start of the text's room, and the time to the
+            // next character when it's off an end
+            float dragX;
+            float dragScrollSecs = 0;
+
             RectF cursorRect;
             float blinkSecs = 0;
             int maxSize;
@@ -154,6 +164,7 @@ namespace UILayout
 
                 TextFont = Layout.Current.Theme.Font;
                 TextColor = Layout.Current.Theme.Text;
+                selectionColor = Layout.Current.Theme.Active;
             }
 
             // The layout's keyboard focus: one element has it at a time
@@ -177,6 +188,7 @@ namespace UILayout
                 startDrawChar = 0;
                 endDrawChar = 0;
                 InsertPosition = this.text.Count;
+                selectionAnchor = InsertPosition;
 
                 if (LayoutBounds.Width > 0)
                     UpdateCursor();
@@ -197,8 +209,10 @@ namespace UILayout
             {
                 if (hasFocus)
                     blinkSecs = 0;
+                else
+                    selectionAnchor = InsertPosition;
 
-                Layout.Current.AddDirtyRect(cursorRect);
+                InvalidateVisual();
 
                 owner.UpdateColors();
             }
@@ -227,72 +241,112 @@ namespace UILayout
                 return width < ContentBounds.Width;
             }
 
-            void AddChar(char c)
+            bool HasSelection => (selectionAnchor != InsertPosition);
+            int SelectionStart => Math.Min(selectionAnchor, InsertPosition);
+            int SelectionEnd => Math.Max(selectionAnchor, InsertPosition);
+
+            // Moves the cursor, to an end of the text at most: dropping the selection, or changing how far it goes
+            void MoveTo(int position, bool select = false)
             {
-                text.Insert(InsertPosition, c);
-                InsertPosition++;
+                position = Math.Clamp(position, 0, text.Count);
 
-                UpdateCursor();
-            }
-
-            void RemoveCharAt(int position)
-            {
-                if ((position < 0) || (position >= text.Count))
-                    return;
-
-                text.RemoveAt(position);
-
-                if (InsertPosition > position)
-                    InsertPosition--;
-
-                UpdateCursor();
-            }
-
-            void MoveTo(int position)
-            {
-                if ((position < 0) || (position > text.Count) || (position == InsertPosition))
+                if ((position == InsertPosition) && (select || !HasSelection))
                     return;
 
                 InsertPosition = position;
 
+                if (!select)
+                    selectionAnchor = position;
+
                 UpdateCursor();
             }
 
-            // The clipboard's text at the cursor, as much as there is room for. Line breaks, other control characters
-            // and what the font doesn't have are left out, as when typing.
-            void Paste()
+            // Every edit is one of these two: the cursor ends up after it, with nothing selected
+            void RemoveText(int start, int end)
             {
-                string pasted = Layout.Current.GetClipboardText();
+                start = Math.Max(start, 0);
+                end = Math.Min(end, text.Count);
 
-                if (string.IsNullOrEmpty(pasted))
+                if (start >= end)
                     return;
 
-                List<char> chars = new();
+                text.RemoveRange(start, end - start);
 
-                foreach (char c in pasted)
+                InsertPosition = start;
+                selectionAnchor = start;
+
+                UpdateCursor();
+            }
+
+            // In place of the selected text; as much as there is room for, without control characters (line breaks) and
+            // what the font doesn't have. Nothing changes if that leaves nothing.
+            void InsertText(ReadOnlySpan<char> newText)
+            {
+                int room = maxSize - (text.Count - (SelectionEnd - SelectionStart));
+                int position = SelectionStart;
+                bool inserted = false;
+
+                foreach (char c in newText)
                 {
-                    if ((text.Count + chars.Count) >= maxSize)
+                    if (room <= 0)
                         break;
 
-                    if (!char.IsControl(c) && TextFont.HasGlyph(c))
-                        chars.Add(c);
+                    if (char.IsControl(c) || !TextFont.HasGlyph(c))
+                        continue;
+
+                    if (!inserted)
+                    {
+                        RemoveText(SelectionStart, SelectionEnd);
+
+                        inserted = true;
+                    }
+
+                    text.Insert(position, c);
+
+                    position++;
+                    room--;
                 }
 
-                text.InsertRange(InsertPosition, chars);
-                InsertPosition += chars.Count;
+                if (!inserted)
+                    return;
 
+                InsertPosition = position;
+                selectionAnchor = position;
                 blinkSecs = 0;
 
                 UpdateCursor();
+            }
+
+            // Returns whether the selected text is on the clipboard now. With nothing selected, the clipboard keeps what
+            // it has.
+            bool Copy()
+            {
+                if (!HasSelection)
+                    return false;
+
+                return Layout.Current.SetClipboardText(
+                    new string(CollectionsMarshal.AsSpan<char>(text).Slice(SelectionStart, SelectionEnd - SelectionStart)));
+            }
+
+            void Cut()
+            {
+                // Not lost if it couldn't be copied
+                if (Copy())
+                    RemoveText(SelectionStart, SelectionEnd);
+            }
+
+            void Paste()
+            {
+                InsertText(Layout.Current.GetClipboardText());
             }
 
             // After the text, the cursor or the size changed: the part of the text that shows always has the cursor in
             // it, moves only as far as it has to, and fills the box where there's text for it.
             void UpdateCursor()
             {
-                // The cursor is off the start: a few characters before it show too
+                // The cursor is off the start: a few characters before it show too (dragging, they come one at a time)
                 if (InsertPosition < startDrawChar)
-                    startDrawChar = Math.Max(InsertPosition - 5, 0);
+                    startDrawChar = Math.Max(InsertPosition - (HaveTouchCapture ? 0 : 5), 0);
 
                 // The furthest back it can start with the cursor still in the box
                 int firstStart = InsertPosition;
@@ -315,12 +369,7 @@ namespace UILayout
                         startDrawChar--;
                 }
 
-                float width;
-                float height;
-
-                TextFont.MeasureString(CollectionsMarshal.AsSpan<char>(text).Slice(startDrawChar, InsertPosition - startDrawChar), out width, out height);
-
-                cursorRect.X = ContentBounds.X + width + 1;
+                cursorRect.X = ContentBounds.X + GetTextX(InsertPosition) + 1;
                 cursorRect.Y = ContentBounds.Y + 2;
                 cursorRect.Width = Math.Max(1, TextFont.TextHeight / 12.0f);
                 cursorRect.Height = ContentBounds.Height - 4;
@@ -342,31 +391,56 @@ namespace UILayout
 
             bool CursorOn => (((int)(blinkSecs * 2)) % 2) == 0;
 
-            int FindInsertPosition(float relativeX)
+            // Where a character that shows starts, from the start of the text's room
+            float GetTextX(int position)
             {
-                if (text.Count == 0)
-                    return 0;
+                TextFont.MeasureString(CollectionsMarshal.AsSpan<char>(text).Slice(startDrawChar, position - startDrawChar), out float width, out _);
 
-                float width;
-                float height;
+                return width;
+            }
 
-                InsertPosition = startDrawChar;
+            // The place between characters that show nearest to x (as GetTextX)
+            int FindPosition(float x)
+            {
+                float left = 0;
 
-                while (InsertPosition < endDrawChar)
+                for (int i = startDrawChar; i < endDrawChar; i++)
                 {
-                    TextFont.MeasureString(CollectionsMarshal.AsSpan<char>(text).Slice(startDrawChar, InsertPosition - startDrawChar), out width, out height);
+                    float right = GetTextX(i + 1);
 
-                    if (width > relativeX)
-                    {
-                        break;
-                    }
+                    if (x < ((left + right) / 2))
+                        return i;
 
-                    InsertPosition++;
+                    left = right;
                 }
 
-                UpdateCursor();
+                return endDrawChar;
+            }
 
-                return InsertPosition;
+            // The mouse is held off an end of the box while selecting: the text scrolls by, 30 characters a second
+            void DragScroll()
+            {
+                int direction = (dragX < 0) ? -1 : ((dragX > ContentBounds.Width) ? 1 : 0);
+
+                if (direction == 0)
+                {
+                    dragScrollSecs = 0;
+
+                    return;
+                }
+
+                const float SecsPerChar = 1 / 30.0f;
+
+                dragScrollSecs += Layout.Current.SecondsElapsed;
+
+                int chars = (int)(dragScrollSecs / SecsPerChar);
+
+                if (chars == 0)
+                    return;
+
+                dragScrollSecs -= chars * SecsPerChar;
+
+                MoveTo(InsertPosition + (direction * chars), select: true);
             }
 
             public override bool HandleTextInput(char c)
@@ -376,13 +450,7 @@ namespace UILayout
 
                 blinkSecs = 0;
 
-                if (text.Count < maxSize)
-                {
-                    if (TextFont.HasGlyph(c))
-                    {
-                        AddChar(c);
-                    }
-                }
+                InsertText(new ReadOnlySpan<char>(in c));
 
                 return true;
             }
@@ -420,13 +488,19 @@ namespace UILayout
 
                 Blink();
 
+                if (HaveTouchCapture)
+                    DragScroll();
+
+                // Not the Ctrl keys with the right Alt: Windows reports AltGr, which types characters, as Ctrl+Alt
+                bool altGr = inputManager.IsKeyDown(InputKey.RightAlt);
+
                 if (inputManager.WasPressed("TextLeft"))
                 {
-                    MoveTo(InsertPosition - 1);
+                    MoveTo(HasSelection ? SelectionStart : (InsertPosition - 1));
                 }
                 else if (inputManager.WasPressed("TextRight"))
                 {
-                    MoveTo(InsertPosition + 1);
+                    MoveTo(HasSelection ? SelectionEnd : (InsertPosition + 1));
                 }
                 else if (inputManager.WasPressed("TextHome"))
                 {
@@ -438,15 +512,28 @@ namespace UILayout
                 }
                 else if (inputManager.WasPressed("TextDelete"))
                 {
-                    RemoveCharAt(InsertPosition - 1);
+                    if (HasSelection)
+                        RemoveText(SelectionStart, SelectionEnd);
+                    else
+                        RemoveText(InsertPosition - 1, InsertPosition);
                 }
                 else if (inputManager.WasPressed("TextDeleteForward"))
                 {
-                    RemoveCharAt(InsertPosition);
+                    if (HasSelection)
+                        RemoveText(SelectionStart, SelectionEnd);
+                    else
+                        RemoveText(InsertPosition, InsertPosition + 1);
                 }
-                else if (inputManager.WasPressed("TextPaste") && !inputManager.IsKeyDown(InputKey.RightAlt))
+                else if (!altGr && inputManager.WasPressed("TextCopy"))
                 {
-                    // Not with the right Alt: Windows reports AltGr, which types characters, as Ctrl+Alt
+                    Copy();
+                }
+                else if (!altGr && inputManager.WasPressed("TextCut"))
+                {
+                    Cut();
+                }
+                else if (!altGr && inputManager.WasPressed("TextPaste"))
+                {
                     Paste();
                 }
                 else if (inputManager.WasPressed("TextEnter"))
@@ -461,17 +548,46 @@ namespace UILayout
 
             public override bool HandleTouch(in Touch touch)
             {
-                if (touch.TouchState == ETouchState.Pressed)
+                switch (touch.TouchState)
                 {
-                    Focus();
+                    case ETouchState.Pressed:
+                        Focus();
 
-                    InsertPosition = FindInsertPosition(touch.Position.X - ContentBounds.X);
+                        blinkSecs = 0;
+
+                        MoveTo(FindPosition(touch.Position.X - ContentBounds.X));
 
 #if ANDROID
-                    ShowKeyboardInput();
+                        ShowKeyboardInput();
+#else
+                        // Dragging from here selects
+                        dragX = touch.Position.X - ContentBounds.X;
+                        dragScrollSecs = 0;
+
+                        CaptureTouch(touch);
 #endif
 
-                    return true;
+                        return true;
+
+                    case ETouchState.Moved:
+                    case ETouchState.Held:
+                        if (!HaveTouchCapture)
+                            break;
+
+                        dragX = touch.Position.X - ContentBounds.X;
+
+                        MoveTo(FindPosition(dragX), select: true);
+
+                        return true;
+
+                    case ETouchState.Released:
+                    case ETouchState.Invalid:
+                        if (!HaveTouchCapture)
+                            break;
+
+                        ReleaseTouch();
+
+                        return true;
                 }
 
                 return base.HandleTouch(touch);
@@ -480,6 +596,15 @@ namespace UILayout
             protected override void DrawContents()
             {
                 base.DrawContents();
+
+                if (HasSelection)
+                {
+                    float left = GetTextX(Math.Clamp(SelectionStart, startDrawChar, endDrawChar));
+                    float right = GetTextX(Math.Clamp(SelectionEnd, startDrawChar, endDrawChar));
+
+                    Layout.Current.GraphicsContext.DrawRectangle(
+                        new RectF(ContentBounds.X + left, ContentBounds.Y, right - left, ContentBounds.Height), selectionColor);
+                }
 
                 Layout.Current.GraphicsContext.DrawText(CollectionsMarshal.AsSpan<char>(text).Slice(startDrawChar, endDrawChar - startDrawChar), TextFont, ContentBounds.X, ContentBounds.Y, TextColor);
 

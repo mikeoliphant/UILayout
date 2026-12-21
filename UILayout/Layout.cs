@@ -237,6 +237,10 @@ namespace UILayout
             InputManager.AddMapping("TextDelete", new KeyMapping(InputKey.Back) { DoRepeat = true });
             InputManager.AddMapping("TextDeleteForward", new KeyMapping(InputKey.Delete) { DoRepeat = true, ClaimsKeys = false });
             InputManager.AddMapping("TextEnter", new KeyMapping(InputKey.Enter) { DoRepeat = true });
+            InputManager.AddMapping("TextCopy", new KeyMapping(InputKey.C) { Modifier = InputKey.LeftControl, ClaimsKeys = false });
+            InputManager.AddMapping("TextCopy", new KeyMapping(InputKey.C) { Modifier = InputKey.RightControl, ClaimsKeys = false });
+            InputManager.AddMapping("TextCut", new KeyMapping(InputKey.X) { Modifier = InputKey.LeftControl, ClaimsKeys = false });
+            InputManager.AddMapping("TextCut", new KeyMapping(InputKey.X) { Modifier = InputKey.RightControl, ClaimsKeys = false });
             InputManager.AddMapping("TextPaste", new KeyMapping(InputKey.V) { Modifier = InputKey.LeftControl, ClaimsKeys = false });
             InputManager.AddMapping("TextPaste", new KeyMapping(InputKey.V) { Modifier = InputKey.RightControl, ClaimsKeys = false });
         }
