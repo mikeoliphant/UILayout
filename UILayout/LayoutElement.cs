@@ -75,6 +75,18 @@ namespace UILayout
         }
     }
 
+    /// <summary>Where a stack's children go when there is more room than they need
+    /// (<see cref="ListUIElement.ChildDistribution"/>).</summary>
+    public enum EChildDistribution
+    {
+        /// <summary>Together at the start.</summary>
+        Packed,
+        /// <summary>The first at the start and the last at the end, with equal space between them.</summary>
+        SpaceBetween,
+        /// <summary>Equal space before, between and after them.</summary>
+        SpaceEvenly
+    }
+
     public class ListUIElement : LayoutElement
     {
         protected List<UIElement> children = new List<UIElement>();
@@ -82,6 +94,13 @@ namespace UILayout
         public bool DrawInReverse { get; set; }
         public float ChildSpacing { get; set; }
         public bool ChildrenEqualSize { get; set; }
+
+        /// <summary>
+        /// What a stack does with the room its children leave (Packed by default). Stretched children take that room
+        /// themselves, as equal-sized ones do, so it only matters without any; and the stack needs the room: stretch it.
+        /// <see cref="ChildSpacing"/> is still the least space between two children.
+        /// </summary>
+        public EChildDistribution ChildDistribution { get; set; } = EChildDistribution.Packed;
 
         public virtual List<UIElement> Children
         {
@@ -100,6 +119,29 @@ namespace UILayout
             }
 
             return false;
+        }
+
+        // Where a stack's children start and the space between them, when they (count of them) leave spareRoom, after
+        // their own sizes and the spacing between them, and none of them takes it
+        internal void GetDistribution(float spareRoom, int count, out float start, out float spacing)
+        {
+            start = 0;
+            spacing = ChildSpacing;
+
+            if (spareRoom <= 0)
+                return;
+
+            if ((ChildDistribution == EChildDistribution.SpaceBetween) && (count > 1))
+            {
+                spacing += spareRoom / (count - 1);
+            }
+            else if (ChildDistribution == EChildDistribution.SpaceEvenly)
+            {
+                spacing = Math.Max(ChildSpacing, (spareRoom + (ChildSpacing * (count - 1))) / (count + 1));
+
+                // What's left at the two ends
+                start = (spareRoom - ((spacing - ChildSpacing) * (count - 1))) / 2;
+            }
         }
 
         protected override void DrawContents()
@@ -203,7 +245,10 @@ namespace UILayout
 
             for (int i = Children.Count - 1; i >= 0; i--)
             {
-                (Children[i] as UIElement).HandleInput(inputManager);
+                UIElement child = Children[i] as UIElement;
+
+                if (child.Visible)
+                    child.HandleInput(inputManager);
             }
         }
 
@@ -263,6 +308,7 @@ namespace UILayout
 
             float neededHeight = 0;
 
+            int visibleChildCount = 0;
             int greedyChildCount = 0;
 
             for (int i = 0; i < children.Count; i++)
@@ -277,6 +323,7 @@ namespace UILayout
 
                 child.GetSize(out childWidth, out childHeight);
 
+                visibleChildCount++;
                 neededHeight += childHeight;
 
                 if (HasVisibleChildAfter(i))
@@ -288,9 +335,17 @@ namespace UILayout
                     greedyChildCount++;
             }
 
-            float extraHeight = (ContentBounds.Height - neededHeight) / greedyChildCount;
+            float spareHeight = ContentBounds.Height - neededHeight;
 
+            // Shared by the stretched children; without any, it goes around the children
+            float extraHeight = 0;
             float yOffset = 0;
+            float spacing = ChildSpacing;
+
+            if (greedyChildCount > 0)
+                extraHeight = spareHeight / greedyChildCount;
+            else
+                GetDistribution(spareHeight, visibleChildCount, out yOffset, out spacing);
 
             for (int i = 0; i < children.Count; i++)
             {
@@ -301,7 +356,7 @@ namespace UILayout
 
                 if (ChildrenEqualSize)
                 {
-                    float height = ContentBounds.Height / greedyChildCount;
+                    float height = Math.Max((ContentBounds.Height - (spacing * (visibleChildCount - 1))) / visibleChildCount, 0);
 
                     child.SetBounds(new RectF(ContentBounds.Left, ContentBounds.Top + yOffset, ContentBounds.Width, height), this);
 
@@ -326,11 +381,11 @@ namespace UILayout
 
                         yOffset += childHeight;
                     }
+                }
 
-                    if (HasVisibleChildAfter(i))
-                    {
-                        yOffset += ChildSpacing;
-                    }
+                if (HasVisibleChildAfter(i))
+                {
+                    yOffset += spacing;
                 }
             }
         }
@@ -373,6 +428,7 @@ namespace UILayout
            
             float neededWidth = 0;
 
+            int visibleChildCount = 0;
             int greedyChildCount = 0;
 
             for (int i = 0; i < children.Count; i++)
@@ -387,6 +443,7 @@ namespace UILayout
 
                 child.GetSize(out childWidth, out childHeight);
 
+                visibleChildCount++;
                 neededWidth += childWidth;
 
                 if (HasVisibleChildAfter(i))
@@ -398,9 +455,17 @@ namespace UILayout
                     greedyChildCount++;
             }
 
-            float extraWidth = (ContentBounds.Width - neededWidth) / greedyChildCount;
+            float spareWidth = ContentBounds.Width - neededWidth;
 
+            // Shared by the stretched children; without any, it goes around the children
+            float extraWidth = 0;
             float xOffset = 0;
+            float spacing = ChildSpacing;
+
+            if (greedyChildCount > 0)
+                extraWidth = spareWidth / greedyChildCount;
+            else
+                GetDistribution(spareWidth, visibleChildCount, out xOffset, out spacing);
 
             for (int i = 0; i < children.Count; i++)
             {
@@ -411,7 +476,7 @@ namespace UILayout
 
                 if (ChildrenEqualSize)
                 {
-                    float width = ContentBounds.Width / greedyChildCount;
+                    float width = Math.Max((ContentBounds.Width - (spacing * (visibleChildCount - 1))) / visibleChildCount, 0);
 
                     child.SetBounds(new RectF(ContentBounds.Left + xOffset, ContentBounds.Top, width, ContentBounds.Height), this);
 
@@ -440,7 +505,7 @@ namespace UILayout
 
                 if (HasVisibleChildAfter(i))
                 {
-                    xOffset += ChildSpacing;
+                    xOffset += spacing;
                 }
             }
         }

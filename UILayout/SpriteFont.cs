@@ -104,7 +104,9 @@ namespace UILayout
                 this.glyphs[glyph.Character] = glyph;
             }
 
-            LineHeight = GlyphHeight = glyphs[0].Height;
+            // A font that adds its own glyphs sets these itself
+            if (glyphs.Length > 0)
+                LineHeight = GlyphHeight = glyphs[0].Height;
         }
 
         public bool HasGlyph(char c)
@@ -328,23 +330,19 @@ namespace UILayout
     public class SpriteFontFixedWidth : SpriteFont
     {
         public SpriteFontFixedWidth(UIImage fontImage)
-            : base(fontImage, new SpriteFontGlyph[0])   // fix this
+            : base(fontImage, new SpriteFontGlyph[0])
         {
-            this.fontImage = fontImage;
-
             width = fontImage.Width;
             height = fontImage.Height;
 
             InitializeFixedWidth();
-
-            LineHeight = height;
         }
 
         void InitializeFixedWidth()
         {
             IsFixedWidth = true;
 
-            LineHeight = 8;
+            LineHeight = GlyphHeight = 8;
 
             for (int i = 0; i < 26; i++)
             {

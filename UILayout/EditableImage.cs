@@ -29,6 +29,8 @@ namespace UILayout
             this.imageHeight = imageHeight;
 
             canvasData = new UIColor[imageWidth * imageHeight];
+
+            Image = new UIImage(imageWidth, imageHeight);
         }
 
         public EditableImage(UIImage image)
