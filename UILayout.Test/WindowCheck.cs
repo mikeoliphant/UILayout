@@ -36,13 +36,14 @@ namespace UILayout.Test
 
         NativeWindow Native => window.Window;
 
-        /// <summary>Runs the window with the checks the arguments ask for: --check or --check-dialog, and a folder for the
-        /// screenshots. Returns the process's exit code, or null without either.</summary>
+        /// <summary>Runs the window with the checks the arguments ask for: --check, --check-dialog or --check-retina (which
+        /// switches the display's mode while it runs), and a folder for the screenshots. Returns the process's exit code, or null without either.</summary>
         public static int? Run(string[] args, LayoutWindow window, LayoutTest test)
         {
             int check = Array.IndexOf(args, "--check");
             int dialog = Array.IndexOf(args, "--check-dialog");
-            int index = Math.Max(check, dialog);
+            int retina = Array.IndexOf(args, "--check-retina");
+            int index = Math.Max(Math.Max(check, dialog), retina);
 
             if ((index < 0) || (index + 1 >= args.Length)) return null;
 
@@ -52,7 +53,9 @@ namespace UILayout.Test
 
             var run = new WindowCheck(window, test, folder);
 
-            return run.Run((dialog >= 0) ? run.DialogSteps() : run.Steps());
+            if (check >= 0) MeasureLoop();
+
+            return run.Run((dialog >= 0) ? run.DialogSteps() : (retina >= 0) ? run.RetinaSteps() : run.Steps());
         }
 
         int Run(IEnumerable<double> steps)
@@ -112,6 +115,38 @@ namespace UILayout.Test
             return (failures == 0) ? 0 : 1;
         }
 
+        // The timers' pace without a window showing, and the system's own: what the ones below are compared with
+        static void MeasureLoop()
+        {
+            Stopwatch clock = Stopwatch.StartNew();
+
+            for (int i = 0; i < 50; i++) Thread.Sleep(1);
+
+            Console.WriteLine("Sleep(1): " + (clock.Elapsed.TotalMilliseconds / 50).ToString("0.0") + " ms");
+
+            CountLoop("Timer without a window");
+
+            if (OperatingSystem.IsMacOS())
+            {
+                using (MacEvents.BeginActivity()) CountLoop("Timer without a window, latency critical");
+            }
+        }
+
+        static void CountLoop(string what)
+        {
+            int count = 0;
+
+            using (WindowLoop.StartTimer(TimeSpan.FromMilliseconds(10), elapsed => count++))
+            using (WindowLoop.StartTimer(TimeSpan.FromSeconds(1), elapsed => WindowLoop.Quit()))
+            {
+                WindowLoop.Run();
+            }
+
+            Console.WriteLine(what + ": " + count + " ticks of 10 ms in a second");
+        }
+
+        static double ProcessorSeconds => Process.GetCurrentProcess().TotalProcessorTime.TotalSeconds;
+
         void Check(bool ok, string what)
         {
             if (!ok) failures++;
@@ -143,11 +178,29 @@ namespace UILayout.Test
             CheckEqual(WindowState.Normal, Native.State, "state");
 
             int start = ticks;
+            double busy = ProcessorSeconds;
 
             yield return 1;
 
-            Console.WriteLine("Timer: " + (ticks - start) + " ticks of 10 ms in a second");
-            Check(ticks - start > 30, "timers run");
+            int count = ticks - start;
+
+            Console.WriteLine("Timer: " + count + " ticks of 10 ms in a second, processor time " + (ProcessorSeconds - busy).ToString("0.00") + " s");
+
+            if (OperatingSystem.IsMacOS())
+            {
+                IDisposable activity = MacEvents.BeginActivity();
+
+                start = ticks;
+                busy = ProcessorSeconds;
+
+                yield return 1;
+
+                Console.WriteLine("Timer, latency critical: " + (ticks - start) + " ticks, processor time " + (ProcessorSeconds - busy).ToString("0.00") + " s");
+
+                activity.Dispose();
+            }
+
+            Check(count > 30, "timers run");
 
             Screenshot("start");
 
@@ -178,7 +231,10 @@ namespace UILayout.Test
 
             // Place
             var work = Native.WorkArea;
-            int x = work.X + 60, y = work.Y + 80;
+            var frame = Native.FrameInsets;
+
+            // A window too tall for there on a small screen is moved up, onto the work area
+            int x = work.X + 60, y = Math.Min(work.Y + 80, work.Y + work.Height - height - frame.Bottom);
 
             Native.SetClientPosition(x, y);
 
@@ -436,6 +492,56 @@ namespace UILayout.Test
 
                 Check(ticks > start, "the window goes on after it");
                 Screenshot("after-dialog");
+            }
+
+            closeAsked = true;
+
+            window.Close();
+        }
+
+        // ---- a Retina display (macOS) -----------------------------------------------------------------------------
+
+        // The display switched to a mode with two pixels a point, and back, with the window open: its size in points stays
+        IEnumerable<double> RetinaSteps()
+        {
+            if (OperatingSystem.IsMacOS())
+            {
+                int width = Native.ClientWidth, height = Native.ClientHeight;
+                double scale = Native.Scale;
+
+                if (MacEvents.SetRetinaMode(Console.WriteLine))
+                {
+                    yield return 3;
+
+                    CheckEqual(2.0, Native.Scale, "scale");
+                    CheckEqual(2 * Layout.Current.Scale, Layout.Current.TotalScale, "the layout's scale");
+                    CheckNear((int)(width * 2 / scale), Native.ClientWidth, "width in pixels");
+                    CheckNear((int)(height * 2 / scale), Native.ClientHeight, "height in pixels");
+                    Screenshot("retina");
+
+                    // Input is in pixels too
+                    RectF bounds = test.NameBox.ContentBounds;
+                    float layoutScale = Layout.Current.TotalScale;
+
+                    Click((int)((bounds.X + 12) * layoutScale), (int)((bounds.Y + (bounds.Height / 2)) * layoutScale));
+
+                    yield return Pause;
+
+                    Check(test.NameBox.HasFocus, "a click finds the text box");
+
+                    MacEvents.RestoreMode();
+
+                    yield return 3;
+
+                    CheckEqual(scale, Native.Scale, "scale back");
+                    CheckNear(width, Native.ClientWidth, "width back");
+                    CheckNear(height, Native.ClientHeight, "height back");
+                    Screenshot("retina-back");
+                }
+                else
+                {
+                    Console.WriteLine("The display has no Retina mode: not checked");
+                }
             }
 
             closeAsked = true;

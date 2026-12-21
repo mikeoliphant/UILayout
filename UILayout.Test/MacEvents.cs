@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace UILayout.Test
 {
     /// <summary>
-    /// Input for <see cref="WindowCheck"/> on macOS: Cocoa events put into this app's own queue, so they go the way real
+    /// What <see cref="WindowCheck"/> does with macOS itself. Mostly input: Cocoa events put into this app's own queue, so they go the way real
     /// ones do from there, without touching the rest of the desktop (or needing its permission).
     /// </summary>
     static class MacEvents
@@ -35,7 +35,20 @@ namespace UILayout.Test
             nint windowNumber, IntPtr context, IntPtr characters, IntPtr charactersIgnoringModifiers, byte isRepeat, ushort keyCode);
 
         [DllImport(CG)] static extern IntPtr CGEventCreateScrollWheelEvent2(IntPtr source, uint units, uint wheelCount, int wheel1, int wheel2, int wheel3);
+        [DllImport(CG)] static extern uint CGMainDisplayID();
+        [DllImport(CG)] static extern IntPtr CGDisplayCopyAllDisplayModes(uint display, IntPtr options);
+        [DllImport(CG)] static extern IntPtr CGDisplayCopyDisplayMode(uint display);
+        [DllImport(CG)] static extern nuint CGDisplayModeGetWidth(IntPtr mode);
+        [DllImport(CG)] static extern nuint CGDisplayModeGetHeight(IntPtr mode);
+        [DllImport(CG)] static extern nuint CGDisplayModeGetPixelWidth(IntPtr mode);
+        [DllImport(CG)] static extern int CGDisplaySetDisplayMode(uint display, IntPtr mode, IntPtr options);
+
         [DllImport(CF)] static extern void CFRelease(IntPtr obj);
+        [DllImport(CF)] static extern nint CFArrayGetCount(IntPtr array);
+        [DllImport(CF)] static extern IntPtr CFArrayGetValueAtIndex(IntPtr array, nint index);
+
+        [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern IntPtr Send(IntPtr self, IntPtr sel, ulong a, IntPtr b);
+        [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern IntPtr Send(IntPtr self, IntPtr sel, IntPtr a, IntPtr b);
 
         static IntPtr Sel(string name) => sel_registerName(name);
 
@@ -78,6 +91,83 @@ namespace UILayout.Test
 
             CFRelease(cgEvent);
         }
+
+        /// <summary>Tells the system this process needs its timers on time, until disposed.</summary>
+        public static IDisposable BeginActivity()
+        {
+            const ulong latencyCritical = 0xFF00000000, userInitiated = 0x00FFFFFF; // NSActivityOptions
+
+            IntPtr info = Send(objc_getClass("NSProcessInfo"), Sel("processInfo"));
+            IntPtr activity = Send(info, Sel("beginActivityWithOptions:reason:"), latencyCritical | userInitiated, String("Measuring timers"));
+
+            Send(activity, Sel("retain"));
+
+            return new Activity { Info = info, Token = activity };
+        }
+
+        class Activity : IDisposable
+        {
+            public IntPtr Info, Token;
+
+            public void Dispose()
+            {
+                Send(Info, Sel("endActivity:"), Token);
+                Send(Token, Sel("release"));
+            }
+        }
+
+        static IntPtr previousMode;
+
+        /// <summary>Switches the main display to a mode with two pixels a point, the largest it has, for as long as this
+        /// process runs. False if it has none.</summary>
+        public static bool SetRetinaMode(Action<string> log)
+        {
+            uint display = CGMainDisplayID();
+
+            // Without the option, these modes aren't listed
+            IntPtr key = Marshal.ReadIntPtr(NativeLibrary.GetExport(NativeLibrary.Load(CG), "kCGDisplayShowDuplicateLowResolutionModes"));
+            IntPtr yes = Marshal.ReadIntPtr(NativeLibrary.GetExport(NativeLibrary.Load(CF), "kCFBooleanTrue"));
+            IntPtr options = Send(objc_getClass("NSDictionary"), Sel("dictionaryWithObject:forKey:"), yes, key);
+
+            IntPtr modes = CGDisplayCopyAllDisplayModes(display, options);
+
+            if (modes == IntPtr.Zero) return false;
+
+            IntPtr best = IntPtr.Zero;
+            string all = "";
+
+            for (nint i = 0; i < CFArrayGetCount(modes); i++)
+            {
+                IntPtr mode = CFArrayGetValueAtIndex(modes, i);
+                nuint width = CGDisplayModeGetWidth(mode), pixels = CGDisplayModeGetPixelWidth(mode);
+
+                all += " " + width + "x" + CGDisplayModeGetHeight(mode) + ((pixels != width) ? ("(" + pixels + ")") : "");
+
+                if ((pixels == width * 2) && ((best == IntPtr.Zero) || (width > CGDisplayModeGetWidth(best))))
+                    best = mode;
+            }
+
+            log("Display modes:" + all);
+
+            bool set = false;
+
+            if (best != IntPtr.Zero)
+            {
+                previousMode = CGDisplayCopyDisplayMode(display);
+
+                int error = CGDisplaySetDisplayMode(display, best, IntPtr.Zero);
+
+                log("Switched to " + CGDisplayModeGetWidth(best) + " points wide: error " + error);
+
+                set = error == 0;
+            }
+
+            CFRelease(modes);
+
+            return set;
+        }
+
+        public static void RestoreMode() => CGDisplaySetDisplayMode(CGMainDisplayID(), previousMode, IntPtr.Zero);
 
         /// <summary>The window's close button.</summary>
         public static void PerformClose(IntPtr view) => Send(Window(view), Sel("performClose:"), IntPtr.Zero);

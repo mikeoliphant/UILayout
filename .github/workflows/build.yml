@@ -66,6 +66,14 @@ jobs:
       timeout-minutes: 3
       run: MonoGameTest/bin/Release/net10.0/MonoGameTest --check-dialog screenshots/dialog
 
+    # Last: it switches the display's mode
+    - name: Check a Retina display
+      if: ${{ !cancelled() && runner.os == 'macOS' }}
+      timeout-minutes: 3
+      run: |
+        MonoGameTest/bin/Release/net10.0/MonoGameTest --check-retina screenshots/retina-monogame
+        SkiaTest/bin/Release/net10.0/SkiaTest --check-retina screenshots/retina-skia
+
     - name: Upload the screenshots
       if: ${{ !cancelled() && runner.os == 'macOS' }}
       uses: actions/upload-artifact@v7
