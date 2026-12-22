@@ -6,8 +6,9 @@ https://github.com/mikeoliphant/UILayout.
 This file covers the third-party software in all of UILayout's packages and the NuGet packages they bring into an
 app. The same file is in every UILayout package:
 
-- Inter and NativeFileDialogNET: UILayout itself, with either backend;
+- Inter and NativeFileDialogNET: UILayout itself, with any backend;
 - MonoGame, SDL, OpenAL Soft and NVorbis: UILayout.MonoGame, and UILayout.MonoGame.Game (Android);
+- StbImageSharp: UILayout.OpenGL (and UILayout.ImageSheetProcessor);
 - SkiaSharp and its native libraries: UILayout.Skia and UILayout.ImageSheetProcessor (which takes
   SkiaSharp.NativeAssets.Linux.NoDependencies, without fontconfig);
 - the rest: UILayout.ImageSheetProcessor, which runs in an app's build and isn't shipped with the app. They are in its

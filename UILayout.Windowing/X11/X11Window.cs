@@ -220,7 +220,7 @@ internal unsafe class X11Window : NativeWindow
 
     int buttons; // held mouse buttons (bit per MouseButton)
     nuint blankCursor;
-    bool presentsPixels;
+    bool noBackground;
     bool fullscreen;
     nuint windowedParent;
     int windowedWidth, windowedHeight;
@@ -696,6 +696,18 @@ internal unsafe class X11Window : NativeWindow
         return true;
     }
 
+    // The X server no longer clears exposed areas to the background first (no black flash before the content draws)
+    public override void RemoveBackground()
+    {
+        if (noBackground) return;
+
+        noBackground = true;
+
+        XSetWindowAttributes attributes = new() { BackgroundPixmap = 0 };
+
+        XChangeWindowAttributes(display, window, CWBackPixmap, &attributes);
+    }
+
     public override bool PresentPixels(ReadOnlySpan<byte> pixels, int width, int height, int stride, int x, int y, int areaWidth,
         int areaHeight)
     {
@@ -705,14 +717,7 @@ internal unsafe class X11Window : NativeWindow
         int depth = XDefaultDepth(display, screen);
         if ((depth != 24) && (depth != 32)) return false;
 
-        if (!presentsPixels)
-        {
-            presentsPixels = true;
-
-            // The X server no longer clears exposed areas to the background first (no black flash before Exposed)
-            XSetWindowAttributes attributes = new() { BackgroundPixmap = 0 };
-            XChangeWindowAttributes(display, window, CWBackPixmap, &attributes);
-        }
+        RemoveBackground();
 
         fixed (byte* bits = pixels)
         {

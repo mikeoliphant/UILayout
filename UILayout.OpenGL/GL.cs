@@ -24,17 +24,19 @@ namespace UILayout
         public const uint TEXTURE_MAG_FILTER = 0x2800, TEXTURE_MIN_FILTER = 0x2801, TEXTURE_WRAP_S = 0x2802, TEXTURE_WRAP_T = 0x2803;
         public const uint CLAMP_TO_EDGE = 0x812F, TEXTURE_MAX_LEVEL = 0x813D;
         public const uint COLOR_BUFFER_BIT = 0x4000;
+        public const uint FRAMEBUFFER = 0x8D40, COLOR_ATTACHMENT0 = 0x8CE0;
         public const uint ARRAY_BUFFER = 0x8892, ELEMENT_ARRAY_BUFFER = 0x8893, STREAM_DRAW = 0x88E0, STATIC_DRAW = 0x88E4;
         public const uint FRAGMENT_SHADER = 0x8B30, VERTEX_SHADER = 0x8B31, COMPILE_STATUS = 0x8B81, LINK_STATUS = 0x8B82;
 
         public readonly delegate* unmanaged<uint> GetError;
         public readonly delegate* unmanaged<uint, void> Enable, Disable, Clear, ActiveTexture, BindVertexArray, EnableVertexAttribArray,
             CompileShader, DeleteShader, LinkProgram, UseProgram, DeleteProgram;
-        public readonly delegate* unmanaged<uint, uint, void> BlendFunc, BindTexture, BindBuffer, AttachShader;
+        public readonly delegate* unmanaged<uint, uint, void> BlendFunc, BindTexture, BindBuffer, BindFramebuffer, AttachShader;
         public readonly delegate* unmanaged<int, int, int, int, void> Viewport, Scissor;
         public readonly delegate* unmanaged<float, float, float, float, void> ClearColor;
         public readonly delegate* unmanaged<int, uint*, void> GenTextures, DeleteTextures, GenBuffers, DeleteBuffers, GenVertexArrays,
-            DeleteVertexArrays;
+            DeleteVertexArrays, GenFramebuffers, DeleteFramebuffers;
+        public readonly delegate* unmanaged<uint, uint, uint, uint, int, void> FramebufferTexture2D;
         public readonly delegate* unmanaged<uint, int, int, int, int, int, uint, uint, void*, void> TexImage2D;
         public readonly delegate* unmanaged<uint, int, int, int, int, int, uint, uint, void*, void> TexSubImage2D;
         public readonly delegate* unmanaged<uint, uint, int, void> TexParameteri;
@@ -87,6 +89,11 @@ namespace UILayout
             TexSubImage2D = (delegate* unmanaged<uint, int, int, int, int, int, uint, uint, void*, void>)Load("TexSubImage2D");
             TexParameteri = (delegate* unmanaged<uint, uint, int, void>)Load("TexParameteri");
             PixelStorei = (delegate* unmanaged<uint, int, void>)Load("PixelStorei");
+
+            GenFramebuffers = (delegate* unmanaged<int, uint*, void>)Load("GenFramebuffers");
+            DeleteFramebuffers = (delegate* unmanaged<int, uint*, void>)Load("DeleteFramebuffers");
+            BindFramebuffer = (delegate* unmanaged<uint, uint, void>)Load("BindFramebuffer");
+            FramebufferTexture2D = (delegate* unmanaged<uint, uint, uint, uint, int, void>)Load("FramebufferTexture2D");
 
             GenBuffers = (delegate* unmanaged<int, uint*, void>)Load("GenBuffers");
             DeleteBuffers = (delegate* unmanaged<int, uint*, void>)Load("DeleteBuffers");

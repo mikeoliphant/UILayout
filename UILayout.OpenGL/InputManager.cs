@@ -1,0 +1,79 @@
+using System.Collections.Generic;
+using System.Numerics;
+
+namespace UILayout
+{
+    public partial class InputManager
+    {
+        // Which keys are down, by their code: now, and at the update before
+        bool[] keys = new bool[GpuHost.KeyCount];
+        bool[] lastKeys = new bool[GpuHost.KeyCount];
+
+        MouseInput lastMouse;
+        Vector2 lastMousePosition;
+
+        static GpuHost Host => GpuLayout.Current?.Host;
+
+        /// <summary>Whether the key is down (for example a modifier held during a drag).</summary>
+        public bool IsKeyDown(InputKey key)
+        {
+            return keys[(int)key];
+        }
+
+        /// <summary>Whether the key went down since the last update.</summary>
+        public bool WasPressed(InputKey key)
+        {
+            return keys[(int)key] && !lastKeys[(int)key];
+        }
+
+        /// <summary>Whether the key went up since the last update.</summary>
+        public bool WasReleased(InputKey key)
+        {
+            return !keys[(int)key] && lastKeys[(int)key];
+        }
+
+        protected void PlatformUpdate(float secondsElapsed)
+        {
+            (keys, lastKeys) = (lastKeys, keys);
+
+            Host?.GetKeys(keys);
+        }
+
+        // This frame's touches, refilled by GetTouches: a list, so that going through them doesn't allocate (sized up
+        // front, so the first touches don't grow it during a frame).
+        List<Touch> touches = new List<Touch>(16);
+
+        /// <summary>
+        /// This frame's touches: the mouse as a touch. Call once per update: it moves the mouse state on. The list is reused
+        /// (refilled by the next call).
+        /// </summary>
+        public List<Touch> GetTouches()
+        {
+            touches.Clear();
+
+            MouseInput mouse = Host?.GetMouse() ?? default;
+            Vector2 position = new Vector2(mouse.X, mouse.Y) / GpuLayout.Current.TotalScale;
+
+            MousePosition = position;
+
+            if (mouse.LeftDown)
+            {
+                ETouchState state = !lastMouse.LeftDown ? ETouchState.Pressed :
+                    (position == lastMousePosition) ? ETouchState.Held : ETouchState.Moved;
+
+                touches.Add(new Touch() { Position = position, TouchState = state });
+            }
+            else if (lastMouse.LeftDown)
+            {
+                touches.Add(new Touch() { Position = position, TouchState = ETouchState.Released });
+            }
+
+            MouseWheelDelta = mouse.Wheel - lastMouse.Wheel;
+
+            lastMouse = mouse;
+            lastMousePosition = position;
+
+            return touches;
+        }
+    }
+}

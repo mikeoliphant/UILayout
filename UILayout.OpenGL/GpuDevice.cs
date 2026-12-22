@@ -1,0 +1,88 @@
+using System;
+using System.Collections.Concurrent;
+using UILayout.Windowing;
+
+namespace UILayout
+{
+    /// <summary>
+    /// The GPU, drawing into one window (OpenGL, through UILayout.Windowing's <see cref="GLContext"/>). What draws with it, a
+    /// <see cref="QuadBatch"/> for example, needs it current on the thread.
+    /// </summary>
+    public unsafe class GpuDevice : IDisposable
+    {
+        readonly GLContext context;
+
+        // Textures no longer used, from any thread (the garbage collector's too): deleted on the device's
+        readonly ConcurrentQueue<uint> deletedTextures = new ConcurrentQueue<uint>();
+
+        /// <summary>Makes a device for a native window (an HWND, X11 Window or NSView), current on the calling thread.</summary>
+        public GpuDevice(IntPtr nativeWindow)
+        {
+            context = GLContext.Create(WindowType, nativeWindow);
+
+            try
+            {
+                context.MakeCurrent();
+
+                GL = new GL(context);
+            }
+            catch
+            {
+                context.Dispose();
+
+                throw;
+            }
+        }
+
+        static NativeWindowType WindowType => OperatingSystem.IsWindows() ? NativeWindowType.Win32 :
+            OperatingSystem.IsMacOS() ? NativeWindowType.Cocoa : NativeWindowType.X11;
+
+        internal GL GL { get; }
+
+        /// <summary>What draws: OpenGL's version and the GPU's name.</summary>
+        public string Description => GL.GetString(GL.VERSION) + ", " + GL.GetString(GL.RENDERER);
+
+        /// <summary>The size of the window's drawing area, in pixels.</summary>
+        public int Width { get; private set; }
+        public int Height { get; private set; }
+
+        public bool IsCurrent => context.IsCurrent;
+
+        public void MakeCurrent() => context.MakeCurrent();
+
+        /// <summary>Leaves the thread, so another one can make the device current.</summary>
+        public void Release() => context.Release();
+
+        /// <summary>Whether <see cref="Present"/> waits for the display.</summary>
+        public void SetVsync(bool vsync) => context.SetSwapInterval(vsync ? 1 : 0);
+
+        /// <summary>Makes the device current, to draw a frame of the window's size.</summary>
+        public void BeginFrame(int width, int height)
+        {
+            MakeCurrent();
+
+            while (deletedTextures.TryDequeue(out uint name))
+                GL.DeleteTextures(1, &name);
+
+            Width = width;
+            Height = height;
+        }
+
+        /// <summary>Fills the window, and has what follows drawn into all of it.</summary>
+        public void Clear(UIColor color)
+        {
+            GL.Disable(GL.SCISSOR_TEST);
+            GL.Viewport(0, 0, Width, Height);
+            GL.ClearColor(color.R / 255f, color.G / 255f, color.B / 255f, color.A / 255f);
+            GL.Clear(GL.COLOR_BUFFER_BIT);
+        }
+
+        /// <summary>Shows the frame.</summary>
+        public void Present() => context.SwapBuffers();
+
+        internal void DeleteTexture(uint name) => deletedTextures.Enqueue(name);
+
+        /// <summary>Call on the device's thread. Everything made with it goes too.</summary>
+        public void Dispose() => context.Dispose();
+    }
+}
