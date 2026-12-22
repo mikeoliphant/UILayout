@@ -98,6 +98,7 @@ internal static unsafe class X11Api
         [FieldOffset(4)] public int Y;
         [FieldOffset(8)] public int Width;
         [FieldOffset(12)] public int Height;
+        [FieldOffset(24)] public nint Visual;
         [FieldOffset(92)] public int MapState;
     }
 

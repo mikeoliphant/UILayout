@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!--
+		UILayout on OpenGL 3.3, Windows, Linux (X11) and macOS, to replace UILayout.MonoGame on the desktop: the system's own
+		OpenGL through UILayout.Windowing's GLContext, with no other library. In progress: so far only the OpenGL functions.
+	-->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<RootNamespace>UILayout</RootNamespace>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<!-- Until it can replace the MonoGame backend -->
+		<IsPackable>false</IsPackable>
+	</PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\UILayout.Windowing\UILayout.Windowing.csproj" />
+	</ItemGroup>
+	<ItemGroup>
+		<InternalsVisibleTo Include="OpenGLTest" />
+	</ItemGroup>
+</Project>
