@@ -3,11 +3,11 @@
 	<!--
 		What UILayout's packages share: one version for all of them (release.yml tags it v<Version>), the license, the
 		repository, and the README, LICENSE and THIRD-PARTY-NOTICES.txt in each package's root.
-		Imported by the projects that are packed: UILayout.Windowing, UILayout.MonoGame, UILayout.Skia and
-		UILayout.ImageSheetProcessor.
+		Imported by the projects that are packed: UILayout.Windowing, UILayout.OpenGL, UILayout.MonoGame,
+		UILayout.Skia and UILayout.ImageSheetProcessor.
 	-->
 	<PropertyGroup>
-		<Version>0.1.2</Version>
+		<Version>0.2.0-preview.1</Version>
 		<Authors>Mike Oliphant</Authors>
 		<Copyright>Copyright © Mike Oliphant</Copyright>
 		<PackageLicenseExpression>MPL-2.0</PackageLicenseExpression>
@@ -15,7 +15,7 @@
 		<RepositoryUrl>https://github.com/mikeoliphant/UILayout</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
-		<PackageTags>ui;layout;gui;monogame;skia;cross-platform</PackageTags>
+		<PackageTags>ui;layout;gui;opengl;monogame;skia;cross-platform</PackageTags>
 		<IncludeSymbols>true</IncludeSymbols>
 		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
 	</PropertyGroup>

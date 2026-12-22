@@ -4,7 +4,7 @@ UILayout is a simple, performant, layout-based, cross-platform user interface li
 
 # Platforms Supported
 
-UILayout draws with either MonoGame (GPU) or SkiaSharp (CPU), on .NET 10. Apps open a window with `LayoutWindow`, or
+UILayout draws with OpenGL (GPU), MonoGame (GPU) or SkiaSharp (CPU), on .NET 10. Apps open a window with `LayoutWindow`, or
 run inside another application's window (an audio plugin editor, for example).
 
 Tested platforms:
@@ -16,9 +16,9 @@ macOS (Apple Silicon) support is new and experimental: `LayoutWindow` apps only,
 
 # Architecture
 
-- **Cross-platform:** one code base on Windows, Linux, macOS and Android, with SkiaSharp or MonoGame underneath.
+- **Cross-platform:** one code base on Windows, Linux, macOS and Android, with OpenGL, MonoGame or SkiaSharp underneath.
 - **High performance:** a retained element tree, laid out when it changes, drawn in batches.
-- **Hardware acceleration:** GPU rendering with the MonoGame backend.
+- **Hardware acceleration:** GPU rendering with the OpenGL and MonoGame backends.
 - **Low GC pressure:** steady-state frames don't allocate, so the garbage collector stays quiet (important for audio and
   game apps).
 - **High DPI support:** layout in logical units, scaled to the display; images carry a density, so high-resolution
@@ -49,6 +49,8 @@ UILayout provides the following:
 
 UILayout is on NuGet. Reference one backend:
 
+- **UILayout.OpenGL:** UILayout drawn with OpenGL 3.3 (GPU), in a `LayoutWindow` or inside another application's window.
+  New in 0.2.0: it replaces UILayout.MonoGame on the desktop, with no MonoGame or SDL to ship.
 - **UILayout.MonoGame:** UILayout drawn with MonoGame (GPU), in a `LayoutWindow` or inside another application's
   window.
 - **UILayout.Skia:** UILayout drawn with SkiaSharp (CPU), in a `LayoutWindow`.
@@ -66,7 +68,7 @@ A window with a button:
 ```csharp
 using UILayout;
 
-SkiaLayout layout = new SkiaLayout();   // or MonoGameLayout, with UILayout.MonoGame
+SkiaLayout layout = new SkiaLayout();   // or GpuLayout, with UILayout.OpenGL
 
 using var window = new LayoutWindow("Hello", 400, 300, layout);
 
@@ -97,7 +99,7 @@ image sheets at each density when the app builds:
   <ImageSheetIncludeReferences>true</ImageSheetIncludeReferences>
 </PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="UILayout.ImageSheetProcessor" Version="0.1.2" PrivateAssets="all" />
+  <PackageReference Include="UILayout.ImageSheetProcessor" Version="0.2.0-preview.1" PrivateAssets="all" />
   <ImageSource Include="Images\*.svg" ForceWhite="true" />
 </ItemGroup>
 ```

@@ -40,10 +40,19 @@ internal unsafe class WglContext : GLContext
     [DllImport(OpenGL32)] static extern nint wglGetProcAddress([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
     [DllImport(OpenGL32)] static extern byte* glGetString(uint name);
 
-    static readonly nint library = NativeLibrary.Load(OpenGL32, typeof(WglContext).Assembly, DllImportSearchPath.System32);
+    static readonly nint library;
 
     readonly nint window;
     nint dc, context;
+
+    // The system's OpenGL, or one next to the program (Mesa's software OpenGL, for a machine without a GPU). In a static
+    // constructor, so before the first call to GDI: choosing a pixel format loads the system's otherwise, and a window with
+    // one library's format gets no context from the other.
+    static WglContext()
+    {
+        library = NativeLibrary.Load(OpenGL32, typeof(WglContext).Assembly,
+            DllImportSearchPath.ApplicationDirectory | DllImportSearchPath.System32);
+    }
 
     public WglContext(nint window)
     {

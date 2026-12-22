@@ -10,9 +10,9 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<RootNamespace>UILayout</RootNamespace>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-		<!-- Until it can replace the MonoGame backend -->
-		<IsPackable>false</IsPackable>
+		<Description>UILayout on OpenGL: a layout-based, cross-platform UI library for .NET, drawn on the GPU, in a window of its own (LayoutWindow) or inside another application's window.</Description>
 	</PropertyGroup>
+	<Import Project="..\Package.props" />
 	<ItemGroup>
 		<PackageReference Include="NativeFileDialogNET" Version="2.0.2" />
 		<PackageReference Include="StbImageSharp" Version="2.30.15" />
