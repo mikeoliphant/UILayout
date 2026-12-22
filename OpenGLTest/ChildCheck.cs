@@ -3,15 +3,14 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
-using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
+using StbImageSharp;
 using UILayout.Test;
 using UILayout.Windowing;
 
 namespace UILayout
 {
     /// <summary>
-    /// --check-children: two child windows in a top-level one, each drawn into by a MonoGameHost of its own, as an
+    /// --check-children: two child windows in a top-level one, each drawn into by a GpuHost of its own, as an
     /// application that hosts plugin editors has them (a content area, and a strip below it). Checks their size, place,
     /// focus, fullscreen and closing, and on macOS what's on the screen (by its colors), the mouse and the keyboard, with
     /// screenshots to look at.
@@ -21,21 +20,19 @@ namespace UILayout
         const double Timeout = 90, Pause = 0.4;
         const int Width = 600, ContentHeight = 360, StripHeight = 40;
 
-        static readonly Color ContentColor = new Color(200, 40, 40), StripColor = new Color(40, 40, 200);
+        static readonly UIColor ContentColor = new UIColor(200, 40, 40), StripColor = new UIColor(40, 40, 200);
 
         class Child
         {
             public NativeWindow Window;
-            public MonoGameHost Host;
+            public GpuHost Host;
             public readonly List<WindowInputEvent> Events = new List<WindowInputEvent>();
             public int Resizes, Closes;
 
-            public Child(NativeWindow parent, int y, int height, Color color)
+            public Child(NativeWindow parent, int y, int height, UIColor color)
             {
                 Window = parent.CreateChild(0, y, Width, height);
-                Host = new MonoGameHost(Window.Handle, Window.ClientWidth, Window.ClientHeight) { ClearColor = color };
-
-                Window.KeepControl();
+                Host = new GpuHost(Window.Handle, Window.ClientWidth, Window.ClientHeight) { ClearColor = color };
 
                 Window.Input += (in WindowInputEvent e) =>
                 {
@@ -327,6 +324,8 @@ namespace UILayout
 
             content.CloseHost();
             window.Dispose();
+
+            WindowLoop.Quit(); // on X11 a window closed by its program doesn't say so
         }
 
         // ---- input (macOS) ------------------------------------------------------------------------------------------
@@ -434,8 +433,7 @@ namespace UILayout
             CheckColor(strip, Size(strip).Width - 5, Size(strip).Height - 5, null);
         }
 
-        Color[] pixels;
-        int pixelsWidth, pixelsHeight;
+        ImageResult pixels;
 
         // A new screenshot with a name, the last one without. The display's color profile changes the colors a little.
         void CheckColor(Child child, int x, int y, string name)
@@ -450,18 +448,19 @@ namespace UILayout
             x += left;
             y += top;
 
-            if ((pixels == null) || (x < 0) || (y < 0) || (x >= pixelsWidth) || (y >= pixelsHeight))
+            if ((pixels == null) || (x < 0) || (y < 0) || (x >= pixels.Width) || (y >= pixels.Height))
             {
                 Check(false, what + ": not on the screenshot");
 
                 return;
             }
 
-            Color color = pixels[(y * pixelsWidth) + x];
+            int i = ((y * pixels.Width) + x) * 4;
+            byte red = pixels.Data[i], green = pixels.Data[i + 1], blue = pixels.Data[i + 2];
 
-            bool right = (child == content) ? ((color.R > 120) && (color.B < 100)) : ((color.B > 120) && (color.R < 100));
+            bool right = (child == content) ? ((red > 120) && (blue < 100)) : ((blue > 120) && (red < 100));
 
-            Check(right, what + ": " + color);
+            Check(right, what + ": " + red + ", " + green + ", " + blue);
         }
 
         void Screenshot(string name)
@@ -478,13 +477,8 @@ namespace UILayout
             if (File.Exists(path))
             {
                 using FileStream file = File.OpenRead(path);
-                using Texture2D texture = Texture2D.FromStream(content.Host.GraphicsDevice, file);
 
-                pixelsWidth = texture.Width;
-                pixelsHeight = texture.Height;
-                pixels = new Color[pixelsWidth * pixelsHeight];
-
-                texture.GetData(pixels);
+                pixels = ImageResult.FromStream(file, ColorComponents.RedGreenBlueAlpha);
             }
 
             Console.WriteLine("        " + name + ".png" + ((pixels != null) ? "" : ": no screenshot"));

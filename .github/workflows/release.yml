@@ -2,10 +2,10 @@
 # a draft GitHub release on the tag v<version>, with the packages (and their symbols) attached and no notes. Write the
 # notes and publish it on GitHub; the packages aren't pushed to nuget.org here.
 #
-# Packages: UILayout.Windowing, UILayout.OpenGL, UILayout.MonoGame, UILayout.Skia and UILayout.ImageSheetProcessor (no
-# symbols: nothing compiles against it). One version for all of them, <Version> in Package.props, so a local pack, the packages and
-# the release agree: set it and commit it before running this. The tag input is optional; if given, it must be
-# v<version>. A version with a suffix (0.1.0-beta.1) makes a pre-release.
+# Packages: UILayout.Windowing, UILayout.OpenGL, UILayout.Skia and UILayout.ImageSheetProcessor (no symbols: nothing
+# compiles against it). Not UILayout.MonoGame, which UILayout.OpenGL replaced: 0.2.0-preview.1 was its last.
+# One version for all of them, <Version> in Package.props, so a local pack, the packages and the release agree: set it
+# and commit it before running this. The tag input is optional; if given, it must be v<version>. A version with a suffix (0.1.0-beta.1) makes a pre-release.
 #
 # The tag is made on the commit the workflow runs on, and pushed only once the packages are built, so a failed run
 # leaves nothing behind. A tag already on this commit is reused; one on another commit is refused (the version wasn't
@@ -36,8 +36,8 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   REQUESTED_TAG: ${{ inputs.tag }}
   GH_TOKEN: ${{ github.token }}
-  PACKAGES: UILayout.Windowing UILayout.OpenGL UILayout.MonoGame UILayout.Skia UILayout.ImageSheetProcessor
-  SYMBOL_PACKAGES: UILayout.Windowing UILayout.OpenGL UILayout.MonoGame UILayout.Skia
+  PACKAGES: UILayout.Windowing UILayout.OpenGL UILayout.Skia UILayout.ImageSheetProcessor
+  SYMBOL_PACKAGES: UILayout.Windowing UILayout.OpenGL UILayout.Skia
 
 jobs:
   release:

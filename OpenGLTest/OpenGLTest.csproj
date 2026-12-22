@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The test layout in a LayoutWindow (UILayout.OpenGL), and checks of its OpenGL contexts (ContextCheck). -->
+  <!-- The test layout in a LayoutWindow (UILayout.OpenGL), and checks of its OpenGL contexts (ContextCheck) and
+       of child windows (ChildCheck). -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>

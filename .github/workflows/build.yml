@@ -1,4 +1,4 @@
-# Builds UILayout (both backends, Windowing, the image processor and the test apps) on Windows and Linux. The NuGet
+# Builds UILayout (all backends, Windowing, the image processor and the test apps) on Windows and Linux. The NuGet
 # packages are packed only by release.yml.
 #
 # macOS only when asked for (Actions > Build > Run workflow, "macos"): its runners are scarce. There the test apps also
@@ -51,10 +51,10 @@ jobs:
       run: dotnet build UILayout.sln -c Release
 
     # Each on its own, whatever became of the others
-    - name: Check the MonoGame window
+    - name: Check the OpenGL window
       if: ${{ !cancelled() && runner.os == 'macOS' }}
       timeout-minutes: 3
-      run: MonoGameTest/bin/Release/net10.0/MonoGameTest --check screenshots/monogame
+      run: OpenGLTest/bin/Release/net10.0/OpenGLTest --check screenshots/opengl
 
     - name: Check the Skia window
       if: ${{ !cancelled() && runner.os == 'macOS' }}
@@ -64,26 +64,24 @@ jobs:
     - name: Check child windows
       if: ${{ !cancelled() && runner.os == 'macOS' }}
       timeout-minutes: 3
-      run: MonoGameTest/bin/Release/net10.0/MonoGameTest --check-children screenshots/children
+      run: OpenGLTest/bin/Release/net10.0/OpenGLTest --check-children screenshots/children
 
-    - name: Check OpenGL
+    - name: Check OpenGL contexts
       if: ${{ !cancelled() && runner.os == 'macOS' }}
       timeout-minutes: 3
-      run: |
-        OpenGLTest/bin/Release/net10.0/OpenGLTest --check-contexts screenshots/opengl-contexts
-        OpenGLTest/bin/Release/net10.0/OpenGLTest --check screenshots/opengl
+      run: OpenGLTest/bin/Release/net10.0/OpenGLTest --check-contexts screenshots/opengl-contexts
 
     - name: Check the file dialog
       if: ${{ !cancelled() && runner.os == 'macOS' }}
       timeout-minutes: 3
-      run: MonoGameTest/bin/Release/net10.0/MonoGameTest --check-dialog screenshots/dialog
+      run: OpenGLTest/bin/Release/net10.0/OpenGLTest --check-dialog screenshots/dialog
 
     # Last: it switches the display's mode
     - name: Check a Retina display
       if: ${{ !cancelled() && runner.os == 'macOS' }}
       timeout-minutes: 3
       run: |
-        MonoGameTest/bin/Release/net10.0/MonoGameTest --check-retina screenshots/retina-monogame
+        OpenGLTest/bin/Release/net10.0/OpenGLTest --check-retina screenshots/retina-opengl
         SkiaTest/bin/Release/net10.0/SkiaTest --check-retina screenshots/retina-skia
 
     - name: Upload the screenshots

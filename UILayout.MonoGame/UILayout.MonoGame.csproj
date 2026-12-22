@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 	<!--
+		Legacy: UILayout.OpenGL replaces it, and its package is no longer released (0.2.0-preview.1 was the last). Kept for
+		apps that build it from source. Android doesn't use this project, only UILayout.MonoGame.Shared and .Game.
+
 		UILayout on MonoGame (DesktopGL), Windows, Linux (X11) and macOS: drawing into a native window, either one owned by
 		someone else (a plugin editor's, through MonoGameHost) or a window of its own (LayoutWindow, a top-level window
 		from UILayout.Windowing), so apps and plugin editors share one window path.
@@ -8,7 +11,7 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<RootNamespace>UILayout</RootNamespace>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-		<Description>UILayout on MonoGame: a layout-based, cross-platform UI library for .NET, drawn on the GPU, in a window of its own (LayoutWindow) or inside another application's window.</Description>
+		<Description>Legacy, replaced by UILayout.OpenGL. UILayout on MonoGame: a layout-based, cross-platform UI library for .NET, drawn on the GPU, in a window of its own (LayoutWindow) or inside another application's window.</Description>
 	</PropertyGroup>
 	<Import Project="..\Package.props" />
 	<ItemGroup>

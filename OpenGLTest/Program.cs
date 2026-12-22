@@ -17,6 +17,12 @@ namespace UILayout
             if (Array.IndexOf(args, "--contexts") >= 0)
                 return new ContextCheck(null).Run();
 
+            // --check-children <folder>: child windows, checked by themselves (for CI)
+            int? children = ChildCheck.Run(args);
+
+            if (children != null)
+                return children.Value;
+
             GpuLayout layout = new GpuLayout();
 
             // --scale 1.3: the layout's own zoom, to try other image densities without changing the display's scale
