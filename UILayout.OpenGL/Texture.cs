@@ -19,6 +19,7 @@ namespace UILayout
         readonly List<(int Level, Rectangle Area, UIColor[] Pixels)> waiting = new List<(int, Rectangle, UIColor[])>();
 
         uint name;
+        int anisotropy = 1;
         bool disposed;
 
         public Texture(GpuDevice device, int width, int height, bool mipmaps = false)
@@ -115,8 +116,9 @@ namespace UILayout
             gl.Check("reading a texture");
         }
 
-        /// <summary>Has the next draw use the texture. The device must be current.</summary>
-        internal void Bind()
+        /// <summary>Has the next draw use the texture, with up to so many samples along the direction it's seen at an angle in. The
+        /// device must be current.</summary>
+        internal void Bind(int maxAnisotropy = 1)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
 
@@ -124,6 +126,15 @@ namespace UILayout
 
             device.GL.ActiveTexture(GL.TEXTURE0);
             device.GL.BindTexture(GL.TEXTURE_2D, name);
+
+            maxAnisotropy = Math.Clamp(maxAnisotropy, 1, device.MaxAnisotropy);
+
+            if (maxAnisotropy != anisotropy)
+            {
+                device.GL.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAX_ANISOTROPY, maxAnisotropy);
+
+                anisotropy = maxAnisotropy;
+            }
         }
 
         // Makes the texture, if it isn't yet, and gives it the pixels that waited for that

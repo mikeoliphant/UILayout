@@ -25,6 +25,7 @@ namespace UILayout
                 context.MakeCurrent();
 
                 GL = new GL(context);
+                MaxAnisotropy = GL.GetMaxAnisotropy();
             }
             catch
             {
@@ -38,6 +39,9 @@ namespace UILayout
             OperatingSystem.IsMacOS() ? NativeWindowType.Cocoa : NativeWindowType.X11;
 
         internal GL GL { get; }
+
+        /// <summary>The most <see cref="QuadBatch.MaxAnisotropy"/> can do here (1: nothing).</summary>
+        public int MaxAnisotropy { get; }
 
         /// <summary>What draws: OpenGL's version and the GPU's name.</summary>
         public string Description => GL.GetString(GL.VERSION) + ", " + GL.GetString(GL.RENDERER);

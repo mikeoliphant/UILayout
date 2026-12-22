@@ -120,6 +120,13 @@ namespace UILayout
             gl.Check("making a quad batch");
         }
 
+        /// <summary>
+        /// For quads seen at an angle, as a floor in 3D: up to how many samples are taken along the direction the texture shrinks
+        /// most in, so it stays sharp in the other (4 is common, 16 most GPUs' limit). 1, the default, for the usual smoothing. Only
+        /// textures with mipmaps gain much by it.
+        /// </summary>
+        public int MaxAnisotropy { get; set; } = 1;
+
         /// <summary>Starts a batch. The transform takes the quads' positions to OpenGL's clip space.</summary>
         public void Begin(in Matrix4x4 transform)
         {
@@ -178,7 +185,7 @@ namespace UILayout
             fixed (Matrix4x4* matrix = &transform)
                 gl.UniformMatrix4fv(transformLocation, 1, 0, (float*)matrix);
 
-            texture.Bind();
+            texture.Bind(MaxAnisotropy);
 
             gl.BindVertexArray(vertexArray);
             gl.BindBuffer(GL.ARRAY_BUFFER, vertexBuffer);

@@ -23,6 +23,7 @@ namespace UILayout
         public const uint NEAREST = 0x2600, LINEAR = 0x2601, LINEAR_MIPMAP_LINEAR = 0x2703;
         public const uint TEXTURE_MAG_FILTER = 0x2800, TEXTURE_MIN_FILTER = 0x2801, TEXTURE_WRAP_S = 0x2802, TEXTURE_WRAP_T = 0x2803;
         public const uint CLAMP_TO_EDGE = 0x812F, TEXTURE_MAX_LEVEL = 0x813D;
+        public const uint TEXTURE_MAX_ANISOTROPY = 0x84FE, MAX_TEXTURE_MAX_ANISOTROPY = 0x84FF;
         public const uint COLOR_BUFFER_BIT = 0x4000;
         public const uint FRAMEBUFFER = 0x8D40, COLOR_ATTACHMENT0 = 0x8CE0;
         public const uint ARRAY_BUFFER = 0x8892, ELEMENT_ARRAY_BUFFER = 0x8893, STREAM_DRAW = 0x88E0, STATIC_DRAW = 0x88E4;
@@ -41,6 +42,7 @@ namespace UILayout
         public readonly delegate* unmanaged<uint, int, int, int, int, int, uint, uint, void*, void> TexSubImage2D;
         public readonly delegate* unmanaged<uint, uint, int, void> TexParameteri;
         public readonly delegate* unmanaged<uint, int, void> PixelStorei;
+        public readonly delegate* unmanaged<uint, int*, void> GetIntegerv;
         public readonly delegate* unmanaged<int, int, int, int, uint, uint, void*, void> ReadPixels;
         public readonly delegate* unmanaged<uint, nint, void*, uint, void> BufferData;
         public readonly delegate* unmanaged<uint, nint, nint, void*, void> BufferSubData;
@@ -89,6 +91,7 @@ namespace UILayout
             TexSubImage2D = (delegate* unmanaged<uint, int, int, int, int, int, uint, uint, void*, void>)Load("TexSubImage2D");
             TexParameteri = (delegate* unmanaged<uint, uint, int, void>)Load("TexParameteri");
             PixelStorei = (delegate* unmanaged<uint, int, void>)Load("PixelStorei");
+            GetIntegerv = (delegate* unmanaged<uint, int*, void>)Load("GetIntegerv");
 
             GenFramebuffers = (delegate* unmanaged<int, uint*, void>)Load("GenFramebuffers");
             DeleteFramebuffers = (delegate* unmanaged<int, uint*, void>)Load("DeleteFramebuffers");
@@ -124,6 +127,18 @@ namespace UILayout
             getUniformLocation = (delegate* unmanaged<uint, byte*, int>)Load("GetUniformLocation");
             Uniform1i = (delegate* unmanaged<int, int, void>)Load("Uniform1i");
             UniformMatrix4fv = (delegate* unmanaged<int, int, byte, float*, void>)Load("UniformMatrix4fv");
+        }
+
+        /// <summary>The most a texture's anisotropy can be: 1 where it isn't supported (an extension before OpenGL 4.6, though
+        /// nearly everywhere).</summary>
+        public int GetMaxAnisotropy()
+        {
+            int most = 1;
+
+            GetIntegerv(MAX_TEXTURE_MAX_ANISOTROPY, &most);
+
+            // Unsupported: an error, which isn't the next check's
+            return (GetError() == NO_ERROR) ? Math.Max(most, 1) : 1;
         }
 
         public string GetString(uint name) => Marshal.PtrToStringUTF8((IntPtr)getString(name)) ?? "";
