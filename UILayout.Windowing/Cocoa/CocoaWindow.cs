@@ -1012,6 +1012,30 @@ internal unsafe class CocoaWindow : NativeWindow
         return this.fullscreen;
     }
 
+    // Shows or hides the menu bar and the Dock. macOS then arranges the windows for the room there is, and can give one a
+    // frame it had before (its size too): each gets the one it has now back.
+    static void SetPresentation(nuint options)
+    {
+        var frames = new List<(CocoaWindow Window, CGRect Frame)>();
+
+        foreach (CocoaWindow window in windows.Values.Distinct())
+        {
+            if (window.ownWindow != 0) frames.Add((window, SendRect(window.ownWindow, "frame")));
+        }
+
+        Send(app, "setPresentationOptions:", (nint)options);
+
+        foreach ((CocoaWindow window, CGRect frame) in frames)
+        {
+            if (window.ownWindow == 0) continue;
+
+            CGRect now = SendRect(window.ownWindow, "frame");
+
+            if ((now.X != frame.X) || (now.Y != frame.Y) || (now.Width != frame.Width) || (now.Height != frame.Height))
+                window.SetFrame(frame);
+        }
+    }
+
     void SetTopLevelFullscreen(bool fullscreen)
     {
         if (fullscreen)
@@ -1027,14 +1051,14 @@ internal unsafe class CocoaWindow : NativeWindow
             this.fullscreen = true;
 
             // The menu bar and the Dock come back at the screen's edges
-            Send(app, "setPresentationOptions:", (nint)(PresentationAutoHideDock | PresentationAutoHideMenuBar));
+            SetPresentation(PresentationAutoHideDock | PresentationAutoHideMenuBar);
 
             SetStyle(StyleBorderless);
             SetFrame(screen);
         }
         else
         {
-            Send(app, "setPresentationOptions:", (nint)PresentationDefault);
+            SetPresentation(PresentationDefault);
 
             SetStyle(windowedStyle);
             SetFrame(windowedFrame);
@@ -1063,7 +1087,7 @@ internal unsafe class CocoaWindow : NativeWindow
 
             this.fullscreen = true;
 
-            Send(app, "setPresentationOptions:", (nint)(PresentationAutoHideDock | PresentationAutoHideMenuBar));
+            SetPresentation(PresentationAutoHideDock | PresentationAutoHideMenuBar);
             Send(ownWindow, "setContentView:", view);
 
             SetFrame(screen);
@@ -1078,7 +1102,7 @@ internal unsafe class CocoaWindow : NativeWindow
         {
             nint left = ownWindow;
 
-            Send(app, "setPresentationOptions:", (nint)PresentationDefault);
+            SetPresentation(PresentationDefault);
 
             LeaveFocus();
 
