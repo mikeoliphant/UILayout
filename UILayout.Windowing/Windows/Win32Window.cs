@@ -43,7 +43,7 @@ internal unsafe class Win32Window : NativeWindow
     int buttons;
     uint highSurrogate;
     bool cursorVisible = true;
-    bool presentsPixels;
+    bool noBackground;
 
     bool fullscreen;
     nint windowedParent;
@@ -498,12 +498,14 @@ internal unsafe class Win32Window : NativeWindow
         return true;
     }
 
+    public override void RemoveBackground() => noBackground = true;
+
     public override bool PresentPixels(ReadOnlySpan<byte> pixels, int width, int height, int stride, int x, int y, int areaWidth,
         int areaHeight)
     {
         if (!ClipArea(pixels.Length, width, height, stride, ref x, ref y, ref areaWidth, ref areaHeight)) return true;
 
-        presentsPixels = true;
+        RemoveBackground();
 
         // A top-down image of just the area's rows (a negative height): with the source's first row as row 0, its
         // vertical source position is the same for top-down and bottom-up images
@@ -967,8 +969,8 @@ internal unsafe class Win32Window : NativeWindow
                 return false;
 
             case WM_ERASEBKGND:
-                // A top-level window shows its background where children don't cover it, unless it shows pixels
-                if (!isChild && !presentsPixels) return false;
+                // A top-level window shows its background where children don't cover it, unless its content does (RemoveBackground)
+                if (!isChild && !noBackground) return false;
                 result = 1; // the content paints everything
                 return true;
 

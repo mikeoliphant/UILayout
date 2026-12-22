@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!--
+		UILayout on OpenGL 3.3, Windows, Linux (X11) and macOS, to replace UILayout.MonoGame on the desktop: the system's own
+		OpenGL through UILayout.Windowing's GLContext. In a native window someone else owns (a plugin editor's, through GpuHost)
+		or a window of its own (LayoutWindow).
+
+		It has to stay usable in GPL programs: no code from MonoGame (Ms-PL), and only dependencies compatible with the GPL.
+	-->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<RootNamespace>UILayout</RootNamespace>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<!-- Until it can replace the MonoGame backend -->
+		<IsPackable>false</IsPackable>
+	</PropertyGroup>
+	<ItemGroup>
+		<PackageReference Include="NativeFileDialogNET" Version="2.0.2" />
+		<PackageReference Include="StbImageSharp" Version="2.30.15" />
+	</ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\UILayout.Windowing\UILayout.Windowing.csproj" />
+	</ItemGroup>
+	<ItemGroup>
+		<InternalsVisibleTo Include="OpenGLTest" />
+	</ItemGroup>
+	<Import Project="..\UILayout\UILayout.projitems" Label="Shared" />
+	<Import Project="..\UILayout.DefaultTextures\UILayout.DefaultTextures.projitems" Label="Shared" />
+</Project>

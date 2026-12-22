@@ -141,6 +141,15 @@ public abstract class NativeWindow : IDisposable
     public abstract bool SetCursorVisible(bool visible);
 
     /// <summary>
+    /// For a top-level window whose content draws all of its client area, with OpenGL for example: the system no longer fills
+    /// the window with its black background first, which shows as a flicker while it's resized. A child window has no
+    /// background, and <see cref="PresentPixels"/> does this by itself.
+    /// </summary>
+    public virtual void RemoveBackground()
+    {
+    }
+
+    /// <summary>
     /// Shows part of an image in the client area, for content drawn in memory (for example by a CPU renderer): the area
     /// (<paramref name="x"/>, <paramref name="y"/>, <paramref name="areaWidth"/> x <paramref name="areaHeight"/>, pixels)
     /// of a <paramref name="width"/> x <paramref name="height"/> image with its top left at the client area's. The image is
