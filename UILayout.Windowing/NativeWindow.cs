@@ -7,7 +7,7 @@ public enum NativeWindowType
     Win32 = 1,
     /// <summary>Linux: an X11 Window id.</summary>
     X11 = 2,
-    /// <summary>macOS: an NSView (the window's content view).</summary>
+    /// <summary>macOS: an NSView (a top-level window's content view, or a child window's own view).</summary>
     Cocoa = 3,
 }
 
@@ -56,8 +56,8 @@ public abstract class NativeWindow : IDisposable
         OperatingSystem.IsWindows() ? NativeWindowType.Win32 : OperatingSystem.IsLinux() ? NativeWindowType.X11
         : OperatingSystem.IsMacOS() ? NativeWindowType.Cocoa : null;
 
-    /// <summary>Creates a visible child window at the given position in this window's client area. Not on macOS yet
-    /// (PlatformNotSupportedException).</summary>
+    /// <summary>Creates a visible child window at the given position in this window's client area. A top-level window that
+    /// gets the keyboard focus passes it on to the child created last.</summary>
     public abstract NativeWindow CreateChild(int x, int y, int width, int height);
 
     public abstract IntPtr Handle { get; }
@@ -68,8 +68,8 @@ public abstract class NativeWindow : IDisposable
     public abstract double Scale { get; }
 
     /// <summary>
-    /// Whether the system keeps a top-level window's size on the screen when its <see cref="Scale"/> changes, so its size
-    /// in pixels changes along (macOS). Otherwise it keeps its size in pixels, and an app that wants its content to keep
+    /// Whether the system keeps a window's size on the screen when its <see cref="Scale"/> changes, so its size in pixels
+    /// changes along (macOS; a child window's size and place in its parent too). Otherwise it keeps its size in pixels, and an app that wants its content to keep
     /// its size resizes it (see <see cref="ScaleChanged"/>).
     /// </summary>
     public virtual bool ResizesWithScale => false;

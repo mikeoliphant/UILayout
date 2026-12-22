@@ -5,7 +5,7 @@ namespace UILayout.Windowing;
 
 /// <summary>
 /// macOS (Cocoa) implementation: an NSWindow with a content view of our own, which is the window's handle and takes its
-/// input. Everything here happens on the process's main thread, which is Cocoa's rule.
+/// input. A child window is another such view, inside its parent's. Everything here happens on the process's main thread, which is Cocoa's rule.
 /// - Cocoa works in points, with the origin at the bottom left. Here everything is pixels from the top left, as on the
 ///   other platforms: points times the window's display scale (2 on a Retina display). A place on the screen is taken
 ///   the same way, so its pixels are the ones of the screen it's on.
@@ -15,7 +15,9 @@ namespace UILayout.Windowing;
 ///   (there is one already), so there's nothing to take back in KeepControl.
 /// - Fullscreen is a borderless window covering its screen, as on the other platforms, not a space of its own: it
 ///   happens at once, and the green button zooms (<see cref="WindowState.Maximized"/>).
-/// - Child windows (and with them detaching) aren't supported yet.
+/// - A child window goes fullscreen by moving its view to a borderless window of its own, and back.
+/// - The keyboard focus is the view that is its NSWindow's first responder, while that window is the key window.
+/// - Detaching a child window isn't supported yet.
 /// </summary>
 internal unsafe class CocoaWindow : NativeWindow
 {
@@ -29,10 +31,30 @@ internal unsafe class CocoaWindow : NativeWindow
     static nint loopTimer;
     static bool runningTimers;
 
+    // Focus changes while this is above 0 are looked at when it's back to 0: a window changing its style, or a view its
+    // window, loses the focus and gets it back
+    static int focusHolds;
+
     readonly CocoaWindow? owner;
     readonly List<CocoaWindow> owned = new();
 
-    nint window, view, windowDelegate;
+    // A child window's parent (null for a top-level window), and a window's children
+    readonly CocoaWindow? parent;
+    readonly List<CocoaWindow> children = new();
+
+    // The child created last, which a top-level window passes the focus on to
+    CocoaWindow? focusChild;
+
+    // The NSWindow of a top-level window, or of a child window while it's fullscreen, and its delegate
+    nint ownWindow, windowDelegate;
+
+    nint view;
+
+    // Whether the NSWindow of our own is the key window; the view is its window's first responder; and what was last
+    // reported of the two (HasFocus)
+    bool key, responder, focused;
+
+    bool closing;
 
     double scale;
     int lastWidth, lastHeight;
@@ -56,10 +78,19 @@ internal unsafe class CocoaWindow : NativeWindow
     CGRect windowedFrame;
     bool windowedZoomed;
 
-    CocoaWindow(CocoaWindow? owner)
+    CocoaWindow(CocoaWindow? owner, CocoaWindow? parent)
     {
         this.owner = owner;
+        this.parent = parent;
     }
+
+    /// <summary>The NSWindow the view is in; 0 once this window is closed.</summary>
+    nint window => (ownWindow != 0) ? ownWindow : ((parent != null) && (view != 0)) ? parent.window : 0;
+
+    CocoaWindow Root => parent?.Root ?? this;
+
+    /// <summary>The one whose own NSWindow the view is in.</summary>
+    CocoaWindow Host => ((parent == null) || (ownWindow != 0)) ? this : parent.Host;
 
     public static CocoaWindow Create(string title, int width, int height, bool resizable, NativeWindow? owner)
     {
@@ -71,7 +102,7 @@ internal unsafe class CocoaWindow : NativeWindow
         StartApplication();
         RegisterClasses();
 
-        var window = new CocoaWindow(owner as CocoaWindow);
+        var window = new CocoaWindow((owner as CocoaWindow)?.Root, null);
         window.CreateWindow(title, width, height, resizable);
 
         return window;
@@ -87,32 +118,11 @@ internal unsafe class CocoaWindow : NativeWindow
 
         CGRect content = new() { Width = Points(width), Height = Points(height) };
 
-        window = InitWindow(Alloc(windowClass), content, style);
+        MakeWindow(content, style);
+        MakeView(content);
 
-        if (window == 0) throw new InvalidOperationException("NSWindow could not be created");
-
-        // Ours to release (Destroyed), not the close button's
-        SendVoid(window, "setReleasedWhenClosed:", false);
-
-        view = InitWithFrame(Alloc(viewClass), content);
-        windowDelegate = New(delegateClass);
-
-        windows[view] = this;
-        windows[windowDelegate] = this;
-
-        Send(window, "setDelegate:", windowDelegate);
         Send(window, "setContentView:", view);
         Send(window, "makeFirstResponder:", view);
-        Send(window, "setCollectionBehavior:", (nint)BehaviorFullScreenNone);
-        Send(window, "setBackgroundColor:", Send(Class("NSColor"), "blackColor")); // as on Windows
-        SendVoid(window, "setAcceptsMouseMovedEvents:", true);
-
-        // Moves, and the pointer coming and going, wherever the view is in the window
-        nint area = InitTrackingArea(Alloc("NSTrackingArea"),
-            TrackEnterExit | TrackMove | TrackActiveInActiveApp | TrackInVisibleRect, view);
-
-        Send(view, "addTrackingArea:", area);
-        Send(area, "release");
 
         SetTitle(title);
 
@@ -124,6 +134,58 @@ internal unsafe class CocoaWindow : NativeWindow
         lastHeight = ClientHeight;
 
         owner?.owned.Add(this);
+    }
+
+    // The NSWindow of our own, and its delegate
+    void MakeWindow(CGRect content, nuint style)
+    {
+        ownWindow = InitWindow(Alloc(windowClass), content, style);
+
+        if (ownWindow == 0) throw new InvalidOperationException("NSWindow could not be created");
+
+        // Ours to release (ReleaseWindow), not the close button's
+        SendVoid(ownWindow, "setReleasedWhenClosed:", false);
+
+        windowDelegate = New(delegateClass);
+        windows[windowDelegate] = this;
+
+        Send(ownWindow, "setDelegate:", windowDelegate);
+        Send(ownWindow, "setCollectionBehavior:", (nint)BehaviorFullScreenNone);
+        Send(ownWindow, "setBackgroundColor:", Send(Class("NSColor"), "blackColor")); // as on Windows
+        SendVoid(ownWindow, "setAcceptsMouseMovedEvents:", true);
+    }
+
+    void ReleaseWindow()
+    {
+        nint released = ownWindow, releasedDelegate = windowDelegate;
+
+        ownWindow = 0;
+        windowDelegate = 0;
+        key = false;
+
+        windows.Remove(releasedDelegate);
+
+        Send(released, "setDelegate:", 0);
+
+        // Later: this can be inside of a message to either of them
+        Send(released, "autorelease");
+        Send(releasedDelegate, "autorelease");
+    }
+
+    void MakeView(CGRect frame)
+    {
+        view = InitWithFrame(Alloc(viewClass), frame);
+
+        if (view == 0) throw new InvalidOperationException("NSView could not be created");
+
+        windows[view] = this;
+
+        // Moves, and the pointer coming and going, wherever the view is in the window
+        nint area = InitTrackingArea(Alloc("NSTrackingArea"),
+            TrackEnterExit | TrackMove | TrackActiveInActiveApp | TrackInVisibleRect, view);
+
+        Send(view, "addTrackingArea:", area);
+        Send(area, "release");
     }
 
     // ---- the application -----------------------------------------------------------------------------------------
@@ -230,7 +292,7 @@ internal unsafe class CocoaWindow : NativeWindow
         {
             foreach (CocoaWindow window in windows.Values.Distinct().ToArray())
             {
-                if (window.owner == null) window.RequestClose();
+                if ((window.owner == null) && (window.parent == null)) window.RequestClose();
             }
         }
         catch (Exception e)
@@ -267,14 +329,66 @@ internal unsafe class CocoaWindow : NativeWindow
 
     public override int ClientHeight => Pixels(SendRect(view, "bounds").Height);
 
-    public override NativeWindow CreateChild(int x, int y, int width, int height) =>
-        throw new PlatformNotSupportedException("UILayout.Windowing has no child windows on macOS yet");
+    public override NativeWindow CreateChild(int x, int y, int width, int height)
+    {
+        if (window == 0) throw new InvalidOperationException("The window is closed");
+
+        using var pool = new AutoreleasePool();
+
+        var child = new CocoaWindow(null, this) { scale = scale, shown = true };
+
+        child.MakeView(new CGRect { X = x / scale, Y = y / scale, Width = Math.Max(width, 0) / scale, Height = Math.Max(height, 0) / scale });
+
+        Send(view, "addSubview:", child.view);
+
+        child.lastWidth = child.ClientWidth;
+        child.lastHeight = child.ClientHeight;
+
+        children.Add(child);
+        focusChild = child;
+
+        return child;
+    }
+
+    // A child's place in its parent: points, y down (our views are flipped), and parts of points, which are whole pixels
+    CGRect ChildFrame
+    {
+        get => fullscreen ? windowedFrame : SendRect(view, "frame");
+
+        set
+        {
+            // Fullscreen: for when it's back
+            if (fullscreen)
+            {
+                windowedFrame = value;
+
+                return;
+            }
+
+            SendVoid(view, "setFrame:", value);
+            SendVoid(view, "setNeedsDisplay:", true);
+
+            CheckSize();
+        }
+    }
 
     public override void SetClientSize(int width, int height)
     {
         if (window == 0) return;
 
         using var pool = new AutoreleasePool();
+
+        if (parent != null)
+        {
+            CGRect frame = ChildFrame;
+
+            frame.Width = Math.Max(width, 0) / parent.scale;
+            frame.Height = Math.Max(height, 0) / parent.scale;
+
+            ChildFrame = frame;
+
+            return;
+        }
 
         if (fullscreen)
         {
@@ -315,9 +429,24 @@ internal unsafe class CocoaWindow : NativeWindow
 
     void SetFrame(CGRect frame) => SendVoid(window, "setFrame:display:", frame, true);
 
+    // Another style is another frame view, which takes the focus from the view that has it: given back
+    void SetStyle(nuint style)
+    {
+        nint focus = Send(window, "firstResponder");
+
+        focusHolds++;
+
+        Send(window, "setStyleMask:", (nint)style);
+        Send(window, "makeFirstResponder:", windows.ContainsKey(focus) ? focus : view);
+
+        focusHolds--;
+
+        UpdateFocus();
+    }
+
     public override void SetResizable(bool resizable)
     {
-        if (window == 0) return;
+        if ((window == 0) || (parent != null)) return;
 
         using var pool = new AutoreleasePool();
 
@@ -336,15 +465,28 @@ internal unsafe class CocoaWindow : NativeWindow
         if (!resizable && (CurrentState() == WindowState.Maximized))
             Send(window, "zoom:", 0);
 
-        Send(window, "setStyleMask:", (nint)wanted);
-        Send(window, "makeFirstResponder:", view);
+        SetStyle(wanted);
     }
 
     public override void SetPosition(int x, int y)
     {
-        if ((window == 0) || fullscreen) return;
+        if (window == 0) return;
 
         using var pool = new AutoreleasePool();
+
+        if (parent != null)
+        {
+            CGRect frame = ChildFrame;
+
+            frame.X = x / parent.scale;
+            frame.Y = y / parent.scale;
+
+            ChildFrame = frame;
+
+            return;
+        }
+
+        if (fullscreen) return;
 
         placed = true;
 
@@ -415,6 +557,14 @@ internal unsafe class CocoaWindow : NativeWindow
 
             using var pool = new AutoreleasePool();
 
+            if (parent != null)
+            {
+                CGRect host = SendRect(window, "frame");
+                CGPoint corner = SendPoint(view, "convertPoint:toView:", default, 0);
+
+                return (Pixels(host.X + corner.X), Pixels(PrimaryHeight() - host.Y - corner.Y));
+            }
+
             // A minimized window's frame is the one it goes back to; a zoomed one's is where it is now
             CGRect frame = fullscreen ? windowedFrame : SendRect(window, "frame");
             CGRect content = ContentRect(frame, Borders(fullscreen ? windowedStyle : Style));
@@ -425,7 +575,7 @@ internal unsafe class CocoaWindow : NativeWindow
 
     public override void SetClientPosition(int x, int y)
     {
-        if ((window == 0) || fullscreen) return;
+        if ((window == 0) || (parent != null) || fullscreen) return;
 
         using var pool = new AutoreleasePool();
 
@@ -478,7 +628,7 @@ internal unsafe class CocoaWindow : NativeWindow
     {
         get
         {
-            if ((window == 0) || fullscreen) return (0, 0, 0, 0);
+            if ((window == 0) || (parent != null) || fullscreen) return (0, 0, 0, 0);
 
             CGRect borders = Borders(Style);
 
@@ -495,6 +645,8 @@ internal unsafe class CocoaWindow : NativeWindow
     {
         get
         {
+            if ((window == 0) || (parent != null)) return WindowState.Normal;
+
             if (fullscreen) return windowedZoomed ? WindowState.Maximized : WindowState.Normal;
 
             if (!shown && (pendingState is WindowState pending)) return pending;
@@ -513,7 +665,7 @@ internal unsafe class CocoaWindow : NativeWindow
 
     public override void SetState(WindowState state)
     {
-        if ((window == 0) || fullscreen) return;
+        if ((window == 0) || (parent != null) || fullscreen) return;
 
         // Hidden: shown in that state (Show)
         if (!shown)
@@ -548,7 +700,7 @@ internal unsafe class CocoaWindow : NativeWindow
 
     void ReportState()
     {
-        if (fullscreen || (window == 0)) return;
+        if (fullscreen || (window == 0) || (parent != null)) return;
 
         WindowState state = CurrentState();
 
@@ -561,7 +713,7 @@ internal unsafe class CocoaWindow : NativeWindow
 
     public override void SetMinClientSize(int width, int height)
     {
-        if (window == 0) return;
+        if ((window == 0) || (parent != null)) return;
 
         using var pool = new AutoreleasePool();
 
@@ -576,8 +728,12 @@ internal unsafe class CocoaWindow : NativeWindow
             SetClientSize(Math.Max(clientWidth, minClientWidth), Math.Max(clientHeight, minClientHeight));
     }
 
-    void ApplyMinClientSize() =>
+    void ApplyMinClientSize()
+    {
+        if (parent != null) return;
+
         SendVoid(window, "setContentMinSize:", new CGSize { Width = Points(minClientWidth), Height = Points(minClientHeight) });
+    }
 
     public override void Activate()
     {
@@ -596,6 +752,8 @@ internal unsafe class CocoaWindow : NativeWindow
 
     public override void SetTitle(string title)
     {
+        if (parent != null) return;
+
         using var pool = new AutoreleasePool();
 
         Send(window, "setTitle:", String(title));
@@ -608,6 +766,14 @@ internal unsafe class CocoaWindow : NativeWindow
         using var pool = new AutoreleasePool();
 
         shown = true;
+
+        if (parent != null)
+        {
+            SendVoid(view, "setHidden:", false);
+            SendVoid(view, "setNeedsDisplay:", true);
+
+            return;
+        }
 
         WindowState? state = pendingState;
         pendingState = null;
@@ -634,6 +800,19 @@ internal unsafe class CocoaWindow : NativeWindow
 
         using var pool = new AutoreleasePool();
 
+        if (parent != null)
+        {
+            SetFullscreen(false);
+            LeaveFocus();
+            SetPointerInside(false, CurrentFlags());
+
+            shown = false;
+
+            SendVoid(view, "setHidden:", true);
+
+            return;
+        }
+
         shown = false;
         placed = true; // it shows again where it was
 
@@ -643,7 +822,103 @@ internal unsafe class CocoaWindow : NativeWindow
         Send(window, "orderOut:", 0);
     }
 
-    public override void Focus() => Send(window, "makeFirstResponder:", view);
+    // ---- focus -----------------------------------------------------------------------------------------------
+
+    public override void Focus()
+    {
+        if (window == 0) return;
+
+        if (PassFocus()) return;
+
+        Send(window, "makeFirstResponder:", view);
+    }
+
+    // A top-level window with child windows passes the focus on to the last of them
+    bool PassFocus()
+    {
+        if ((parent != null) || (focusChild == null) || (focusChild.view == 0) || !focusChild.shown) return false;
+
+        focusChild.Focus();
+
+        return true;
+    }
+
+    // A child that goes away (closed, hidden, to another window) leaves the focus in its window to its parent
+    void LeaveFocus()
+    {
+        if (responder) Send(window, "makeFirstResponder:", (parent!.window == window) ? parent.view : 0);
+    }
+
+    bool HasFocus => responder && (view != 0) && Host.key;
+
+    // Reports the focus where it changed: first who lost it
+    static void UpdateFocus()
+    {
+        if (focusHolds > 0) return;
+
+        CocoaWindow[] all = windows.Values.Distinct().ToArray();
+
+        foreach (CocoaWindow window in all)
+        {
+            if (!window.focused || window.HasFocus) continue;
+
+            window.focused = false;
+            window.markedLength = 0;
+
+            window.SendInput(WindowInputEventType.FocusLost, CurrentFlags());
+        }
+
+        foreach (CocoaWindow window in all)
+        {
+            if (window.focused || !window.HasFocus) continue;
+
+            window.focused = true;
+
+            window.SendInput(WindowInputEventType.FocusGained, CurrentFlags());
+        }
+    }
+
+    // The NSWindow of our own became the key window, or isn't any more
+    void SetKey(bool key)
+    {
+        this.key = key;
+
+        foreach (CocoaWindow window in windows.Values.Distinct().ToArray())
+        {
+            if ((window.view != 0) && (window.Host == this)) window.ReleaseLostButtons();
+        }
+
+        if (key && responder) PassFocus();
+
+        UpdateFocus();
+    }
+
+    // Asked while the first responder is changing: the window doesn't know the new one yet
+    [UnmanagedCallersOnly]
+    static byte BecomeFirstResponder(nint self, nint sel)
+    {
+        With(self, 0, static (window, _) =>
+        {
+            window.responder = true;
+
+            UpdateFocus();
+        });
+
+        return 1;
+    }
+
+    [UnmanagedCallersOnly]
+    static byte ResignFirstResponder(nint self, nint sel)
+    {
+        With(self, 0, static (window, _) =>
+        {
+            window.responder = false;
+
+            UpdateFocus();
+        });
+
+        return 1;
+    }
 
     // ---- cursor ----------------------------------------------------------------------------------------------
 
@@ -715,6 +990,30 @@ internal unsafe class CocoaWindow : NativeWindow
 
         using var pool = new AutoreleasePool();
 
+        focusHolds++;
+
+        try
+        {
+            if (parent != null)
+                SetChildFullscreen(fullscreen);
+            else
+                SetTopLevelFullscreen(fullscreen);
+        }
+        finally
+        {
+            focusHolds--;
+        }
+
+        UpdateFocus();
+
+        CheckSize();
+        ReportState();
+
+        return this.fullscreen;
+    }
+
+    void SetTopLevelFullscreen(bool fullscreen)
+    {
         if (fullscreen)
         {
             if (SendBool(window, "isMiniaturized")) Send(window, "deminiaturize:", 0);
@@ -729,29 +1028,79 @@ internal unsafe class CocoaWindow : NativeWindow
 
             // The menu bar and the Dock come back at the screen's edges
             Send(app, "setPresentationOptions:", (nint)(PresentationAutoHideDock | PresentationAutoHideMenuBar));
-            Send(window, "setStyleMask:", (nint)StyleBorderless);
 
+            SetStyle(StyleBorderless);
             SetFrame(screen);
         }
         else
         {
             Send(app, "setPresentationOptions:", (nint)PresentationDefault);
-            Send(window, "setStyleMask:", (nint)windowedStyle);
 
+            SetStyle(windowedStyle);
             SetFrame(windowedFrame);
 
             this.fullscreen = false;
         }
 
-        // Another style is another frame view: the title and the focus are given again
-        Send(window, "makeFirstResponder:", view);
-
         if (shown) Send(window, "makeKeyAndOrderFront:", 0);
+    }
 
-        CheckSize();
-        ReportState();
+    // The view moves to a borderless window over the screen, above the parent's, or back to its place in the parent
+    void SetChildFullscreen(bool fullscreen)
+    {
+        nint parentWindow = parent!.window;
 
-        return this.fullscreen;
+        if (fullscreen)
+        {
+            CGRect screen = SendRect(Screen(), "frame");
+
+            windowedFrame = SendRect(view, "frame");
+
+            LeaveFocus();
+            Send(view, "removeFromSuperview");
+
+            MakeWindow(screen, StyleBorderless);
+
+            this.fullscreen = true;
+
+            Send(app, "setPresentationOptions:", (nint)(PresentationAutoHideDock | PresentationAutoHideMenuBar));
+            Send(ownWindow, "setContentView:", view);
+
+            SetFrame(screen);
+
+            if (SendBool(parentWindow, "isVisible"))
+                Send(parentWindow, "addChildWindow:ordered:", ownWindow, WindowAbove);
+
+            Send(ownWindow, "makeFirstResponder:", view);
+            Send(ownWindow, "makeKeyAndOrderFront:", 0);
+        }
+        else
+        {
+            nint left = ownWindow;
+
+            Send(app, "setPresentationOptions:", (nint)PresentationDefault);
+
+            LeaveFocus();
+
+            // Another content view for the window that goes: it would still have ours as its own
+            Send(left, "setContentView:", Send(New(Class("NSView")), "autorelease"));
+            Send(parentWindow, "removeChildWindow:", left);
+
+            ReleaseWindow();
+            Send(left, "orderOut:", 0);
+
+            this.fullscreen = false;
+
+            // As a content view it may have been set to follow its window's size
+            Send(view, "setAutoresizingMask:", 0);
+            SendVoid(view, "setFrame:", windowedFrame);
+            Send(parent.view, "addSubview:", view);
+
+            if (Root.closing) return;
+
+            Send(parentWindow, "makeFirstResponder:", view);
+            Send(parentWindow, "makeKeyAndOrderFront:", 0);
+        }
     }
 
     public override bool Detach(string title, int x, int y, int minWidth, int minHeight) => false;
@@ -789,15 +1138,27 @@ internal unsafe class CocoaWindow : NativeWindow
 
         if (fullscreen) SetFullscreen(false);
 
+        if (parent != null)
+        {
+            Destroyed();
+
+            return;
+        }
+
         Send(window, "close"); // windowWillClose: releases the rest
     }
 
     // The window is closing, whoever asked for it
     void Destroyed()
     {
-        if (window == 0) return;
+        if ((window == 0) || closing) return;
 
-        foreach (CocoaWindow child in owned.ToArray())
+        closing = true;
+
+        foreach (CocoaWindow window in owned.ToArray())
+            window.Dispose();
+
+        foreach (CocoaWindow child in children.ToArray())
             child.Dispose();
 
         owner?.owned.Remove(this);
@@ -805,23 +1166,29 @@ internal unsafe class CocoaWindow : NativeWindow
         if ((owner != null) && (owner.window != 0))
             Send(owner.window, "removeChildWindow:", window);
 
-        nint closing = window, closingView = view, closingDelegate = windowDelegate;
+        if (parent != null)
+        {
+            LeaveFocus();
 
-        window = 0;
-        ApplyCursor(); // shown again
+            parent.children.Remove(this);
+
+            if (parent.focusChild == this) parent.focusChild = null;
+
+            Send(view, "removeFromSuperview");
+        }
+
+        nint closingView = view;
 
         view = 0;
-        windowDelegate = 0;
+
+        if (ownWindow != 0) ReleaseWindow();
+
+        ApplyCursor(); // shown again
 
         windows.Remove(closingView);
-        windows.Remove(closingDelegate);
 
-        Send(closing, "setDelegate:", 0);
-
-        // Later: this can be inside of a message to any of them
-        Send(closing, "autorelease");
+        // Later: this can be inside of a message to it
         Send(closingView, "autorelease");
-        Send(closingDelegate, "autorelease");
 
         RaiseClosed();
     }
@@ -986,6 +1353,8 @@ internal unsafe class CocoaWindow : NativeWindow
             ("isFlipped", yes, boolean + "@:"), // y down
             ("isOpaque", yes, boolean + "@:"),
             ("acceptsFirstResponder", yes, boolean + "@:"),
+            ("becomeFirstResponder", (nint)(delegate* unmanaged<nint, nint, byte>)&BecomeFirstResponder, boolean + "@:"),
+            ("resignFirstResponder", (nint)(delegate* unmanaged<nint, nint, byte>)&ResignFirstResponder, boolean + "@:"),
             ("wantsUpdateLayer", yes, boolean + "@:"),
             ("updateLayer", (nint)(delegate* unmanaged<nint, nint, void>)&UpdateLayer, "v@:"),
             ("mouseMoved:", mouse, "v@:@"),
@@ -1046,7 +1415,11 @@ internal unsafe class CocoaWindow : NativeWindow
         {
             try
             {
-                close = window.RaiseCloseRequested();
+                // A fullscreen child window goes back instead
+                if (window.parent != null)
+                    window.SetFullscreen(false);
+                else
+                    close = window.RaiseCloseRequested();
             }
             catch (Exception e)
             {
@@ -1075,16 +1448,42 @@ internal unsafe class CocoaWindow : NativeWindow
         if (window == 0) return;
 
         double newScale = CurrentScale();
-        bool scaled = newScale != scale;
 
-        if (scaled)
+        if (newScale != scale)
         {
-            scale = newScale;
-
-            ApplyMinClientSize();
-
-            RaiseScaleChanged(scale);
+            // All of them first: a handler can resize the others
+            SetScale(newScale);
+            ReportScale();
         }
+
+        ReportSize();
+    }
+
+    // The child windows in the same NSWindow
+    IEnumerable<CocoaWindow> ChildrenInside => children.Where(child => child.ownWindow == 0).ToArray();
+
+    void SetScale(double newScale)
+    {
+        scale = newScale;
+
+        ApplyMinClientSize();
+
+        foreach (CocoaWindow child in ChildrenInside) child.SetScale(newScale);
+    }
+
+    void ReportScale()
+    {
+        if (window == 0) return;
+
+        RaiseScaleChanged(scale);
+
+        foreach (CocoaWindow child in ChildrenInside) child.ReportScale();
+    }
+
+    // Child windows too: they keep their size in points, so theirs in pixels changes with the scale
+    void ReportSize()
+    {
+        if (window == 0) return;
 
         int width = ClientWidth, height = ClientHeight;
 
@@ -1095,22 +1494,15 @@ internal unsafe class CocoaWindow : NativeWindow
 
             RaiseResized(width, height);
         }
+
+        foreach (CocoaWindow child in ChildrenInside) child.ReportSize();
     }
 
     [UnmanagedCallersOnly]
-    static void WindowDidBecomeKey(nint self, nint sel, nint notification) => With(self, 0, static (window, _) =>
-    {
-        window.ReleaseLostButtons();
-        window.SendInput(WindowInputEventType.FocusGained, CurrentFlags());
-    });
+    static void WindowDidBecomeKey(nint self, nint sel, nint notification) => With(self, 0, static (window, _) => window.SetKey(true));
 
     [UnmanagedCallersOnly]
-    static void WindowDidResignKey(nint self, nint sel, nint notification) => With(self, 0, static (window, _) =>
-    {
-        window.markedLength = 0;
-        window.ReleaseLostButtons();
-        window.SendInput(WindowInputEventType.FocusLost, CurrentFlags());
-    });
+    static void WindowDidResignKey(nint self, nint sel, nint notification) => With(self, 0, static (window, _) => window.SetKey(false));
 
     [UnmanagedCallersOnly]
     static void UpdateLayer(nint self, nint sel) => With(self, 0, static (window, _) => window.RaiseExposed());
@@ -1158,9 +1550,50 @@ internal unsafe class CocoaWindow : NativeWindow
         SendInput(type, (nuint)Send(e, "modifierFlags"), x, y, button, wheel);
     }
 
-    // The system keeps sending a drag's moves, and its release, to the view it began in
+    // Whether the event's place is in the view, and not in a child window
+    bool PointerOver(nint e)
+    {
+        CGPoint point = SendPoint(view, "convertPoint:fromView:", SendPoint(e, "locationInWindow"), 0);
+        CGRect bounds = SendRect(view, "bounds");
+
+        if (!Contains(bounds, point)) return false;
+
+        foreach (CocoaWindow child in children)
+        {
+            if ((child.ownWindow == 0) && child.shown && Contains(SendRect(child.view, "frame"), point)) return false;
+        }
+
+        return true;
+
+        static bool Contains(CGRect rect, CGPoint point) =>
+            (point.X >= rect.X) && (point.X < rect.Right) && (point.Y >= rect.Y) && (point.Y < rect.Top);
+    }
+
+    void SetPointerInside(bool inside, nuint flags)
+    {
+        if (inside == cursorInside) return;
+
+        cursorInside = inside;
+
+        ApplyCursor();
+
+        if (!inside) SendInput(WindowInputEventType.MouseLeave, flags);
+    }
+
+    // The system keeps sending a drag's moves, and its release, to the view it began in. Other moves come to a view also
+    // when the pointer is over a child window (its tracking area reaches there), or anywhere (to the first responder).
     [UnmanagedCallersOnly]
-    static void MouseMoved(nint self, nint sel, nint e) => With(self, e, static (window, e) => window.SendMouse(WindowInputEventType.MouseMove, e));
+    static void MouseMoved(nint self, nint sel, nint e) => With(self, e, static (window, e) =>
+    {
+        if (window.buttons == 0)
+        {
+            window.SetPointerInside(window.PointerOver(e), (nuint)Send(e, "modifierFlags"));
+
+            if (!window.cursorInside) return;
+        }
+
+        window.SendMouse(WindowInputEventType.MouseMove, e);
+    });
 
     static bool Button(nint e, out MouseButton button)
     {
@@ -1178,6 +1611,9 @@ internal unsafe class CocoaWindow : NativeWindow
         if (!Button(e, out MouseButton button)) return;
 
         window.buttons |= 1 << (int)button;
+
+        // The system gave the focus to the view that was clicked
+        window.PassFocus();
 
         window.SendMouse(WindowInputEventType.MouseDown, e, button);
     });
@@ -1213,20 +1649,12 @@ internal unsafe class CocoaWindow : NativeWindow
     }
 
     [UnmanagedCallersOnly]
-    static void MouseEntered(nint self, nint sel, nint e) => With(self, e, static (window, _) =>
-    {
-        window.cursorInside = true;
-        window.ApplyCursor();
-    });
+    static void MouseEntered(nint self, nint sel, nint e) => With(self, e, static (window, e) =>
+        window.SetPointerInside(window.PointerOver(e), (nuint)Send(e, "modifierFlags")));
 
     [UnmanagedCallersOnly]
     static void MouseExited(nint self, nint sel, nint e) => With(self, e, static (window, e) =>
-    {
-        window.cursorInside = false;
-        window.ApplyCursor();
-
-        window.SendInput(WindowInputEventType.MouseLeave, (nuint)Send(e, "modifierFlags"));
-    });
+        window.SetPointerInside(false, (nuint)Send(e, "modifierFlags")));
 
     // A trackpad (or Magic Mouse) scrolls by points: ten are a notch, as SDL has it. A wheel gives lines, sped up by the
     // system, a slow notch being a fraction of one: at least a notch each.

@@ -40,6 +40,7 @@ namespace UILayout
         static delegate* unmanaged<byte*, byte*, int> SDL_SetHint;
         static delegate* unmanaged<uint, int> SDL_InitSubSystem;
         static delegate* unmanaged<uint, void> SDL_QuitSubSystem;
+        static delegate* unmanaged<void> SDL_StopTextInput;
         static delegate* unmanaged<int, int, int> SDL_GL_SetAttribute;
         static delegate* unmanaged<IntPtr, IntPtr> SDL_CreateWindowFrom;
         static delegate* unmanaged<IntPtr, void> SDL_DestroyWindow;
@@ -59,6 +60,10 @@ namespace UILayout
         IntPtr glContext;
         bool sizeChanged;
 
+        // macOS: the view drawn into, and the window it shows in
+        readonly IntPtr nativeView;
+        IntPtr showingWindow;
+
         // Input state synthesized from the owner's events, read by InputManager (InputManager.Embedded.cs).
         int mouseX, mouseY, wheel;
         bool leftDown, leftSeen, leftReleasePending, middleDown, rightDown;
@@ -75,12 +80,18 @@ namespace UILayout
         /// </param>
         public MonoGameHost(IntPtr nativeWindow, int width, int height, bool vsync = false)
         {
+            nativeView = nativeWindow;
             ScreenWidth = Math.Max(width, 1);
             ScreenHeight = Math.Max(height, 1);
 
             LoadSdl();
             SetMonoGameThread();
             Check(SDL_InitSubSystem(SDL_INIT_VIDEO) == 0, "SDL_InitSubSystem(VIDEO)");
+
+            // SDL starts with text input on. On macOS it then puts a text field of its own in a window that becomes active,
+            // which takes the keyboard from the view that has it. Text comes from the owner.
+            if (OperatingSystem.IsMacOS()) SDL_StopTextInput();
+
             SetHint("SDL_VIDEO_FOREIGN_WINDOW_OPENGL", "1");
             // The attributes MonoGame's GraphicsDeviceManager sets before creating its own window.
             SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
@@ -175,6 +186,18 @@ namespace UILayout
             // Graphics work other threads handed to MonoGame's graphics thread (for example textures created
             // while loading in the background) waits for this; the Game backend runs it in its loop.
             runQueuedGraphicsWork();
+
+            if (OperatingSystem.IsMacOS())
+            {
+                IntPtr showing = CocoaGL.ShowingWindow(nativeView, showingWindow);
+
+                if (showing != showingWindow)
+                {
+                    showingWindow = showing;
+
+                    CocoaGL.Update(glContext);
+                }
+            }
 
             if (sizeChanged)
             {
@@ -418,6 +441,7 @@ namespace UILayout
             SDL_SetHint = (delegate* unmanaged<byte*, byte*, int>)NativeLibrary.GetExport(sdl, "SDL_SetHint");
             SDL_InitSubSystem = (delegate* unmanaged<uint, int>)NativeLibrary.GetExport(sdl, "SDL_InitSubSystem");
             SDL_QuitSubSystem = (delegate* unmanaged<uint, void>)NativeLibrary.GetExport(sdl, "SDL_QuitSubSystem");
+            SDL_StopTextInput = (delegate* unmanaged<void>)NativeLibrary.GetExport(sdl, "SDL_StopTextInput");
             SDL_GL_SetAttribute = (delegate* unmanaged<int, int, int>)NativeLibrary.GetExport(sdl, "SDL_GL_SetAttribute");
             SDL_CreateWindowFrom = (delegate* unmanaged<IntPtr, IntPtr>)NativeLibrary.GetExport(sdl, "SDL_CreateWindowFrom");
             SDL_DestroyWindow = (delegate* unmanaged<IntPtr, void>)NativeLibrary.GetExport(sdl, "SDL_DestroyWindow");

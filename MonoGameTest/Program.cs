@@ -7,6 +7,12 @@ namespace UILayout
         [STAThread]
         static int Main(string[] args)
         {
+            // --check-children <folder>: child windows, checked by themselves (for CI)
+            int? children = ChildCheck.Run(args);
+
+            if (children != null)
+                return children.Value;
+
             MonoGameLayout layout = new MonoGameLayout();
 
             // --scale 1.3: the layout's own zoom, to try other image densities without changing the display's scale

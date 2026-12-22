@@ -61,6 +61,11 @@ jobs:
       timeout-minutes: 3
       run: SkiaTest/bin/Release/net10.0/SkiaTest --check screenshots/skia
 
+    - name: Check child windows
+      if: ${{ !cancelled() && runner.os == 'macOS' }}
+      timeout-minutes: 3
+      run: MonoGameTest/bin/Release/net10.0/MonoGameTest --check-children screenshots/children
+
     - name: Check the file dialog
       if: ${{ !cancelled() && runner.os == 'macOS' }}
       timeout-minutes: 3

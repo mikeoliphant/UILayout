@@ -175,6 +175,7 @@ internal static unsafe class CocoaApi
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern void msgSendVoid(nint self, nint sel, byte a);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern void msgSendVoid(nint self, nint sel, CGSize a);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern void msgSendVoid(nint self, nint sel, CGPoint a);
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern void msgSendVoid(nint self, nint sel, CGRect a);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern void msgSendVoid(nint self, nint sel, CGRect a, byte b);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern double msgSendDouble(nint self, nint sel);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern ushort msgSendUShort(nint self, nint sel);
@@ -213,6 +214,7 @@ internal static unsafe class CocoaApi
     public static void SendVoid(nint self, string sel, bool a) => msgSendVoid(self, Sel(sel), a ? (byte)1 : (byte)0);
     public static void SendVoid(nint self, string sel, CGSize a) => msgSendVoid(self, Sel(sel), a);
     public static void SendVoid(nint self, string sel, CGPoint a) => msgSendVoid(self, Sel(sel), a);
+    public static void SendVoid(nint self, string sel, CGRect a) => msgSendVoid(self, Sel(sel), a);
     public static void SendVoid(nint self, string sel, CGRect a, bool b) => msgSendVoid(self, Sel(sel), a, b ? (byte)1 : (byte)0);
     public static double SendDouble(nint self, string sel) => msgSendDouble(self, Sel(sel));
     public static ushort SendUShort(nint self, string sel) => msgSendUShort(self, Sel(sel));

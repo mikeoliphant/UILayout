@@ -63,6 +63,16 @@ namespace UILayout.Test
 
         public static bool IsKeyWindow(IntPtr view) => Send(App, Sel("keyWindow")) == Window(view);
 
+        /// <summary>Who has the keyboard, as the system has it.</summary>
+        public static string FocusState(IntPtr view)
+        {
+            IntPtr window = Window(view);
+
+            return "app active " + ((Send(App, Sel("isActive")) & 0xFF) != 0) + ", window 0x" + window.ToString("x") + ", key window 0x" +
+                Send(App, Sel("keyWindow")).ToString("x") + ", first responder " +
+                (((window != IntPtr.Zero) && (Send(window, Sel("firstResponder")) == view)) ? "the view" : "something else");
+        }
+
         /// <summary>A mouse event (an NSEventType) at (x, y) points from the view's top left.</summary>
         public static void Mouse(IntPtr view, nuint type, double x, double y)
         {

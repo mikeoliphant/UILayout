@@ -332,6 +332,8 @@ namespace UILayout.Test
             int x = (int)((bounds.X + 12) * scale), y = (int)((bounds.Y + (bounds.Height / 2)) * scale);
 
             Check(MacEvents.IsKeyWindow(Native.Handle), "the window has the keyboard");
+            CheckEqual(1, events.FindAll(e => e.Type == WindowInputEventType.FocusGained).Count -
+                events.FindAll(e => e.Type == WindowInputEventType.FocusLost).Count, "and said so");
 
             events.Clear();
 
