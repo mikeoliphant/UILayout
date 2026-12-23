@@ -18,8 +18,8 @@ namespace UILayout
             HorizontalAlignment = EHorizontalAlignment.Stretch;
             VerticalAlignment = EVerticalAlignment.Top;
 
-            // More room inside than the outline needs.
-            ContentPadding = new LayoutPadding(6);
+            // More room inside than the outline needs, mostly at the sides, so text labels don't crowd it.
+            ContentPadding = new LayoutPadding(10, 7);
         }
     }
 }

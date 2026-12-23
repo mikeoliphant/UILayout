@@ -55,6 +55,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Knob.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ToggleSwitch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ChoiceDropDown.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Icons.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ValuePopup.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)LevelBar.cs" />
   </ItemGroup>

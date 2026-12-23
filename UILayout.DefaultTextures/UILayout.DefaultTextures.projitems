@@ -57,6 +57,14 @@
     <ImageSource Include="$(_UILayoutSrcTextures)ToggleSwitchOn.svg" Size="32" />
     <ImageSource Include="$(_UILayoutSrcTextures)ToggleSwitchOff.svg" Size="32" />
 
+    <!-- Icons for buttons (the Icons class has their names), at two sizes: "IconPlay" and "IconPlaySmall" -->
+    <ImageSource Include="$(_UILayoutSrcTextures)Icons\*.svg" ForceWhite="true" Size="24">
+      <Name>Icon%(Filename)</Name>
+    </ImageSource>
+    <ImageSource Include="$(_UILayoutSrcTextures)Icons\*.svg" ForceWhite="true" Size="18">
+      <Name>Icon%(Filename)Small</Name>
+    </ImageSource>
+
     <!-- As drawn: its fill is white (it tints), its shadow black (a tint multiplies it, so it stays dark) -->
     <ImageSource Include="$(_UILayoutSrcTextures)PopupFill.svg" NinePatch="true" />
   </ItemGroup>

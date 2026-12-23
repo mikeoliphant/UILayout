@@ -114,6 +114,9 @@ layout.ImageAssembly = typeof(Program).Assembly;
 stack.Children.Add(new ImageElement("Star")); // Where "Star" is an image in your image assembly
 ```
 
+UILayout also has icons for common buttons (file operations, transport controls, settings and so on), named in the
+`Icons` class: `new ImageButton(Icons.FileOpen)`, or `Icons.Small(Icons.FileOpen)` for a smaller one.
+
 `ForceWhite` makes an image white so it can be tinted. SVGs, PNGs and fonts (`ImageFont`) are supported; the options
 are listed at the top of
 [ImageSheets.targets](https://github.com/mikeoliphant/UILayout/blob/master/UILayout.ImageSheetProcessor/ImageSheets.targets).
