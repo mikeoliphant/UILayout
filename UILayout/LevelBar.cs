@@ -88,17 +88,18 @@ namespace UILayout
         // Also called when the bar's bounds change (a resize), so the fill follows the length
         public override void UpdateContentLayout()
         {
+            float length = (vertical ? ContentBounds.Height : ContentBounds.Width) * value;
+
             // Smaller than the fill image, the nine-patch can't draw: no fill
+            bar.Visible = length >= (vertical ? bar.Image.LogicalHeight : bar.Image.LogicalWidth);
+
+            // The size asked for is without the fill's padding (its image's corners), which is added to it
+            LayoutPadding padding = bar.Padding;
+
             if (vertical)
-            {
-                bar.DesiredHeight = ContentBounds.Height * value;
-                bar.Visible = bar.DesiredHeight >= bar.Image.LogicalHeight;
-            }
+                bar.DesiredHeight = length - padding.Top - padding.Bottom;
             else
-            {
-                bar.DesiredWidth = ContentBounds.Width * value;
-                bar.Visible = bar.DesiredWidth >= bar.Image.LogicalWidth;
-            }
+                bar.DesiredWidth = length - padding.Left - padding.Right;
 
             base.UpdateContentLayout();
         }

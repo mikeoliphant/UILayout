@@ -9,7 +9,9 @@ namespace UILayout.Test
     /// </summary>
     public class LayoutTest : Dock
     {
-        const int LabelWidth = 130;
+        // The rows' labels are all as wide as this one
+        const string WidestLabel = "Long drop-down";
+
         const int Spacing = 8;
         const int LeftColumnWidth = 280;
 
@@ -70,6 +72,8 @@ namespace UILayout.Test
             left.Children.Add(Section(Header("Tabs"), tabPanel));
 
             left.Children.Add(CreateScaleSection());
+
+            left.Children.Add(CreateIconSection());
         }
 
         // The layout's zoom (Layout.Scale) while it runs, in the image densities' steps: images switch density and
@@ -112,6 +116,29 @@ namespace UILayout.Test
             }
 
             return Section(Header("Scale"), buttons);
+        }
+
+        // Some of the icons UILayout comes with (Icons)
+        UIElement CreateIconSection()
+        {
+            HorizontalStack buttons = new HorizontalStack()
+            {
+                ChildSpacing = 4
+            };
+
+            (string Icon, string Name)[] icons = { (Icons.FileOpen, "File Open"), (Icons.FileSave, "File Save"), (Icons.Play, "Play"),
+                (Icons.Stop, "Stop"), (Icons.Edit, "Edit"), (Icons.Delete, "Delete"), (Icons.Settings, "Settings") };
+
+            foreach ((string icon, string name) in icons)
+            {
+                buttons.Children.Add(new ImageButton(icon)
+                {
+                    ToolTip = name,
+                    ClickAction = () => Layout.Current.ShowContinuePopup("You clicked the " + name + " button")
+                });
+            }
+
+            return Section(Header("Icons"), buttons);
         }
 
         // Buttons that open UILayout's popups, one under the other.
@@ -429,10 +456,12 @@ namespace UILayout.Test
                 ChildSpacing = Spacing
             };
 
+            Layout.Current.Theme.Font.MeasureString(WidestLabel, out float labelWidth, out _);
+
             row.Children.Add(new TextBlock(label)
             {
                 VerticalAlignment = EVerticalAlignment.Center,
-                DesiredWidth = LabelWidth - Spacing,
+                DesiredWidth = labelWidth,
                 Margin = new LayoutPadding(6, 0, 0, 0)
             });
 

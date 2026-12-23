@@ -143,6 +143,9 @@ Global
 		SolutionGuid = {B3DE844C-79C2-4FC9-9C96-5457339160C3}
 	EndGlobalSection
 	GlobalSection(SharedMSBuildProjectFiles) = preSolution
+		UILayout.DefaultTextures\UILayout.DefaultTextures.projitems*{2508742c-2259-4a46-a2d2-fad3b16c8de3}*SharedItemsImports = 5
+		UILayout\UILayout.projitems*{2508742c-2259-4a46-a2d2-fad3b16c8de3}*SharedItemsImports = 5
+		UILayout.Test\UILayout.Test.projitems*{615a18b3-8c62-45b2-91c2-c93b83574460}*SharedItemsImports = 5
 		UILayout.Test\UILayout.Test.projitems*{66d9f9c2-faed-4c0c-b0a1-ea402d54acb1}*SharedItemsImports = 13
 		UILayout.DefaultTextures\UILayout.DefaultTextures.projitems*{6f2b4c8e-1d3a-4e5f-9a7b-3c2d1e0f4a5b}*SharedItemsImports = 5
 		UILayout\UILayout.projitems*{6f2b4c8e-1d3a-4e5f-9a7b-3c2d1e0f4a5b}*SharedItemsImports = 5
