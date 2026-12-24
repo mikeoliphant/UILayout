@@ -6,13 +6,32 @@ using System.Text;
 
 namespace UILayout
 {
+    /// <summary>How the user selects a <see cref="SwipeList"/>'s lines, to copy them (<see cref="SwipeList.LineSelection"/>).</summary>
+    public enum ELineSelection
+    {
+        /// <summary>Not at all: a drag scrolls, a click chooses an item.</summary>
+        None,
+        /// <summary>
+        /// By dragging or pressing, for text to read, such as a log. A drag doesn't scroll (the wheel and a scroll bar do), and a click
+        /// doesn't choose an item (<see cref="SwipeList.SelectAction"/> isn't called). Shift+press extends the selection.
+        /// </summary>
+        Drag,
+        /// <summary>
+        /// By dragging with Shift, for a list to choose from: without Shift it's as with None. Shift+click extends the selection.
+        /// </summary>
+        ShiftDrag
+    }
+
     /// <summary>
     /// A list of text items that scrolls (mouse wheel, drag, or a <see cref="VerticalScrollBar"/>), drawn in the
     /// theme's font and text color. The item under the mouse and the selected one are highlighted. Put it in a
-    /// <see cref="Frame"/> for a box around it.
+    /// <see cref="Frame"/> for a box around it. For text to read and copy, such as a log, set <see cref="LineSelection"/>.
     /// </summary>
     public class SwipeList : UIElement, IScrollable
     {
+        // While selecting past the list's edge, a line this often
+        const float DragScrollSecs = 1 / 20.0f;
+
         public UIFont Font
         {
             get => font;
@@ -94,6 +113,18 @@ namespace UILayout
         // Last scrolled to the end: a change of height keeps the end in view, instead of the line at the top
         bool scrolledToEnd = false;
 
+        // The selected lines go from where the selection began to where it was moved, either way; -1: none
+        ELineSelection lineSelection = ELineSelection.None;
+        int selectionAnchor = -1;
+        int selectionEnd = -1;
+        float dragScrollElapsed = 0;
+
+        // The press being handled selects lines, from this one on; a drag has left it
+        bool isSelecting = false;
+        int selectionPressItem;
+        bool selectionDragged;
+
+
         protected StringBuilder sb = new StringBuilder();
         int touchItem;
         int firstVisibleItem;
@@ -118,6 +149,10 @@ namespace UILayout
             get { return items; }
             set
             {
+                // The lines selected were the other items'
+                if (value != items)
+                    ClearSelectedLines();
+
                 items = value;
                 SetOffset(0);
 
@@ -145,6 +180,105 @@ namespace UILayout
             ItemXOffset = 10;
 
             UpdateItemHeight();
+        }
+
+        /// <summary>
+        /// Whether and how the list's lines can be selected and copied (not by default). Once some are, Ctrl+C copies them and
+        /// Ctrl+A selects all of the lines (Cmd on macOS); Page Up, Page Down, Home and End scroll. A press that doesn't select, here or anywhere else, drops the selection.
+        /// </summary>
+        public ELineSelection LineSelection
+        {
+            get { return lineSelection; }
+
+            set
+            {
+                lineSelection = value;
+
+                ClearSelectedLines();
+            }
+        }
+
+        public bool HasSelectedLines { get { return (selectionEnd >= 0) && (selectionAnchor < ItemCount) && (selectionEnd < ItemCount); } }
+
+        public void SelectAllLines()
+        {
+            if (ItemCount > 0)
+                SelectLines(0, ItemCount - 1);
+        }
+
+        public void ClearSelectedLines()
+        {
+            SelectLines(-1, -1);
+        }
+
+        /// <summary>
+        /// Copies the selected lines (<see cref="GetItemText"/>) to the clipboard. Returns false if there are none, or the clipboard
+        /// couldn't be written.
+        /// </summary>
+        public bool CopySelectedLines()
+        {
+            if (!HasSelectedLines)
+                return false;
+
+            int first = Math.Min(selectionAnchor, selectionEnd);
+            int last = Math.Max(selectionAnchor, selectionEnd);
+
+            StringBuilder lines = new StringBuilder();
+
+            for (int item = first; item <= last; item++)
+            {
+                if (item > first)
+                    lines.Append('\n');
+
+                // Read as for drawing
+                sb.Clear();
+
+                GetItemText(item, sb);
+
+                lines.Append(sb);
+            }
+
+            return Layout.Current.SetClipboardText(lines.ToString());
+        }
+
+        void SelectLines(int anchor, int end)
+        {
+            if ((anchor == selectionAnchor) && (end == selectionEnd))
+                return;
+
+            selectionAnchor = anchor;
+            selectionEnd = end;
+
+            InvalidateVisual();
+        }
+
+        bool IsLineSelected(int item)
+        {
+            return HasSelectedLines && (item >= Math.Min(selectionAnchor, selectionEnd)) && (item <= Math.Max(selectionAnchor, selectionEnd));
+        }
+
+        /// <summary>
+        /// Call when items were added to or removed from the <see cref="Items"/> the list already has. It stays where it's scrolled
+        /// to, or follows the end if it was scrolled there (<see cref="SetTopItem"/>), as a log does; setting Items goes to the top.
+        /// </summary>
+        public void ItemsChanged()
+        {
+            UpdateScrolling();
+
+            Layout.Current.AddDirtyRect(ContentBounds);
+        }
+
+        // The number of items or the height may have changed
+        void UpdateScrolling()
+        {
+            if (scrollBar != null)
+            {
+                scrollBar.SetVisiblePercent((ContentBounds.Height / ItemHeight) / (float)ItemCount);
+            }
+
+            // The end stays in view if the list was scrolled there (not under a drag that is selecting), otherwise the line at the top does,
+            // unless that would leave room under the last one
+            ShowOffset((scrolledToEnd && !isSelecting) ? MaxOffset : offset);
         }
 
         public void SetScrollBar(VerticalScrollBar scrollBar)
@@ -230,14 +364,7 @@ namespace UILayout
         {
             base.UpdateContentLayout();
 
-            if (scrollBar != null)
-            {
-                scrollBar.SetVisiblePercent((ContentBounds.Height / ItemHeight) / (float)ItemCount);
-            }
-
-            // The height may have changed: the end stays in view if the list was scrolled there, otherwise the line at the top does,
-            // unless that would leave room under the last one
-            ShowOffset(scrolledToEnd ? MaxOffset : offset);
+            UpdateScrolling();
         }
 
         protected override void DrawContents()
@@ -321,7 +448,10 @@ namespace UILayout
 
         protected virtual void DrawItem(int item, float y)
         {
-            if (IsMouseOver && (HoverColor.A > 0))
+            // Nothing to choose where a drag selects, or while selecting: no hover or press look
+            bool isChoosing = (lineSelection != ELineSelection.Drag) && !isSelecting;
+
+            if (isChoosing && IsMouseOver && (HoverColor.A > 0))
             {
                 float mouseY = Layout.Current.InputManager.MousePosition.Y;
 
@@ -329,12 +459,12 @@ namespace UILayout
                     Layout.Current.GraphicsContext.DrawRectangle(new RectF(ContentBounds.X, y, ContentBounds.Width, ItemHeight), HoverColor);
             }
 
-            if (HaveTouchCapture && (item == touchItem))
+            if (isChoosing && HaveTouchCapture && (item == touchItem))
             {
                 Layout.Current.GraphicsContext.DrawRectangle(new RectF(ContentBounds.X, y, ContentBounds.Width, ItemHeight), HighlightColor);
             }
 
-            if (item == LastSelectedItem)
+            if ((item == LastSelectedItem) || IsLineSelected(item))
             {
                 Layout.Current.GraphicsContext.DrawRectangle(new RectF(ContentBounds.X, y, ContentBounds.Width, ItemHeight), HighlightColor);
             }
@@ -344,7 +474,7 @@ namespace UILayout
 
         public virtual void GetItemText(int item, StringBuilder stringBuilder)
         {
-            sb.Append(items[item].ToString());
+            stringBuilder.Append(items[item].ToString());
         }
 
         public virtual void DrawItemContents(int item, float x, float y)
@@ -358,8 +488,158 @@ namespace UILayout
         float lastDragY = 0;
         float dragStartOffset = 0;
 
+        // Selecting lines instead of scrolling and choosing (LineSelection)
+        void HandleSelectionTouch(in Touch touch)
+        {
+            switch (touch.TouchState)
+            {
+                case ETouchState.Pressed:
+                    // For its keys
+                    Layout.Current.SetFocus(this);
+
+                    CaptureTouch(touch);
+
+                    isSelecting = true;
+                    selectionDragged = false;
+                    dragScrollElapsed = 0;
+
+                    int item = ItemAt(touch.Position.Y);
+
+                    selectionPressItem = Math.Min(item, ItemCount - 1);
+
+                    // The hover look goes
+                    InvalidateVisual();
+
+                    if (HasSelectedLines && IsShiftDown())
+                        SelectTo(touch.Position.Y);
+                    else if (item < ItemCount)
+                        SelectLines(item, item);
+                    else
+                        ClearSelectedLines();
+                    break;
+
+                case ETouchState.Moved:
+                    if (HaveTouchCapture)
+                        SelectTo(touch.Position.Y);
+                    break;
+
+                case ETouchState.Released:
+                case ETouchState.Invalid:
+                    if (HaveTouchCapture)
+                        ReleaseTouch();
+
+                    isSelecting = false;
+
+                    InvalidateVisual();
+                    break;
+            }
+        }
+
+        static bool IsShiftDown()
+        {
+            InputManager inputManager = Layout.Current.InputManager;
+
+            return inputManager.IsKeyDown(InputKey.LeftShift) || inputManager.IsKeyDown(InputKey.RightShift);
+        }
+
+        // To the line at the height, or the nearest one in view
+        void SelectTo(float y)
+        {
+            if (ItemCount == 0)
+                return;
+
+            y = Math.Clamp(y, ContentBounds.Top, Math.Max(ContentBounds.Bottom - 1, ContentBounds.Top));
+
+            int item = Math.Clamp(ItemAt(y), 0, ItemCount - 1);
+
+            // With Shift+drag, a drag begins a new selection: only a click extends the one there was
+            if ((lineSelection == ELineSelection.ShiftDrag) && !selectionDragged && (item != selectionPressItem))
+            {
+                selectionDragged = true;
+
+                SelectLines(selectionPressItem, item);
+
+                return;
+            }
+
+            // Dragged from under the last line: from there
+            SelectLines(HasSelectedLines ? selectionAnchor : (ItemCount - 1), item);
+        }
+
+        // Held past the top or bottom while selecting: the lines there scroll into view, and are selected
+        void ScrollSelection(float y)
+        {
+            int direction = (y < ContentBounds.Top) ? -1 : ((y > ContentBounds.Bottom) ? 1 : 0);
+
+            if (direction == 0)
+            {
+                dragScrollElapsed = 0;
+
+                return;
+            }
+
+            dragScrollElapsed += Layout.Current.SecondsElapsed;
+
+            int lines = (int)(dragScrollElapsed / DragScrollSecs);
+
+            if (lines == 0)
+                return;
+
+            dragScrollElapsed -= lines * DragScrollSecs;
+
+            SetOffset(offset + (direction * lines * ItemHeight));
+
+            SelectTo(y);
+        }
+
+        public override void HandleInput(InputManager inputManager)
+        {
+            base.HandleInput(inputManager);
+
+            if (lineSelection == ELineSelection.None)
+                return;
+
+            if (isSelecting)
+                ScrollSelection(inputManager.MousePosition.Y);
+
+            // Not with the right Alt: Windows reports AltGr as Ctrl+Alt
+            if ((Layout.Current.FocusedElement != this) || inputManager.IsKeyDown(InputKey.RightAlt))
+                return;
+
+            if (inputManager.WasPressed("TextCopy"))
+                CopySelectedLines();
+            else if (inputManager.WasPressed("TextSelectAll"))
+                SelectAllLines();
+            else if (inputManager.WasPressed("NavPageUp"))
+                PreviousPage();
+            else if (inputManager.WasPressed("NavPageDown"))
+                NextPage();
+            else if (inputManager.WasPressed("NavFirst"))
+                GoToFirstItem();
+            else if (inputManager.WasPressed("NavLast"))
+                GoToLastItem();
+        }
+
+        public override void HandleFocusChanged(bool hasFocus)
+        {
+            if (!hasFocus)
+                ClearSelectedLines();
+        }
+
         public override bool HandleTouch(in Touch touch)
         {
+            bool selects = isSelecting;
+
+            if (touch.TouchState == ETouchState.Pressed)
+                selects = (lineSelection == ELineSelection.Drag) || ((lineSelection == ELineSelection.ShiftDrag) && IsShiftDown());
+
+            if (selects)
+            {
+                HandleSelectionTouch(touch);
+
+                return true;
+            }
+
             int itemPos = (int)Math.Floor(((touch.Position.Y - ContentBounds.Y) + offset) / ItemHeight);
 
             if ((touch.TouchState == ETouchState.Pressed) || (touch.TouchState == ETouchState.Moved) || (touch.TouchState == ETouchState.Held))
@@ -515,9 +795,8 @@ namespace UILayout
         {
             if (Items != null)
             {
-                SetOffset((ItemCount * (ItemHeight + 1)) - ContentBounds.Height);
-
-                EnforceEvenItemBounds();
+                // The last line whole at the bottom, whatever is cut at the top
+                SetTopItem(ItemCount);
             }
         }
 

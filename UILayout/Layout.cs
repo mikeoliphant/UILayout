@@ -235,7 +235,7 @@ namespace UILayout
             // Fine adjustment, while held (hosts and plugins use either key)
             InputManager.AddMapping("Fine", new KeyMapping(InputKey.LeftShift, InputKey.RightShift, leftCommand, rightCommand) { ClaimsKeys = false });
 
-            // A focused text box's editing
+            // A focused text box's editing (copying and selecting all also for a SwipeList's lines and a dialog's message)
             InputManager.AddMapping("TextLeft", new KeyMapping(InputKey.Left) { DoRepeat = true });
             InputManager.AddMapping("TextRight", new KeyMapping(InputKey.Right) { DoRepeat = true });
             InputManager.AddMapping("TextHome", new KeyMapping(InputKey.Home) { ClaimsKeys = false });
@@ -255,6 +255,8 @@ namespace UILayout
             InputManager.AddMapping("TextEnter", new KeyMapping(InputKey.Enter) { DoRepeat = true });
             InputManager.AddMapping("TextCopy", new KeyMapping(InputKey.C) { Modifier = leftCommand, ClaimsKeys = false });
             InputManager.AddMapping("TextCopy", new KeyMapping(InputKey.C) { Modifier = rightCommand, ClaimsKeys = false });
+            InputManager.AddMapping("TextSelectAll", new KeyMapping(InputKey.A) { Modifier = leftCommand, ClaimsKeys = false });
+            InputManager.AddMapping("TextSelectAll", new KeyMapping(InputKey.A) { Modifier = rightCommand, ClaimsKeys = false });
             InputManager.AddMapping("TextCut", new KeyMapping(InputKey.X) { Modifier = leftCommand, ClaimsKeys = false });
             InputManager.AddMapping("TextCut", new KeyMapping(InputKey.X) { Modifier = rightCommand, ClaimsKeys = false });
             InputManager.AddMapping("TextPaste", new KeyMapping(InputKey.V) { Modifier = leftCommand, ClaimsKeys = false });

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Text;
 
 namespace UILayout
 {
@@ -54,7 +55,7 @@ namespace UILayout
     /// (<see cref="Frame.SetPopupStyle"/>: the accent border, in a soft shadow), setting it apart from what's behind it.
     /// Enter does the primary input (<see cref="DialogInput.IsPrimary"/>), Escape the cancel one
     /// (<see cref="DialogInput.IsCancel"/>). Escape is read directly, without a key mapping, so a plugin editor doesn't
-    /// claim it from its host while no dialog is open.
+    /// claim it from its host while no dialog is open. Ctrl+C (Cmd+C) copies a dialog's message (<see cref="GetCopyText"/>).
     /// </summary>
     public class InputDialog : Frame, IPopup
     {
@@ -120,7 +121,9 @@ namespace UILayout
         {
             // An element with focus (a text box) has its own input ("TextEnter", by default the same key as "Confirm").
             // Asked before its input: a text box gives up the focus as it takes Enter.
-            bool confirmIsDialogs = Layout.Current.FocusedElement == null;
+            // A list whose lines can be selected has no use for Enter.
+            UIElement focused = Layout.Current.FocusedElement;
+            bool confirmIsDialogs = (focused == null) || (focused is SwipeList);
 
             base.HandleInput(inputManager);
 
@@ -132,7 +135,97 @@ namespace UILayout
             }
 
             if (inputManager.WasPressed("Cancel"))
+            {
                 inputStack.DoCancelInput();
+
+                return;
+            }
+
+            // Not with the right Alt: Windows reports AltGr as Ctrl+Alt
+            if ((focused == null) && inputManager.WasPressed("TextCopy") && !inputManager.IsKeyDown(InputKey.RightAlt))
+            {
+                string text = GetCopyText();
+
+                if (!string.IsNullOrEmpty(text))
+                    Layout.Current.SetClipboardText(text);
+            }
+        }
+
+        /// <summary>
+        /// The text Ctrl+C copies while no element has focus, or null for none. By default the contents' text, a line for each text
+        /// block (side by side ones on one line), if they are a message: only text and images, in stacks and docks. A dialog with
+        /// controls in it copies nothing, unless it overrides this.
+        /// </summary>
+        protected virtual string GetCopyText()
+        {
+            StringBuilder text = new StringBuilder();
+
+            return AppendText(wrapper.Child, text, "") ? text.ToString() : null;
+        }
+
+        // Adds the element's text, after the separator if there is text before it. False if there's something other than a message in it.
+        static bool AppendText(UIElement element, StringBuilder text, string separator)
+        {
+            if ((element == null) || !element.Visible)
+                return true;
+
+            switch (element)
+            {
+                case TextBlock block:
+                    AppendPart(block.Text, text, separator);
+
+                    return true;
+
+                case FittedTextBlock block:
+                    // All of it, also when it's shown cut short
+                    AppendPart(block.Text, text, separator);
+
+                    return true;
+
+                case StringBuilderTextBlock block:
+                    AppendPart(block.StringBuilder.ToString(), text, separator);
+
+                    return true;
+
+                case ImageElement:
+                    return true;
+
+                case ListUIElement list:
+                    string between = (list is HorizontalStack) ? " " : "\n";
+
+                    // Its first text goes after what's before the list, the others after each other
+                    foreach (UIElement child in list.Children)
+                    {
+                        int length = text.Length;
+
+                        if (!AppendText(child, text, separator))
+                            return false;
+
+                        if (text.Length > length)
+                            separator = between;
+                    }
+
+                    return true;
+            }
+
+            Type type = element.GetType();
+
+            if ((type == typeof(UIElementWrapper)) || (type == typeof(NinePatchWrapper)))
+                return AppendText(((UIElementWrapper)element).Child, text, separator);
+
+            // Empty space; anything else is a control
+            return type == typeof(UIElement);
+        }
+
+        static void AppendPart(string part, StringBuilder text, string separator)
+        {
+            if (string.IsNullOrEmpty(part))
+                return;
+
+            if (text.Length > 0)
+                text.Append(separator);
+
+            text.Append(part);
         }
 
         public void SetContents(UIElement contents)

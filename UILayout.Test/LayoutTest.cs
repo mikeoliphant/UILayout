@@ -265,7 +265,16 @@ namespace UILayout.Test
         // Two lists side by side, the right one above a third: dividers to drag between them
         UIElement CreateSplitPanels()
         {
-            VerticalSplitPanel right = new VerticalSplitPanel(CreateList("Upper"), CreateList("Lower"));
+            // Their lines can be selected and copied
+            SwipeList upper = CreateList("Drag Select");
+
+            upper.LineSelection = ELineSelection.Drag;
+
+            SwipeList lower = CreateList("Shift-Drag Select");
+
+            lower.LineSelection = ELineSelection.ShiftDrag;
+
+            VerticalSplitPanel right = new VerticalSplitPanel(upper, lower);
 
             HorizontalSplitPanel panels = new HorizontalSplitPanel(CreateList("Left"), right)
             {
