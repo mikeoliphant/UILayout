@@ -35,6 +35,9 @@ namespace UILayout
                 base.SetBounds(ScaledBounds());
 
             base.OnScaleChanged();
+
+            // Drawn at the new scale, also if the images stay the same (which marks nothing dirty)
+            Host?.Redraw();
         }
 
         public override bool InputIsActive

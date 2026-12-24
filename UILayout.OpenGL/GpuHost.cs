@@ -23,6 +23,11 @@ namespace UILayout
 
         bool sizeChanged;
 
+        // The next tick draws, changed or not (RedrawOnlyWhenDirty)
+        bool redrawNeeded = true;
+
+        UIColor clearColor = UIColor.Black;
+
         // Input since the last update, read by InputManager
         int mouseX, mouseY, wheel;
         bool leftDown, leftSeen, leftReleasePending, middleDown, rightDown;
@@ -50,7 +55,34 @@ namespace UILayout
 
         public bool IsActive => true;
         public GpuLayout Layout { get; private set; }
-        public UIColor ClearColor { get; set; } = UIColor.Black;
+
+        /// <summary>What shows where the layout draws nothing (black by default).</summary>
+        public UIColor ClearColor
+        {
+            get => clearColor;
+            set
+            {
+                clearColor = value;
+
+                Redraw();
+            }
+        }
+
+        /// <summary>
+        /// Whether <see cref="Tick"/> draws and presents only when something in the layout was marked dirty
+        /// (<see cref="UIElement.InvalidateVisual"/>, <see cref="UILayout.Layout.AddDirtyRect"/>), or <see cref="Redraw"/> was called: an
+        /// idle layout then takes no GPU time. It's still updated every tick, and a frame that is drawn is drawn whole.
+        ///
+        /// False by default: every tick draws. Before setting it, check that whatever changes marks itself dirty, from an
+        /// update or input and not while drawing: an element that reads a value in DrawContents doesn't follow it otherwise.
+        ///
+        /// A tick that doesn't draw doesn't wait for vsync either: a loop paced by it needs a wait of its own.
+        /// </summary>
+        public bool RedrawOnlyWhenDirty { get; set; }
+
+        /// <summary>How many frames were drawn and presented: ticks less those <see cref="RedrawOnlyWhenDirty"/> skipped.</summary>
+        public long FramesDrawn { get; private set; }
+
         public int ScreenWidth { get; private set; }
         public int ScreenHeight { get; private set; }
 
@@ -65,6 +97,8 @@ namespace UILayout
             layout.SetHost(this);
             layout.SetBounds(new RectF(0, 0, ScreenWidth, ScreenHeight));
             layout.UpdateLayout();
+
+            Redraw();
         }
 
         /// <summary>
@@ -76,7 +110,15 @@ namespace UILayout
         /// <summary>Releases this host from the calling thread, so that another thread can bind it.</summary>
         public void ReleaseFromCurrentThread() => Device?.Release();
 
-        /// <summary>Update, draw and present one frame. Call on the host's thread.</summary>
+        /// <summary>
+        /// Has the next <see cref="Tick"/> draw, whether or not anything is dirty: the window lost what it showed, for example.
+        /// Only matters with <see cref="RedrawOnlyWhenDirty"/>. Call on the host's thread.
+        /// </summary>
+        public void Redraw() => redrawNeeded = true;
+
+        /// <summary>
+        /// Update, draw and present one frame (or only update: <see cref="RedrawOnlyWhenDirty"/>). Call on the host's thread.
+        /// </summary>
         public void Tick(float secondsElapsed)
         {
             if (Device == null) return;
@@ -87,6 +129,8 @@ namespace UILayout
             {
                 sizeChanged = false;
 
+                Redraw();
+
                 if (Layout != null)
                 {
                     Layout.SetBounds(new RectF(0, 0, ScreenWidth, ScreenHeight));
@@ -96,15 +140,25 @@ namespace UILayout
 
             Layout?.Update(secondsElapsed);
 
+            if (RedrawOnlyWhenDirty && !redrawNeeded && ((Layout == null) || !Layout.HaveDirty)) return;
+
+            redrawNeeded = false;
+
             Device.Clear(ClearColor);
 
             if (Layout != null)
             {
+                // The window, whatever was marked: elements are culled to the dirty area, and one stretched past the window by
+                // elements outside it would draw some that the next frame doesn't
+                Layout.ClearDirtyRect();
                 Layout.AddDirtyRect(Layout.Bounds);
+
                 Layout.Draw();
             }
 
             Device.Present();
+
+            FramesDrawn++;
         }
 
         /// <summary>The native window was resized (window pixels).</summary>

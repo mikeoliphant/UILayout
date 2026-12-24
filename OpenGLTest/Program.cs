@@ -33,6 +33,10 @@ namespace UILayout
 
             using var window = new LayoutWindow("UILayout Test", 800, 600, layout);
 
+            // Drawn only when something changes, which shows a control that doesn't mark itself dirty (it keeps its old look).
+            // --redraw-always: every tick, as by default, to compare
+            window.Host.RedrawOnlyWhenDirty = Array.IndexOf(args, "--redraw-always") < 0;
+
             var test = new UILayout.Test.LayoutTest();
 
             layout.RootUIElement = test;

@@ -12,7 +12,8 @@ namespace UILayout
     ///   with another scale keeps its size in units.
     /// - Input is passed to the layout as plugin editors get it: mouse, wheel, keys (virtual-key codes), typed text.
     /// - The layout is updated and drawn about 60 times a second, on the thread that runs <see cref="Run"/> (the thread
-    ///   that created the window).
+    ///   that created the window). Set the <see cref="Host"/>'s <see cref="GpuHost.RedrawOnlyWhenDirty"/> to draw only when
+    ///   something changed.
     ///
     /// One per process: a UILayout layout is the process's (Layout.Current).
     /// </summary>
@@ -76,6 +77,8 @@ namespace UILayout
 
             window.Resized += host.Resize;
             window.ScaleChanged += ScaleChanged;
+            window.Exposed += host.Redraw;
+            window.StateChanged += OnStateChanged;
             window.Input += OnInput;
             window.CloseRequested += OnCloseRequested;
             window.Closed += WindowLoop.Quit;
@@ -162,6 +165,8 @@ namespace UILayout
 
                 window.Show();
 
+                host?.Redraw();
+
                 Tick(0);
 
                 window.Focus();
@@ -191,6 +196,9 @@ namespace UILayout
         {
             Close();
         }
+
+        // Restored from minimized, the window may have lost what it showed
+        void OnStateChanged(WindowState state) => host?.Redraw();
 
         void Tick(double secondsElapsed)
         {
