@@ -177,6 +177,11 @@ namespace UILayout.Test
             buttons.Children.Add(new TextButton("Swipe List", () => Layout.Current.ShowPopup(swipeStack,
                 closeOnOutsideClick: true)));
 
+            UIElement splitPanels = CreateSplitPanels();
+
+            buttons.Children.Add(new TextButton("Split Panels", () => Layout.Current.ShowPopup(splitPanels,
+                closeOnOutsideClick: true)));
+
             buttons.Children.Add(new TextButton("Text Input", () =>
                 Layout.Current.ShowTextInputPopup("Enter text:",
                     str => Layout.Current.ShowContinuePopup("You entered: " + str))));
@@ -255,6 +260,35 @@ namespace UILayout.Test
             };
 
             return popup;
+        }
+
+        // Two lists side by side, the right one above a third: dividers to drag between them
+        UIElement CreateSplitPanels()
+        {
+            VerticalSplitPanel right = new VerticalSplitPanel(CreateList("Upper"), CreateList("Lower"));
+
+            HorizontalSplitPanel panels = new HorizontalSplitPanel(CreateList("Left"), right)
+            {
+                DefaultShare = 0.4f,
+                DesiredWidth = 400,
+                DesiredHeight = 300
+            };
+
+            return new PopupWrapper(panels)
+            {
+                HorizontalAlignment = EHorizontalAlignment.Center,
+                VerticalAlignment = EVerticalAlignment.Center
+            };
+        }
+
+        static SwipeList CreateList(string name)
+        {
+            return new SwipeList()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                VerticalAlignment = EVerticalAlignment.Stretch,
+                Items = Enumerable.Range(1, 30).Select(i => name + " " + i).ToList()
+            };
         }
 
         // The input controls, with what they're set to.

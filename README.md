@@ -38,6 +38,7 @@ UILayout provides the following:
 
 - Layout structure (dock, horizontal/vertical stacks, etc.)
 - UI controls (buttons, text blocks, text boxes, sliders, menus, dialogs, scrollbars, tab panels, swipe lists, etc.)
+- Split panels with a divider to drag, side by side or one above the other
 - Popups and dialogs, tooltips
 - Input-style controls (framed buttons, drop-downs, check lists, sections) following the theme
 - Image rendering (images, ninepatch images, rotation, tinting, batching, image atlases, image densities)
