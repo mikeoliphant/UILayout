@@ -263,6 +263,7 @@ namespace UILayout
 
             HorizontalAlignment = EHorizontalAlignment.Left;
             VerticalAlignment = EVerticalAlignment.Center;
+            MatchRowHeight = true;
 
             UpdateColors();
         }

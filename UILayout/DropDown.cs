@@ -32,6 +32,7 @@ namespace UILayout
 
             HorizontalAlignment = EHorizontalAlignment.Stretch;
             VerticalAlignment = EVerticalAlignment.Center;
+            MatchRowHeight = true;
 
             arrow = new ImageElement(theme.DropDownArrow)
             {

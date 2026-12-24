@@ -155,7 +155,25 @@ namespace UILayout.Test
             dialog.AddInput(new DialogInput { Text = "Ok", CloseOnInput = true, IsPrimary = true });
             dialog.AddInput(new DialogInput { Text = "Cancel", CloseOnInput = true, IsCancel = true });
 
-            buttons.Children.Add(new TextButton("Input Dialog", () => Layout.Current.ShowPopup(dialog)));
+            // Side by side, sharing the width
+            HorizontalStack dialogButtons = new HorizontalStack()
+            {
+                ChildrenEqualSize = true,
+                ChildSpacing = 4
+            };
+
+            dialogButtons.Children.Add(new TextButton("Input Dialog", () => Layout.Current.ShowPopup(dialog))
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch
+            });
+
+            dialogButtons.Children.Add(new TextButton("About", () => Layout.Current.ShowPopup(new AboutDialog("UILayout Test",
+                typeof(LayoutTest).Assembly, "Copyright (c) Mike Oliphant", "https://github.com/mikeoliphant/UILayout")))
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch
+            });
+
+            buttons.Children.Add(dialogButtons);
 
             List<MenuItem> menuItems = new List<MenuItem>
             {
@@ -200,8 +218,9 @@ namespace UILayout.Test
 
             buttons.Children.Add(new TextButton("File Selection", () => Layout.Current.ShowPopup(fileSelector)));
 
-            buttons.Children.Add(new TextButton("Native File Selection", () =>
-                Layout.Current.GetFile(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments))));
+            InputDialog fileRows = CreateFileRowDialog();
+
+            buttons.Children.Add(new TextButton("Native File Selection", () => Layout.Current.ShowPopup(fileRows)));
 
             buttons.Children.Add(new TextButton("Show Clipboard Text", () =>
                 Layout.Current.ShowContinuePopup(Layout.Current.GetClipboardText() ?? "No text on the clipboard")));
@@ -210,6 +229,33 @@ namespace UILayout.Test
                 button.HorizontalAlignment = EHorizontalAlignment.Stretch;
 
             return Section(Header("Popups"), buttons);
+        }
+
+        // A file's path and a folder's, typed or chosen in the system's dialogs
+        InputDialog CreateFileRowDialog()
+        {
+            const float LabelWidth = 60;
+
+            string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+
+            VerticalStack rows = new VerticalStack()
+            {
+                DesiredWidth = 500,
+                ChildSpacing = 8
+            };
+
+            rows.Children.Add(new FileRow("File:", null, "Text Files", "txt")
+            {
+                LabelWidth = LabelWidth,
+                DefaultFolder = () => documents
+            });
+
+            rows.Children.Add(new FileRow("Folder:", documents, null, null)
+            {
+                LabelWidth = LabelWidth
+            });
+
+            return new InputDialog(rows, new DialogInput { Text = "Close", CloseOnInput = true, IsPrimary = true, IsCancel = true });
         }
 
         // A list with a scroll bar, in a frame; choosing an item closes it.
@@ -333,7 +379,7 @@ namespace UILayout.Test
                 DesiredHeight = 4 * 29
             };
 
-            // As high as the text buttons; the image button and the frame stretch to them
+            // The buttons are as high as the tallest of them, and the frame stretches to the row
             HorizontalStack buttons = new HorizontalStack()
             {
                 ChildSpacing = Spacing
@@ -346,10 +392,7 @@ namespace UILayout.Test
 
             TextButton primaryButton = new TextButton("Primary") { Primary = true };
 
-            ImageButton arrowButton = new ImageButton(theme.ScrollUpArrow)
-            {
-                VerticalAlignment = EVerticalAlignment.Stretch
-            };
+            ImageButton arrowButton = new ImageButton(theme.ScrollUpArrow);
 
             enableButton.ClickAction = () =>
             {

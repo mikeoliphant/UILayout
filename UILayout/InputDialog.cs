@@ -61,6 +61,12 @@ namespace UILayout
     {
         public Action CloseAction { get { return inputStack.CloseAction; } set { inputStack.CloseAction = value; } }
 
+        /// <summary>
+        /// Whether everything behind the dialog is dimmed while it shows (true by default), without asking <see cref="Layout.ShowPopup(UIElement)"/>
+        /// for it. Set it before showing the dialog.
+        /// </summary>
+        public bool DimBehind { get; set; } = true;
+
         public float ButtonSpacing
         {
             get { return inputStack.InputContainer.ChildSpacing; }

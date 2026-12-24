@@ -154,6 +154,17 @@ namespace UILayout
         public EVerticalAlignment VerticalAlignment { get; set; }
         public bool MatchParentHorizontalAlignment { get; set; }
         public bool MatchParentVerticalAlignment { get; set; }
+
+        /// <summary>
+        /// In a <see cref="HorizontalStack"/>, whether the element is as high as the tallest of the others there that have this on, so
+        /// the boxes in a row line up. On by default for framed buttons, drop-downs and text boxes. Only while its VerticalAlignment
+        /// is Center (their default) and it has no DesiredHeight. Elements without it (a knob, a list) don't count.
+        /// </summary>
+        public bool MatchRowHeight { get; set; }
+
+        // What MatchRowHeight makes it, without its margin: given by the stack for the call to SetBounds
+        internal float RowHeight { get; set; }
+
         public RectF ContentBounds { get => contentBounds; }
         public RectF LayoutBounds { get => layoutBounds; }
         public float DesiredWidth { get; set; }
@@ -293,6 +304,9 @@ namespace UILayout
                     break;
 
                 case EVerticalAlignment.Center:
+                    if (MatchRowHeight && (DesiredHeight == 0))
+                        layoutHeight = Math.Max(layoutHeight, Math.Min(RowHeight + Margin.Top + Margin.Bottom, bounds.Height));
+
                     layoutTop = bounds.Top + (bounds.Height - layoutHeight) / 2;
                     break;
 

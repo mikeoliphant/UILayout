@@ -27,6 +27,7 @@ namespace UILayout
         {
             HorizontalAlignment = EHorizontalAlignment.Stretch;
             VerticalAlignment = EVerticalAlignment.Center;
+            MatchRowHeight = true;
 
             editor = new Editor(this, maxSize)
             {

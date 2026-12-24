@@ -9,6 +9,7 @@
     <Import_RootNamespace>UILayout</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)AboutDialog.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Button.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Canvas.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)CheckList.cs" />
@@ -17,6 +18,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)ControlInput.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)DropDown.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)EditableImage.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)FileRow.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)FileSelector.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)FlipList.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Font.cs" />
@@ -49,6 +51,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Layout.Clipboard.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Layout.FileDialogs.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Layout.FileDrag.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Layout.OpenExternal.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Layout.Scale.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Layout.ToolTips.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)InputKey.cs" />

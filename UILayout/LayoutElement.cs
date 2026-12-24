@@ -427,6 +427,7 @@ namespace UILayout
             base.UpdateContentLayout();
            
             float neededWidth = 0;
+            float rowHeight = 0;
 
             int visibleChildCount = 0;
             int greedyChildCount = 0;
@@ -445,6 +446,9 @@ namespace UILayout
 
                 visibleChildCount++;
                 neededWidth += childWidth;
+
+                if (child.MatchRowHeight)
+                    rowHeight = Math.Max(rowHeight, childHeight - child.Margin.Top - child.Margin.Bottom);
 
                 if (HasVisibleChildAfter(i))
                 {
@@ -474,6 +478,8 @@ namespace UILayout
                 if (!child.Visible)
                     continue;
 
+                child.RowHeight = rowHeight;
+
                 if (ChildrenEqualSize)
                 {
                     float width = Math.Max((ContentBounds.Width - (spacing * (visibleChildCount - 1))) / visibleChildCount, 0);
@@ -502,6 +508,9 @@ namespace UILayout
                         xOffset += childWidth;
                     }
                 }
+
+                // Only for this: elsewhere there's no row
+                child.RowHeight = 0;
 
                 if (HasVisibleChildAfter(i))
                 {

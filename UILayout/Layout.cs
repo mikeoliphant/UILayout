@@ -902,6 +902,10 @@ namespace UILayout
             }
         }
 
+        /// <summary>
+        /// Shows the popup, where its alignment puts it. It stays until it's closed; behind an <see cref="InputDialog"/> everything
+        /// is dimmed (<see cref="InputDialog.DimBehind"/>).
+        /// </summary>
         public void ShowPopup(UIElement popup)
         {
             // Keys don't go on to an element under the popup (the popup can focus one of its own once shown)
@@ -924,6 +928,18 @@ namespace UILayout
             }
 
             AddDirtyRect(PopupArea(popup));
+
+            if (DimsBehind(popup))
+                DimBehindTopPopup();
+        }
+
+        // Whether the popup dims what's behind it without being asked to (a wrapped one, its owner's wrapper too)
+        static bool DimsBehind(UIElement popup)
+        {
+            if (popup is LightDismissWrapper wrapper)
+                popup = wrapper.Child;
+
+            return (popup is InputDialog dialog) && dialog.DimBehind;
         }
 
         // The popup in the wrapper, shown: it closes with the wrapper, and is told it's open
@@ -940,8 +956,9 @@ namespace UILayout
         /// <summary>
         /// Shows the popup (where its alignment puts it); with closeOnOutsideClick, a click outside it closes it, as a
         /// context menu's does (for lists and pickers, not for dialogs that wait for an answer). With dimBehind,
-        /// everything behind it is dimmed (<see cref="UITheme.PopupDim"/>) while it shows: for dialogs and pickers
-        /// that hold the user's attention, not for lists and menus.
+        /// everything behind it is dimmed (<see cref="UITheme.PopupDim"/>) while it shows: for pickers and other popups
+        /// that hold the user's attention, not for lists and menus. An <see cref="InputDialog"/> dims without it
+        /// (<see cref="InputDialog.DimBehind"/>).
         /// </summary>
         public void ShowPopup(UIElement popup, bool closeOnOutsideClick, bool dimBehind = false)
         {
@@ -1023,6 +1040,9 @@ namespace UILayout
             PopupShown(wrapper);
 
             AddDirtyRect(popup.layoutBounds);
+
+            if (DimsBehind(popup))
+                DimBehindTopPopup();
         }
 
         public void ShowContinuePopup(string text)
