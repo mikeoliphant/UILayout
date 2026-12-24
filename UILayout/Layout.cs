@@ -235,6 +235,9 @@ namespace UILayout
             // Fine adjustment, while held (hosts and plugins use either key)
             InputManager.AddMapping("Fine", new KeyMapping(InputKey.LeftShift, InputKey.RightShift, leftCommand, rightCommand) { ClaimsKeys = false });
 
+            // Selecting, while held: moving a text box's cursor or clicking in it, or in a SwipeList's lines
+            InputManager.AddMapping("TextSelect", new KeyMapping(InputKey.LeftShift, InputKey.RightShift) { ClaimsKeys = false });
+
             // A focused text box's editing (copying and selecting all also for a SwipeList's lines and a dialog's message)
             InputManager.AddMapping("TextLeft", new KeyMapping(InputKey.Left) { DoRepeat = true });
             InputManager.AddMapping("TextRight", new KeyMapping(InputKey.Right) { DoRepeat = true });

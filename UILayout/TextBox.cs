@@ -269,6 +269,12 @@ namespace UILayout
                 UpdateCursor();
             }
 
+            void SelectAll()
+            {
+                MoveTo(0);
+                MoveTo(text.Count, select: true);
+            }
+
             // Every edit is one of these two: the cursor ends up after it, with nothing selected
             void RemoveText(int start, int end)
             {
@@ -548,22 +554,25 @@ namespace UILayout
                 // Not the Ctrl keys with the right Alt: Windows reports AltGr, which types characters, as Ctrl+Alt
                 bool altGr = inputManager.IsKeyDown(InputKey.RightAlt);
 
+                // With Shift, moving the cursor selects (or changes how far the selection goes)
+                bool select = inputManager.IsDown("TextSelect");
+
                 // The line's ends first: on macOS they are the arrows with Cmd
                 if (inputManager.WasPressed("TextHome"))
                 {
-                    MoveTo(0);
+                    MoveTo(0, select);
                 }
                 else if (inputManager.WasPressed("TextEnd"))
                 {
-                    MoveTo(text.Count);
+                    MoveTo(text.Count, select);
                 }
                 else if (inputManager.WasPressed("TextLeft"))
                 {
-                    MoveTo(HasSelection ? SelectionStart : (InsertPosition - 1));
+                    MoveTo((HasSelection && !select) ? SelectionStart : (InsertPosition - 1), select);
                 }
                 else if (inputManager.WasPressed("TextRight"))
                 {
-                    MoveTo(HasSelection ? SelectionEnd : (InsertPosition + 1));
+                    MoveTo((HasSelection && !select) ? SelectionEnd : (InsertPosition + 1), select);
                 }
                 else if (inputManager.WasPressed("TextDelete"))
                 {
@@ -578,6 +587,10 @@ namespace UILayout
                         RemoveText(SelectionStart, SelectionEnd);
                     else
                         RemoveText(InsertPosition, InsertPosition + 1);
+                }
+                else if (!altGr && inputManager.WasPressed("TextSelectAll"))
+                {
+                    SelectAll();
                 }
                 else if (!altGr && inputManager.WasPressed("TextCopy"))
                 {
@@ -606,6 +619,9 @@ namespace UILayout
                 switch (touch.TouchState)
                 {
                     case ETouchState.Pressed:
+                        // Shift+click selects from the cursor to there, if the cursor was showing
+                        bool extend = HasFocus && Layout.Current.InputManager.IsDown("TextSelect");
+
                         Focus();
 
                         blinkSecs = 0;
@@ -615,7 +631,7 @@ namespace UILayout
 
                         ShowKeyboardInput();
 #else
-                        if (IsDoubleClick(touch.Position))
+                        if (!extend && IsDoubleClick(touch.Position))
                         {
                             // Not captured: moving before the release leaves the word selected
                             SelectWord(touch.Position.X - ContentBounds.X);
@@ -623,7 +639,11 @@ namespace UILayout
                             return true;
                         }
 
-                        MoveTo(FindPosition(touch.Position.X - ContentBounds.X));
+                        MoveTo(FindPosition(touch.Position.X - ContentBounds.X), extend);
+
+                        // Not the first of a double-click
+                        if (extend)
+                            lastPressTime = 0;
 
                         // Dragging from here selects
                         dragX = touch.Position.X - ContentBounds.X;

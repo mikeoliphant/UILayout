@@ -510,7 +510,7 @@ namespace UILayout
                     // The hover look goes
                     InvalidateVisual();
 
-                    if (HasSelectedLines && IsShiftDown())
+                    if (HasSelectedLines && Layout.Current.InputManager.IsDown("TextSelect"))
                         SelectTo(touch.Position.Y);
                     else if (item < ItemCount)
                         SelectLines(item, item);
@@ -533,13 +533,6 @@ namespace UILayout
                     InvalidateVisual();
                     break;
             }
-        }
-
-        static bool IsShiftDown()
-        {
-            InputManager inputManager = Layout.Current.InputManager;
-
-            return inputManager.IsKeyDown(InputKey.LeftShift) || inputManager.IsKeyDown(InputKey.RightShift);
         }
 
         // To the line at the height, or the nearest one in view
@@ -631,7 +624,7 @@ namespace UILayout
             bool selects = isSelecting;
 
             if (touch.TouchState == ETouchState.Pressed)
-                selects = (lineSelection == ELineSelection.Drag) || ((lineSelection == ELineSelection.ShiftDrag) && IsShiftDown());
+                selects = (lineSelection == ELineSelection.Drag) || ((lineSelection == ELineSelection.ShiftDrag) && Layout.Current.InputManager.IsDown("TextSelect"));
 
             if (selects)
             {
