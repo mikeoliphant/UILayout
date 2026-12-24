@@ -19,6 +19,28 @@ namespace UILayout
         /// <summary>The input Escape does (such as Cancel). With none, Escape does nothing.</summary>
         public bool IsCancel { get; set; }
 
+        /// <summary>
+        /// Whether it can be done now (true by default), by its button or its key: an Ok that waits for a name, for example. Can be
+        /// changed while the dialog shows.
+        /// </summary>
+        public bool Enabled
+        {
+            get { return enabled; }
+
+            set
+            {
+                enabled = value;
+
+                if (Button != null)
+                    Button.Enabled = value;
+            }
+        }
+
+        bool enabled = true;
+
+        // Its button, once it's in a dialog
+        internal TextButton Button { get; set; }
+
         public DialogInput()
         {
             CloseOnInput = false;
@@ -164,8 +186,11 @@ namespace UILayout
 
             TextButton button = new TextButton(input.Text)
             {
-                Primary = input.IsPrimary
+                Primary = input.IsPrimary,
+                Enabled = input.Enabled
             };
+
+            input.Button = button;
 
             Action action = delegate { DoAction(input); };
 
@@ -210,6 +235,9 @@ namespace UILayout
 
         bool DoAction(DialogInput input)
         {
+            if (!input.Enabled)
+                return false;
+
             bool handled = false;
 
             if (input.CloseOnInput)

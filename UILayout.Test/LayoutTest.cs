@@ -330,12 +330,27 @@ namespace UILayout.Test
                 ChildSpacing = Spacing
             };
 
-            buttons.Children.Add(new TextToggleButton("On", "Off"));
-            buttons.Children.Add(new TextButton("Primary") { Primary = true });
-            buttons.Children.Add(new ImageButton(theme.ScrollUpArrow)
+            // Off: the two buttons after it are disabled
+            TextToggleButton enableButton = new TextToggleButton("On", "Off");
+
+            enableButton.SetPressed(true);
+
+            TextButton primaryButton = new TextButton("Primary") { Primary = true };
+
+            ImageButton arrowButton = new ImageButton(theme.ScrollUpArrow)
             {
                 VerticalAlignment = EVerticalAlignment.Stretch
-            });
+            };
+
+            enableButton.ClickAction = () =>
+            {
+                primaryButton.Enabled = enableButton.IsPressed;
+                arrowButton.Enabled = enableButton.IsPressed;
+            };
+
+            buttons.Children.Add(enableButton);
+            buttons.Children.Add(primaryButton);
+            buttons.Children.Add(arrowButton);
 
             spaceFrame = new Frame(new TextBlock("Space")
             {

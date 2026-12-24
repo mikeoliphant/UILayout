@@ -17,6 +17,7 @@ namespace UILayout
         ImageElement onRing;
         ImageElement offRing;
         UIColor hoverRingColor;
+        UIColor onColor;
 
         public ToggleSwitch()
         {
@@ -92,13 +93,28 @@ namespace UILayout
         /// </summary>
         public UIColor OnColor
         {
-            get { return onImage.Color; }
+            get { return onColor; }
 
             set
             {
-                onImage.Color = value;
-                offImage.Color = value;
+                onColor = value;
+
+                UpdateImageColors();
             }
+        }
+
+        void UpdateImageColors()
+        {
+            onImage.Color = ForEnabled(onColor);
+            offImage.Color = ForEnabled(onColor);
+        }
+
+        protected override void EnabledChanged()
+        {
+            base.EnabledChanged();
+
+            UpdateImageColors();
+            UpdateRing();
         }
 
         /// <summary>
@@ -142,7 +158,7 @@ namespace UILayout
             if (onRing == null)
                 return;
 
-            UIColor color = IsMouseOver ? hoverRingColor : UIColor.Transparent;
+            UIColor color = (Enabled && IsMouseOver) ? hoverRingColor : UIColor.Transparent;
 
             onRing.Color = color;
             offRing.Color = color;

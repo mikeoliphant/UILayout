@@ -18,6 +18,7 @@ namespace UILayout
         UIColor fillColor;
         UIColor borderColor;
         UIColor textColor;
+        float strength = 1;
         float shownSeconds;
         bool held;
 
@@ -48,6 +49,19 @@ namespace UILayout
         /// <summary>How opaque the frame is when fully shown (0.8 by default: the control shows through); the text is
         /// opaque.</summary>
         public float Opacity { get; set; } = 0.8f;
+
+        /// <summary>The outline's color (the theme's border color by default), as opaque as <see cref="Opacity"/>.</summary>
+        public new UIColor BorderColor
+        {
+            get { return borderColor; }
+
+            set
+            {
+                borderColor = value;
+
+                SetStrength(strength);
+            }
+        }
 
         /// <summary>How long it stays after the last Show, and how long it then takes to fade out.</summary>
         public float HoldSeconds { get; set; } = 0.25f;
@@ -163,15 +177,15 @@ namespace UILayout
         }
 
         // 1 fully shown, 0 gone: the frame at Opacity times that, the text at that
-        void SetStrength(float strength)
+        void SetStrength(float newStrength)
         {
-            strength = Math.Clamp(strength, 0, 1);
+            strength = Math.Clamp(newStrength, 0, 1);
 
             byte frameAlpha = (byte)(255 * strength * Math.Clamp(Opacity, 0, 1));
             byte textAlpha = (byte)(255 * strength);
 
             FillColor = new UIColor(fillColor.R, fillColor.G, fillColor.B, frameAlpha);
-            BorderColor = new UIColor(borderColor.R, borderColor.G, borderColor.B, frameAlpha);
+            base.BorderColor = new UIColor(borderColor.R, borderColor.G, borderColor.B, frameAlpha);
             text.TextColor = new UIColor(textColor.R, textColor.G, textColor.B, textAlpha);
 
             Layout.Current.AddDirtyRect(LayoutBounds);

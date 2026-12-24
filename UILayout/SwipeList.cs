@@ -90,6 +90,10 @@ namespace UILayout
         float fontScale = 1.0f;
         float offset = 0;
         float shownOffset = 0;
+
+        // Last scrolled to the end: a change of height keeps the end in view, instead of the line at the top
+        bool scrolledToEnd = false;
+
         protected StringBuilder sb = new StringBuilder();
         int touchItem;
         int firstVisibleItem;
@@ -177,24 +181,20 @@ namespace UILayout
             }
         }
 
+        // Where the list's end is at the bottom (0 when all of it is in view)
+        float MaxOffset { get { return Math.Max((ItemCount * ItemHeight) - ContentBounds.Height, 0); } }
+
         void SetOffset(float newOffset)
         {
-            this.offset = newOffset;
+            // Within a unit: a scroll bar's position is rounded. A list that is all in view is at its end only if told to go there.
+            scrolledToEnd = (newOffset > 0) && (newOffset >= (MaxOffset - 1));
 
-            if (offset < 0)
-                offset = 0;
+            ShowOffset(newOffset);
+        }
 
-            float maxOffset = (ItemCount * ItemHeight) - ContentBounds.Height;
-
-            if (maxOffset < 0)
-            {
-                maxOffset = 0;
-            }
-
-            if (offset > maxOffset)
-            {
-                offset = maxOffset;
-            }
+        void ShowOffset(float newOffset)
+        {
+            offset = Math.Clamp(newOffset, 0, MaxOffset);
 
             // The scrolling functions move the offset and then settle it here: compared with where it was last shown
             if (offset == shownOffset)
@@ -211,6 +211,10 @@ namespace UILayout
             Layout.Current.AddDirtyRect(ContentBounds);
         }
 
+        /// <summary>
+        /// Scrolls the item to the top, or as near to it as the list's end allows. <see cref="ItemCount"/> or more goes to the end, which
+        /// then stays in view as the list's height changes.
+        /// </summary>
         public void SetTopItem(int topItem)
         {
             SetOffset(topItem * ItemHeight);
@@ -230,6 +234,10 @@ namespace UILayout
             {
                 scrollBar.SetVisiblePercent((ContentBounds.Height / ItemHeight) / (float)ItemCount);
             }
+
+            // The height may have changed: the end stays in view if the list was scrolled there, otherwise the line at the top does,
+            // unless that would leave room under the last one
+            ShowOffset(scrolledToEnd ? MaxOffset : offset);
         }
 
         protected override void DrawContents()

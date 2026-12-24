@@ -80,7 +80,7 @@ namespace UILayout
             UITheme theme = Layout.Current.Theme;
 
             Frame.FillColor = IsPressed ? theme.Surface : theme.Background;
-            Frame.BorderColor = (IsMouseOver && !IsPressed) ? theme.Accent : theme.Border;
+            Frame.BorderColor = (Enabled && IsMouseOver && !IsPressed) ? theme.Accent : theme.Border;
             TextColor = IsPressed ? theme.Text : theme.MutedText;
         }
     }

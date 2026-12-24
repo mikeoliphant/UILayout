@@ -20,6 +20,56 @@ namespace UILayout
         UIElement pressedElement;
         UIElement unpressedElement;
         bool trackingPress = false;
+        bool enabled = true;
+
+        // How much of the content's color is left while disabled
+        const float DisabledOpacity = 0.4f;
+
+        /// <summary>
+        /// Whether the user can click it (true by default). Disabled, it takes presses but does nothing with them, and
+        /// UILayout's buttons look it: text and images faded, no accent border. Its tooltip still shows, to say what's missing.
+        /// Code can still change its state (<see cref="SetPressed"/>).
+        /// </summary>
+        public bool Enabled
+        {
+            get => enabled;
+
+            set
+            {
+                if (value == enabled)
+                    return;
+
+                enabled = value;
+
+                // A press under way is lost: no click
+                if (!enabled && trackingPress)
+                {
+                    ReleaseTouch();
+
+                    trackingPress = false;
+
+                    SetPressed(false);
+                }
+
+                EnabledChanged();
+
+                InvalidateVisual();
+            }
+        }
+
+        /// <summary>
+        /// Called when <see cref="Enabled"/> changes. A button with content of its own changes how it looks here (see
+        /// <see cref="ForEnabled"/>).
+        /// </summary>
+        protected virtual void EnabledChanged()
+        {
+        }
+
+        /// <summary>The color to draw content in: the one given, faded while the button is disabled.</summary>
+        protected UIColor ForEnabled(in UIColor color)
+        {
+            return enabled ? color : color.MultiplyAlpha(DisabledOpacity);
+        }
 
         public UIElement PressedElement
         {
@@ -106,6 +156,10 @@ namespace UILayout
 
         public override bool HandleTouch(in Touch touch)
         {
+            // Taken, so it doesn't go on to what's behind the button
+            if (!enabled)
+                return true;
+
             switch (touch.TouchState)
             {
                 case ETouchState.Pressed:
@@ -252,6 +306,13 @@ namespace UILayout
             UpdateColors();
         }
 
+        protected override void EnabledChanged()
+        {
+            base.EnabledChanged();
+
+            UpdateColors();
+        }
+
         // The colors for the mouse over it or not: a changed color makes the frame dirty (a primary button, always in
         // the accent color, doesn't change)
         public override void HandleMouseOverChanged(bool isOver, in Vector2 lastPosition, in Vector2 position)
@@ -260,13 +321,22 @@ namespace UILayout
         }
 
         /// <summary>
-        /// Sets the frame's colors for the button's state (pressed, mouse over, primary). Called when it's built and
+        /// Sets the frame's colors for the button's state (pressed, mouse over, primary, enabled). Called when it's built and
         /// when one of them changes (a changed color makes the frame dirty). An override only sets colors; layout
         /// changes for a state go in <see cref="StateChanged"/>.
         /// </summary>
         protected virtual void UpdateColors()
         {
             UITheme theme = Layout.Current.Theme;
+
+            if (!Enabled)
+            {
+                // A toggle that's on still shows it, less strongly
+                frame.FillColor = IsPressed ? UIColor.Lerp(theme.Surface, theme.Active, 0.5f) : theme.Surface;
+                frame.BorderColor = theme.Border;
+
+                return;
+            }
 
             frame.FillColor = IsPressed ? theme.Active : theme.Surface;
             frame.BorderColor = (IsMouseOver || primary) ? theme.Accent : theme.Border;
@@ -279,6 +349,7 @@ namespace UILayout
         const float TextMarginX = 9;
 
         TextBlock textBlock;
+        UIColor textColor;
 
         public TextButton()
             : this("", null)
@@ -298,6 +369,8 @@ namespace UILayout
                 VerticalAlignment = EVerticalAlignment.Center,
                 Margin = new LayoutPadding(TextMarginX, 0)
             };
+
+            textColor = textBlock.TextColor;
 
             Content = textBlock;
 
@@ -322,8 +395,21 @@ namespace UILayout
 
         public UIColor TextColor
         {
-            get { return textBlock.TextColor; }
-            set { textBlock.TextColor = value; }
+            get { return textColor; }
+
+            set
+            {
+                textColor = value;
+
+                textBlock.TextColor = ForEnabled(textColor);
+            }
+        }
+
+        protected override void EnabledChanged()
+        {
+            base.EnabledChanged();
+
+            textBlock.TextColor = ForEnabled(textColor);
         }
 
         public UIFont TextFont
@@ -437,7 +523,7 @@ namespace UILayout
             UITheme theme = Layout.Current.Theme;
 
             Frame.FillColor = theme.Surface;
-            Frame.BorderColor = (IsMouseOver || Primary) ? theme.Accent : theme.Border;
+            Frame.BorderColor = (Enabled && (IsMouseOver || Primary)) ? theme.Accent : theme.Border;
         }
     }
 
@@ -445,6 +531,7 @@ namespace UILayout
     public class ImageButton : FrameButton
     {
         ImageElement imageElement;
+        UIColor imageColor;
 
         public ImageButton(string imageName)
             : this(Layout.Current.GetImage(imageName))
@@ -453,11 +540,13 @@ namespace UILayout
 
         public ImageButton(UIImage image)
         {
+            imageColor = Layout.Current.Theme.Text;
+
             imageElement = new ImageElement(image)
             {
                 HorizontalAlignment = EHorizontalAlignment.Center,
                 VerticalAlignment = EVerticalAlignment.Center,
-                Color = Layout.Current.Theme.Text
+                Color = imageColor
             };
 
             Content = imageElement;
@@ -480,8 +569,21 @@ namespace UILayout
 
         public UIColor ImageColor
         {
-            get { return imageElement.Color; }
-            set { imageElement.Color = value; }
+            get { return imageColor; }
+
+            set
+            {
+                imageColor = value;
+
+                imageElement.Color = ForEnabled(imageColor);
+            }
+        }
+
+        protected override void EnabledChanged()
+        {
+            base.EnabledChanged();
+
+            imageElement.Color = ForEnabled(imageColor);
         }
     }
 
