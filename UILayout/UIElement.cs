@@ -175,10 +175,10 @@ namespace UILayout
         public int CapturedTouchID { get; private set; }
         public DragDropHandler DragDropHandler { get; set; }
 
-        float lastDragY = 0;
+        Vector2 lastDragPosition;
         float totDrag = 0;
         UIElement tapElement;
-        DateTime lastTapTime = DateTime.MinValue;
+        long? lastTapTime; // Environment.TickCount64
         Vector2 lastTapPosition;
 
         public UIElement()
@@ -395,27 +395,31 @@ namespace UILayout
             Layout.Current.ReleaseTouch(touchID, this);
         }
 
+        /// <summary>Whether the touch ends a tap: released on the element it was pressed on, without having been dragged.</summary>
         protected bool IsTap(in Touch touch, UIElement element)
         {
             switch (touch.TouchState)
             {
                 case ETouchState.Pressed:
-                    lastDragY = touch.Position.Y;
+                    lastDragPosition = touch.Position;
                     totDrag = 0;
                     tapElement = element;
                     break;
                 case ETouchState.Moved:
                     if (element == tapElement)
                     {
-                        totDrag += Math.Abs(touch.Position.Y - lastDragY);
+                        totDrag += Vector2.Distance(touch.Position, lastDragPosition);
 
-                        lastDragY = touch.Position.Y;
+                        lastDragPosition = touch.Position;
                     }
                     break;
                 case ETouchState.Released:
                     if (element == tapElement)
                     {
                         tapElement = null;
+
+                        // A quick drag may have been released with no move seen
+                        totDrag += Vector2.Distance(touch.Position, lastDragPosition);
 
                         if (totDrag < 5)
                         {
@@ -431,14 +435,17 @@ namespace UILayout
             return false;
         }
 
+        /// <summary>Whether the touch ends the second of two quick taps in one place (a third starts over).</summary>
         public bool IsDoubleTap(in Touch touch, UIElement element)
         {
             if (IsTap(touch, element))
             {
-                DateTime now = DateTime.Now;
+                long now = Environment.TickCount64;
 
-                if (((now - lastTapTime).TotalSeconds < 0.5) && (Vector2.Distance(touch.Position, lastTapPosition) < 5))
+                if ((lastTapTime != null) && ((now - lastTapTime) < 500) && (Vector2.Distance(touch.Position, lastTapPosition) < 5))
                 {
+                    lastTapTime = null;
+
                     return true;
                 }
 

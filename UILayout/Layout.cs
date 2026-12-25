@@ -213,7 +213,8 @@ namespace UILayout
         void AddDefaultMappings()
         {
             // Dialogs and lists
-            InputManager.AddMapping("Confirm", new KeyMapping(InputKey.Enter) { DoRepeat = true });
+            // (not repeating: Enter held would also confirm the next dialog)
+            InputManager.AddMapping("Confirm", new KeyMapping(InputKey.Enter));
             InputManager.AddMapping("Cancel", new KeyMapping(InputKey.Escape) { ClaimsKeys = false });
 
             // Moving a highlight or a value

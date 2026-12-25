@@ -792,8 +792,13 @@ namespace UILayout
             {
                 int currentIndex = ListElement.Children.IndexOf(dropObject as UIElement);
 
-                if ((currentIndex < (dropIndex - 1)) || (currentIndex == dropIndex))
-                    dropIndex--;                
+                // In a gap beside itself: it stays where it is
+                if ((dropIndex == currentIndex) || (dropIndex == (currentIndex + 1)))
+                    return false;
+
+                // Taken out first, which moves the ones after it back
+                if (dropIndex > currentIndex)
+                    dropIndex--;
 
                 ListElement.Children.Remove(dropObject as UIElement);
                 ListElement.Children.Insert(dropIndex, dropObject as UIElement);

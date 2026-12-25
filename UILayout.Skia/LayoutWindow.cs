@@ -154,28 +154,35 @@ namespace UILayout
 
             using (WindowLoop.StartTimer(FrameInterval, Tick))
             {
-                // Drawn before the window shows, and shown as it shows: otherwise it shows a blank window first
-                Layout.Update(0);
-                Layout.UpdateLayout();
-                Layout.AddDirtyRect(Layout.Bounds);
-
-                Render();
-
-                window.Show();
-
-                Redraw();
-
-                window.Focus();
-
                 try
                 {
-                    WindowLoop.Run();
+                    WindowLoop.Run(Start);
                 }
                 finally
                 {
                     CloseLayout();
                 }
             }
+        }
+
+        void Start()
+        {
+            // Drawn before the window shows, and shown as it shows: otherwise it shows a blank window first
+            Layout.Update(0);
+
+            // The app closed the window in its first update
+            if (closed) return;
+
+            Layout.UpdateLayout();
+            Layout.AddDirtyRect(Layout.Bounds);
+
+            Render();
+
+            window.Show();
+
+            Redraw();
+
+            window.Focus();
         }
 
         /// <summary>Closes the window, as its close button does without asking: <see cref="Run"/> returns.</summary>
@@ -210,6 +217,9 @@ namespace UILayout
             }
 
             Layout.Update((float)secondsElapsed);
+
+            // The update closed the window (an exit button, for example)
+            if (closed) return;
 
             Render();
         }

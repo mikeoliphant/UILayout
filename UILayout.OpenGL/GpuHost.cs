@@ -35,6 +35,11 @@ namespace UILayout
         bool leftDown, leftSeen, leftReleasePending, middleDown, rightDown;
         readonly bool[] keysDown = new bool[KeyCount];
 
+        // Keys down when last read; and keys pressed and released again before they were read, kept down for that read so the
+        // press isn't lost
+        readonly bool[] keysSeen = new bool[KeyCount];
+        readonly bool[] keysReleasePending = new bool[KeyCount];
+
         // Fingers on a touch screen: what happened since it was read, in order, and the ones down (as last read)
         readonly List<Touch> touchEvents = new List<Touch>();
         readonly List<Touch> touchesDown = new List<Touch>();
@@ -153,6 +158,9 @@ namespace UILayout
             }
 
             Layout?.Update(secondsElapsed);
+
+            // The update closed the window (an exit button, for example)
+            if (Device == null) return;
 
             if (RedrawOnlyWhenDirty && !redrawNeeded && ((Layout == null) || !Layout.HaveDirty)) return;
 
@@ -318,7 +326,20 @@ namespace UILayout
         {
             int code = (int)key;
 
-            if ((code >= 0) && (code < KeyCount)) keysDown[code] = down;
+            if ((code < 0) || (code >= KeyCount)) return;
+
+            if (down)
+            {
+                keysDown[code] = true;
+                keysReleasePending[code] = false;
+            }
+            else if (keysDown[code])
+            {
+                if (keysSeen[code])
+                    keysDown[code] = false;
+                else
+                    keysReleasePending[code] = true;
+            }
         }
 
         /// <summary>Typed text. Returns true if an element (for example a focused text box) used it.</summary>
@@ -331,6 +352,7 @@ namespace UILayout
         public void ReleaseAllKeys()
         {
             Array.Clear(keysDown);
+            Array.Clear(keysReleasePending);
         }
 
         /// <summary>Release all keys and mouse buttons, and end all touches, for example when the owner loses track of the input altogether.</summary>
@@ -350,7 +372,21 @@ namespace UILayout
                 touchEvents.Add(down with { TouchState = ETouchState.Invalid });
         }
 
-        internal void GetKeys(bool[] keys) => keysDown.CopyTo(keys, 0);
+        internal void GetKeys(bool[] keys)
+        {
+            keysDown.CopyTo(keys, 0);
+            keysDown.CopyTo(keysSeen, 0);
+
+            // Seen down now, up from the next read
+            for (int i = 0; i < KeyCount; i++)
+            {
+                if (keysReleasePending[i])
+                {
+                    keysDown[i] = false;
+                    keysReleasePending[i] = false;
+                }
+            }
+        }
 
         internal MouseInput GetMouse()
         {

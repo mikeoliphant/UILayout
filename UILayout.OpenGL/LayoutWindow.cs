@@ -159,27 +159,35 @@ namespace UILayout
 
             using (WindowLoop.StartTimer(FrameInterval, Tick))
             {
-                // A frame drawn before the window shows, and one as it shows: otherwise it shows its blank background
-                // until the first tick
-                Tick(0);
-
-                window.Show();
-
-                host?.Redraw();
-
-                Tick(0);
-
-                window.Focus();
-
                 try
                 {
-                    WindowLoop.Run();
+                    WindowLoop.Run(Start);
                 }
                 finally
                 {
                     CloseHost();
                 }
             }
+        }
+
+        // The app may close the window in any of these updates
+        void Start()
+        {
+            // A frame drawn before the window shows, and one as it shows: otherwise it shows its blank background
+            // until the first tick
+            Tick(0);
+
+            if (host == null) return;
+
+            window.Show();
+
+            host?.Redraw();
+
+            Tick(0);
+
+            if (host == null) return;
+
+            window.Focus();
         }
 
         /// <summary>Closes the window, as its close button does without asking: <see cref="Run"/> returns.</summary>

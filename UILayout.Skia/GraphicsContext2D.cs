@@ -143,9 +143,18 @@ namespace UILayout
                 TintPaint(color));
         }
 
+        /// <summary>Draws the image turned clockwise (radians) about its origin (in its pixels), which goes to the position.</summary>
         public void DrawImage(UIImage image, float x, float y, in UIColor color, float rotation, in Vector2 origin, float scale)
         {
-            throw new NotImplementedException();
+            Canvas.Save();
+            Canvas.Translate(x, y);
+            Canvas.RotateRadians(rotation);
+            Canvas.Scale(scale / image.Density);
+
+            Canvas.DrawBitmap(image.Bitmap, Source(image), SKRect.Create(-origin.X, -origin.Y, image.Width, image.Height),
+                imageSampling, TintPaint(color));
+
+            Canvas.Restore();
         }
 
         public void DrawRectangle(in RectF rectangle, in UIColor color)

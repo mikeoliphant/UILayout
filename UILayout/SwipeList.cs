@@ -675,7 +675,8 @@ namespace UILayout
 
             if (IsTap(touch, this))
             {
-                if (itemPos < ItemCount)
+                // Negative in the padding above the first item
+                if ((itemPos >= 0) && (itemPos < ItemCount))
                 {
                     SelectItem(itemPos);
                 }
