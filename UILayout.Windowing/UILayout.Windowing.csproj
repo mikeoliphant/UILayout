@@ -5,7 +5,7 @@
     loop with timers, input events, cursor, fullscreen, detaching and DPI. Managed only: it calls the operating
     system's own libraries (user32 on Windows, libX11 on Linux, AppKit on macOS), so nothing is built per platform.
 
-    Independent of the rest of UILayout: it references nothing of UILayout's (no layout, MonoGame or Skia types), so
+    Independent of the rest of UILayout: it references nothing of UILayout's (no layout, OpenGL backend or Skia types), so
     it can become a repository of its own. What ties a window to a layout lives on UILayout's side.
   -->
   <PropertyGroup>

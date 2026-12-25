@@ -16,7 +16,7 @@ namespace UILayout
     /// - The layout is updated about 60 times a second, on the thread that runs <see cref="Run"/> (the thread that
     ///   created the window), and drawn when something is dirty.
     ///
-    /// The same as the MonoGame backend's LayoutWindow, for a SkiaLayout. One per process: a UILayout layout is the
+    /// The same as the OpenGL backend's LayoutWindow, for a SkiaLayout. One per process: a UILayout layout is the
     /// process's (Layout.Current).
     /// </summary>
     public unsafe class LayoutWindow : IDisposable

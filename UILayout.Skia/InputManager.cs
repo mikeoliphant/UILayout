@@ -120,7 +120,7 @@ namespace UILayout
             wheel = 0;
         }
 
-        // No touches here (input comes through the WPF control): an empty list, as the MonoGame backend returns a list.
+        // No touches here (input comes through the WPF control): an empty list, as the OpenGL backend returns a list.
         List<Touch> touches = new List<Touch>();
 
         public List<Touch> GetTouches()

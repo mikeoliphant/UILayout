@@ -5,7 +5,7 @@ using System.Text;
 namespace UILayout
 {
     /// <summary>
-    /// A Skia font, measured as the MonoGame backend's bitmap fonts are: text is as wide as its glyphs' advances, and a
+    /// A Skia font, measured as the OpenGL backend's bitmap fonts are: text is as wide as its glyphs' advances, and a
     /// line of it as high as the font's ascent plus descent, whatever the text (so text in one font is always the same
     /// height, and lines up when placed alike). The baseline is the ascent below the top.
     /// </summary>

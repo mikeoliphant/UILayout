@@ -4,22 +4,22 @@ UILayout is a simple, performant, layout-based, cross-platform user interface li
 
 # Platforms Supported
 
-UILayout draws with OpenGL (GPU) or SkiaSharp (CPU), and with MonoGame (GPU) on Android, on .NET 10. Apps open
-a window with `LayoutWindow`, or run inside another application's window (an audio plugin editor, for example).
+UILayout draws with OpenGL (GPU) or SkiaSharp (CPU), on .NET 10. Apps open a window with `LayoutWindow`, or run inside
+another application's window (an audio plugin editor, for example). On Android, they draw in a `LayoutView`.
 
 Tested platforms:
 - Windows x64
 - Linux x64 (X11)
-- Android (MonoGame)
+- Android (OpenGL ES, in UILayout.OpenGL after 0.2.0-preview.2)
 
 macOS (Apple Silicon) support is new and experimental: `LayoutWindow` apps only, not yet inside another application's window. I don't have a Mac to test on, so if you try it, please open an issue with how it went.
 
 # Architecture
 
-- **Cross-platform:** one code base on Windows, Linux, macOS and Android, with OpenGL, SkiaSharp or (on Android)
-  MonoGame underneath.
+- **Cross-platform:** one code base on Windows, Linux, macOS and Android, with OpenGL or SkiaSharp
+  underneath.
 - **High performance:** a retained element tree, laid out when it changes, drawn in batches.
-- **Hardware acceleration:** GPU rendering with the OpenGL and MonoGame backends.
+- **Hardware acceleration:** GPU rendering with the OpenGL backend.
 - **Low GC pressure:** steady-state frames don't allocate, so the garbage collector stays quiet (important for audio and
   game apps).
 - **High DPI support:** layout in logical units, scaled to the display; images carry a density, so high-resolution
@@ -52,17 +52,17 @@ UILayout provides the following:
 UILayout is on NuGet. Reference one backend:
 
 - **UILayout.OpenGL:** UILayout drawn with OpenGL 3.3 (GPU), in a `LayoutWindow` or inside another application's window.
-  New in 0.2.0: it replaces UILayout.MonoGame, with no MonoGame or SDL to ship.
+  New in 0.2.0: it replaces UILayout.MonoGame.
 - **UILayout.Skia:** UILayout drawn with SkiaSharp (CPU), in a `LayoutWindow`.
 
 They bring in **UILayout.Windowing** (native windows on Windows, X11 and macOS). An app with images of its own also references
 **UILayout.ImageSheetProcessor** (see "Images" below).
 
-The **UILayout.MonoGame** package is no longer updated: move to UILayout.OpenGL, where `MonoGameLayout` is `GpuLayout` and
-`MonoGameHost` is `GpuHost`. An app needs the same backend as the UILayout libraries it uses.
+The **UILayout.MonoGame** package is gone (0.2.0-preview.1 was the last): move to UILayout.OpenGL, where `MonoGameLayout`
+is `GpuLayout` and `MonoGameHost` is `GpuHost`. Its source was last in commit `97a78a0`. An app needs the same backend as
+the UILayout libraries it uses.
 
-From source, the projects are the same, plus **UILayout.MonoGame.Game** (the MonoGame backend as a MonoGame `Game`, for
-Android) and the test apps.
+From source, the projects are the same, plus the test apps.
 
 # Getting Started
 

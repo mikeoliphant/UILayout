@@ -1342,7 +1342,7 @@ internal unsafe class X11Window : NativeWindow
         return m;
     }
 
-    // Keysym -> Windows virtual-key code (MonoGame Keys), 0 for keys without one.
+    // Keysym -> Windows virtual-key code (as UILayout's InputKey), 0 for keys without one.
     static int VirtualKey(nuint keysym)
     {
         ulong ks = keysym;

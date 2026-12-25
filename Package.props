@@ -4,7 +4,7 @@
 		What UILayout's packages share: one version for all of them (release.yml tags it v<Version>), the license, the
 		repository, and the README, LICENSE and THIRD-PARTY-NOTICES.txt in each package's root.
 		Imported by the projects that are packed: UILayout.Windowing, UILayout.OpenGL, UILayout.Skia and
-		UILayout.ImageSheetProcessor (and by UILayout.MonoGame, no longer released).
+		UILayout.ImageSheetProcessor.
 	-->
 	<PropertyGroup>
 		<Version>0.2.0-preview.2</Version>

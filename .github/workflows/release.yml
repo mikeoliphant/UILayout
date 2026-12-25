@@ -3,7 +3,7 @@
 # notes and publish it on GitHub; the packages aren't pushed to nuget.org here.
 #
 # Packages: UILayout.Windowing, UILayout.OpenGL, UILayout.Skia and UILayout.ImageSheetProcessor (no symbols: nothing
-# compiles against it). Not UILayout.MonoGame, which UILayout.OpenGL replaced: 0.2.0-preview.1 was its last.
+# compiles against it).
 # One version for all of them, <Version> in Package.props, so a local pack, the packages and the release agree: set it
 # and commit it before running this. The tag input is optional; if given, it must be v<version>. A version with a suffix (0.1.0-beta.1) makes a pre-release.
 #

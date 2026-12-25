@@ -77,7 +77,7 @@ namespace UILayout
 
         /// <summary>
         /// Whether the theme's images and fonts are loaded. They load as the layout is attached to its window or editor
-        /// (they need its display scale, and on MonoGame its graphics device); elements are made after that.
+        /// (they need its display scale, and on OpenGL its graphics device); elements are made after that.
         /// </summary>
         public bool IsThemeLoaded { get; internal set; }
 

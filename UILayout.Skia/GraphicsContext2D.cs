@@ -20,11 +20,11 @@ namespace UILayout
             Style = SKPaintStyle.Fill,
         };
 
-        // Images are filtered bilinearly when scaled, as the MonoGame backend's LinearClamp sampler does (an image drawn
+        // Images are filtered bilinearly when scaled, as the OpenGL backend does (an image drawn
         // 1:1 on whole pixels is the same either way).
         static readonly SKSamplingOptions imageSampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None);
 
-        // Images drawn with a color are tinted by it (image x color), as the MonoGame backend draws them: SkiaSharp
+        // Images drawn with a color are tinted by it (image x color), as the OpenGL backend draws them: SkiaSharp
         // tints a bitmap only through a color filter (a paint's color gives it only its alpha). One filter per color,
         // kept.
         SKPaint tintPaint = new SKPaint();
@@ -155,7 +155,7 @@ namespace UILayout
             Canvas.DrawRect(new SKRect(rectangle.X, rectangle.Y, rectangle.Right, rectangle.Bottom), colorPaint);
         }
 
-        // Where text drawn from y has its baseline: the font's ascent below, on a whole device pixel (as the MonoGame
+        // Where text drawn from y has its baseline: the font's ascent below, on a whole device pixel (as the OpenGL
         // backend snaps its draws), so text placed alike lines up exactly.
         float Baseline(float y, UIFont font)
         {
