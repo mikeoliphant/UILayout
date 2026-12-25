@@ -27,7 +27,7 @@ namespace UILayout
         public const uint UNSIGNED_BYTE = 0x1401, UNSIGNED_SHORT = 0x1403, FLOAT = 0x1406;
         public const uint RGBA = 0x1908, RGBA8 = 0x8058;
         public const uint VENDOR = 0x1F00, RENDERER = 0x1F01, VERSION = 0x1F02;
-        public const uint NEAREST = 0x2600, LINEAR = 0x2601, LINEAR_MIPMAP_LINEAR = 0x2703;
+        public const uint NEAREST = 0x2600, LINEAR = 0x2601, NEAREST_MIPMAP_NEAREST = 0x2700, LINEAR_MIPMAP_LINEAR = 0x2703;
         public const uint TEXTURE_MAG_FILTER = 0x2800, TEXTURE_MIN_FILTER = 0x2801, TEXTURE_WRAP_S = 0x2802, TEXTURE_WRAP_T = 0x2803;
         public const uint CLAMP_TO_EDGE = 0x812F, TEXTURE_MAX_LEVEL = 0x813D;
         public const uint TEXTURE_MAX_ANISOTROPY = 0x84FE, MAX_TEXTURE_MAX_ANISOTROPY = 0x84FF;

@@ -6,7 +6,7 @@ namespace UILayout
 {
     /// <summary>
     /// An image on the GPU: 32-bit colors with premultiplied alpha, transparent until set. Smooth when drawn at another size
-    /// than its own; for one drawn much smaller, give it mipmaps.
+    /// than its own, unless drawn point sampled; for one drawn much smaller, give it mipmaps.
     ///
     /// Any thread can make one and set its pixels: they go to the GPU when it's drawn, or at once on the thread its device is
     /// current on.
@@ -20,6 +20,7 @@ namespace UILayout
 
         uint name;
         int anisotropy = 1;
+        bool pointSampled;
         bool disposed;
 
         public Texture(GpuDevice device, int width, int height, bool mipmaps = false)
@@ -119,7 +120,8 @@ namespace UILayout
         /// <summary>Has the next draw use the texture. The device must be current. Its colors have premultiplied alpha.</summary>
         /// <param name="maxAnisotropy">Up to how many samples are taken along the direction it's seen at an angle in.</param>
         /// <param name="unit">The texture unit: what a shader's sampler is set to (0 unless set).</param>
-        public void Bind(int maxAnisotropy = 1, int unit = 0)
+        /// <param name="pointSampled">Whether each pixel drawn is the nearest one of the texture, rather than a blend of those around it.</param>
+        public void Bind(int maxAnisotropy = 1, int unit = 0, bool pointSampled = false)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             ArgumentOutOfRangeException.ThrowIfNegative(unit);
@@ -138,6 +140,13 @@ namespace UILayout
                 device.GL.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAX_ANISOTROPY, maxAnisotropy);
 
                 anisotropy = maxAnisotropy;
+            }
+
+            if (pointSampled != this.pointSampled)
+            {
+                this.pointSampled = pointSampled;
+
+                SetFilter();
             }
         }
 
@@ -163,8 +172,7 @@ namespace UILayout
             name = created;
 
             gl.BindTexture(GL.TEXTURE_2D, name);
-            gl.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_MIN_FILTER, (int)((LevelCount > 1) ? GL.LINEAR_MIPMAP_LINEAR : GL.LINEAR));
-            gl.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAG_FILTER, (int)GL.LINEAR);
+            SetFilter();
             gl.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_S, (int)GL.CLAMP_TO_EDGE);
             gl.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_T, (int)GL.CLAMP_TO_EDGE);
             gl.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAX_LEVEL, LevelCount - 1);
@@ -183,6 +191,18 @@ namespace UILayout
             }
 
             gl.Check("making a texture of " + Width + " x " + Height);
+        }
+
+        // Of the texture bound
+        void SetFilter()
+        {
+            uint smaller = pointSampled ? GL.NEAREST : GL.LINEAR;
+
+            if (LevelCount > 1)
+                smaller = pointSampled ? GL.NEAREST_MIPMAP_NEAREST : GL.LINEAR_MIPMAP_LINEAR;
+
+            device.GL.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_MIN_FILTER, (int)smaller);
+            device.GL.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAG_FILTER, (int)(pointSampled ? GL.NEAREST : GL.LINEAR));
         }
 
         void Upload(int level, Rectangle area, ReadOnlySpan<UIColor> pixels)

@@ -65,7 +65,7 @@ namespace UILayout
         Matrix4x4 transform;
         Texture texture;
         int numQuads;
-        bool begun, disposed;
+        bool begun, disposed, pointSampled;
 
         /// <param name="device">The device to draw with, current on the calling thread.</param>
         /// <param name="maxQuads">How many quads are drawn at once, at most <see cref="MaxQuads"/>. More can be added: they are drawn
@@ -124,6 +124,24 @@ namespace UILayout
         /// textures with mipmaps gain much by it.
         /// </summary>
         public int MaxAnisotropy { get; set; } = 1;
+
+        /// <summary>
+        /// Whether textures are point sampled: each pixel drawn is the nearest one of the texture, so pixel art keeps its hard
+        /// edges when it's enlarged. False, the default, blends the ones around it. Quads added before a change keep what was set.
+        /// </summary>
+        public bool PointSampled
+        {
+            get => pointSampled;
+
+            set
+            {
+                if (value == pointSampled) return;
+
+                if (begun) Flush();
+
+                pointSampled = value;
+            }
+        }
 
         /// <summary>Starts a batch. The transform takes the quads' positions to OpenGL's clip space.</summary>
         public void Begin(in Matrix4x4 transform)
@@ -186,7 +204,7 @@ namespace UILayout
             fixed (Matrix4x4* matrix = &transform)
                 gl.UniformMatrix4fv(transformLocation, 1, 0, (float*)matrix);
 
-            texture.Bind(MaxAnisotropy);
+            texture.Bind(MaxAnisotropy, pointSampled: pointSampled);
 
             gl.BindVertexArray(vertexArray);
             gl.BindBuffer(GL.ARRAY_BUFFER, vertexBuffer);

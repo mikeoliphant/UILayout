@@ -27,6 +27,13 @@ namespace UILayout
         Texture lastTexture;
         public float Scale { get; set; } = 1.0f;
 
+        /// <summary>Whether images are point sampled (<see cref="QuadBatch.PointSampled"/>), for pixel art. False by default.</summary>
+        public bool PointSampled
+        {
+            get => quads.PointSampled;
+            set => quads.PointSampled = value;
+        }
+
         /// <param name="device">The device to draw with, current on the calling thread.</param>
         public GraphicsContext2D(GpuDevice device)
         {
