@@ -11,7 +11,7 @@ Tested platforms:
 - Windows x64
 - Linux x64 (X11)
 - macOS arm64 (Apple Silicon)
-- Android (OpenGL ES, in UILayout.OpenGL after 0.2.0-preview.2)
+- Android (OpenGL ES, in UILayout.OpenGL from 0.2.0-preview.3)
 
 # Architecture
 
@@ -101,7 +101,7 @@ image sheets at each density when the app builds:
   <ImageSheetIncludeReferences>true</ImageSheetIncludeReferences>
 </PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="UILayout.ImageSheetProcessor" Version="0.2.0-preview.2" PrivateAssets="all" />
+  <PackageReference Include="UILayout.ImageSheetProcessor" Version="0.2.0-preview.3" PrivateAssets="all" />
   <ImageSource Include="Images\*.svg" ForceWhite="true" />
 </ItemGroup>
 ```
