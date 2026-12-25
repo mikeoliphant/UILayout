@@ -140,6 +140,7 @@ Projects using UILayout include:
 - [AudioPlugSharp](https://github.com/mikeoliphant/AudioPlugSharp): Audio plugin framework (VST3, CLAP) for C# .NET.
 - [ChartPlayer](https://github.com/mikeoliphant/ChartPlayer): Visual player for song charts synchronized to music recordings.
 - [Stompbox](https://github.com/mikeoliphant/Stompbox): Guitar amplification and effects pedalboard simulation.
+- [nam-cpu-trainer](https://github.com/mikeoliphant/nam-cpu-trainer): Very fast local Neural Amp Modeler training on CPU/GPU
 - [FaustVst](https://github.com/mikeoliphant/FaustVst): Load/edit Faust dsp effects in a VST.
 - [ChartConverter](https://github.com/mikeoliphant/ChartConverter): Converts song files to the OpenSongChart format.
 - [MusicLib](https://github.com/mikeoliphant/MusicLib): Android TV app for playing music from an SMB share.
