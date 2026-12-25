@@ -27,11 +27,9 @@ namespace UILayout
 
             HorizontalAlignment = EHorizontalAlignment.Stretch;
             ChildSpacing = 10;
+            MatchAutoSize = true;
 
-            Children.Add(labelText = new TextBlock(label)
-            {
-                VerticalAlignment = EVerticalAlignment.Center
-            });
+            Children.Add(labelText = new TextBlock(label));
 
             // Stretched, so the button is at the right edge
             Children.Add(pathBox = new TextBox(MaxPathLength)

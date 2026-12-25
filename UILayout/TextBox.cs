@@ -26,8 +26,7 @@ namespace UILayout
         public TextBox(int maxSize)
         {
             HorizontalAlignment = EHorizontalAlignment.Stretch;
-            VerticalAlignment = EVerticalAlignment.Center;
-            MatchRowHeight = true;
+            VerticalAlignment = EVerticalAlignment.Auto;
 
             editor = new Editor(this, maxSize)
             {
@@ -37,6 +36,16 @@ namespace UILayout
             };
 
             Content = editor;
+        }
+
+        public override EVerticalAlignment DefaultVerticalAlignment
+        {
+            get { return EVerticalAlignment.Center; }
+        }
+
+        public override bool CanMatchAutoSize
+        {
+            get { return true; }
         }
 
         public UIColor TextColor

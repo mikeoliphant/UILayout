@@ -382,6 +382,7 @@ namespace UILayout.Test
             // The buttons are as high as the tallest of them, and the frame stretches to the row
             HorizontalStack buttons = new HorizontalStack()
             {
+                MatchAutoSize = true,
                 ChildSpacing = Spacing
             };
 
@@ -566,7 +567,7 @@ namespace UILayout.Test
                 Margin = new LayoutPadding(6, 0, 0, 0)
             });
 
-            if (content.HorizontalAlignment != EHorizontalAlignment.Left)
+            if (content.HorizontalAlignment is not (EHorizontalAlignment.Auto or EHorizontalAlignment.Left))
                 content.HorizontalAlignment = EHorizontalAlignment.Stretch;
 
             row.Children.Add(content);

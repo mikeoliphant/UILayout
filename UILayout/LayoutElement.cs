@@ -96,6 +96,14 @@ namespace UILayout
         public bool ChildrenEqualSize { get; set; }
 
         /// <summary>
+        /// In a stack, makes the boxes in it (framed buttons, drop-downs and text boxes: <see cref="UIElement.CanMatchAutoSize"/>)
+        /// line up: in a <see cref="HorizontalStack"/> each is as high as the tallest of them, in a <see cref="VerticalStack"/> as wide
+        /// as the widest. Only those whose alignment in that direction is Auto; one with a DesiredHeight (or DesiredWidth) counts, but
+        /// keeps it. Off by default.
+        /// </summary>
+        public bool MatchAutoSize { get; set; }
+
+        /// <summary>
         /// What a stack does with the room its children leave (Packed by default). Stretched children take that room
         /// themselves, as equal-sized ones do, so it only matters without any; and the stack needs the room: stretch it.
         /// <see cref="ChildSpacing"/> is still the least space between two children.
@@ -273,6 +281,20 @@ namespace UILayout
 
     public class VerticalStack : ListUIElement
     {
+        bool MatchesWidth(UIElement child)
+        {
+            return MatchAutoSize && child.CanMatchAutoSize && (child.HorizontalAlignment == EHorizontalAlignment.Auto);
+        }
+
+        public override EHorizontalAlignment GetAutoHorizontalAlignment(UIElement child)
+        {
+            // It's given the matched width
+            if (MatchesWidth(child) && (child.DesiredWidth == 0))
+                return EHorizontalAlignment.Stretch;
+
+            return base.GetAutoHorizontalAlignment(child);
+        }
+
         protected override void GetContentSize(out float width, out float height)
         {
             width = 0;
@@ -307,6 +329,7 @@ namespace UILayout
             base.UpdateContentLayout();
 
             float neededHeight = 0;
+            float matchWidth = 0;
 
             int visibleChildCount = 0;
             int greedyChildCount = 0;
@@ -325,6 +348,9 @@ namespace UILayout
 
                 visibleChildCount++;
                 neededHeight += childHeight;
+
+                if (MatchesWidth(child))
+                    matchWidth = Math.Max(matchWidth, childWidth - child.Margin.Left - child.Margin.Right);
 
                 if (HasVisibleChildAfter(i))
                 {
@@ -354,11 +380,16 @@ namespace UILayout
                 if (!child.Visible)
                     continue;
 
+                float width = ContentBounds.Width;
+
+                if (MatchesWidth(child) && (child.DesiredWidth == 0))
+                    width = matchWidth + child.Margin.Left + child.Margin.Right;
+
                 if (ChildrenEqualSize)
                 {
                     float height = Math.Max((ContentBounds.Height - (spacing * (visibleChildCount - 1))) / visibleChildCount, 0);
 
-                    child.SetBounds(new RectF(ContentBounds.Left, ContentBounds.Top + yOffset, ContentBounds.Width, height), this);
+                    child.SetBounds(new RectF(ContentBounds.Left, ContentBounds.Top + yOffset, width, height), this);
 
                     yOffset += height;
                 }
@@ -371,13 +402,13 @@ namespace UILayout
 
                     if (child.VerticalAlignment == EVerticalAlignment.Stretch)
                     {
-                        child.SetBounds(new RectF(ContentBounds.Left, ContentBounds.Top + yOffset, ContentBounds.Width, childHeight + extraHeight), this);
+                        child.SetBounds(new RectF(ContentBounds.Left, ContentBounds.Top + yOffset, width, childHeight + extraHeight), this);
 
                         yOffset += childHeight + extraHeight;
                     }
                     else
                     {
-                        child.SetBounds(new RectF(ContentBounds.Left, ContentBounds.Top + yOffset, ContentBounds.Width, childHeight), this);
+                        child.SetBounds(new RectF(ContentBounds.Left, ContentBounds.Top + yOffset, width, childHeight), this);
 
                         yOffset += childHeight;
                     }
@@ -391,8 +422,23 @@ namespace UILayout
         }
     }
 
+    /// <summary>A row of elements. Those whose VerticalAlignment is Auto (the default) are centered in its height.</summary>
     public class HorizontalStack : ListUIElement
     {
+        bool MatchesHeight(UIElement child)
+        {
+            return MatchAutoSize && child.CanMatchAutoSize && (child.VerticalAlignment == EVerticalAlignment.Auto);
+        }
+
+        public override EVerticalAlignment GetAutoVerticalAlignment(UIElement child)
+        {
+            // It's given the matched height
+            if (MatchesHeight(child) && (child.DesiredHeight == 0))
+                return EVerticalAlignment.Stretch;
+
+            return EVerticalAlignment.Center;
+        }
+
         protected override void GetContentSize(out float width, out float height)
         {
             width = 0;
@@ -427,7 +473,7 @@ namespace UILayout
             base.UpdateContentLayout();
            
             float neededWidth = 0;
-            float rowHeight = 0;
+            float matchHeight = 0;
 
             int visibleChildCount = 0;
             int greedyChildCount = 0;
@@ -447,8 +493,8 @@ namespace UILayout
                 visibleChildCount++;
                 neededWidth += childWidth;
 
-                if (child.MatchRowHeight)
-                    rowHeight = Math.Max(rowHeight, childHeight - child.Margin.Top - child.Margin.Bottom);
+                if (MatchesHeight(child))
+                    matchHeight = Math.Max(matchHeight, childHeight - child.Margin.Top - child.Margin.Bottom);
 
                 if (HasVisibleChildAfter(i))
                 {
@@ -478,13 +524,20 @@ namespace UILayout
                 if (!child.Visible)
                     continue;
 
-                child.RowHeight = rowHeight;
+                float top = ContentBounds.Top;
+                float height = ContentBounds.Height;
+
+                if (MatchesHeight(child) && (child.DesiredHeight == 0))
+                {
+                    height = matchHeight + child.Margin.Top + child.Margin.Bottom;
+                    top += (ContentBounds.Height - height) / 2;
+                }
 
                 if (ChildrenEqualSize)
                 {
                     float width = Math.Max((ContentBounds.Width - (spacing * (visibleChildCount - 1))) / visibleChildCount, 0);
 
-                    child.SetBounds(new RectF(ContentBounds.Left + xOffset, ContentBounds.Top, width, ContentBounds.Height), this);
+                    child.SetBounds(new RectF(ContentBounds.Left + xOffset, top, width, height), this);
 
                     xOffset += width;
                 }
@@ -497,20 +550,17 @@ namespace UILayout
 
                     if (child.HorizontalAlignment == EHorizontalAlignment.Stretch)
                     {
-                        child.SetBounds(new RectF(ContentBounds.Left + xOffset, ContentBounds.Top, childWidth + extraWidth, ContentBounds.Height), this);
+                        child.SetBounds(new RectF(ContentBounds.Left + xOffset, top, childWidth + extraWidth, height), this);
 
                         xOffset += childWidth + extraWidth;
                     }
                     else
                     {
-                        child.SetBounds(new RectF(ContentBounds.Left + xOffset, ContentBounds.Top, childWidth, ContentBounds.Height), this);
+                        child.SetBounds(new RectF(ContentBounds.Left + xOffset, top, childWidth, height), this);
 
                         xOffset += childWidth;
                     }
                 }
-
-                // Only for this: elsewhere there's no row
-                child.RowHeight = 0;
 
                 if (HasVisibleChildAfter(i))
                 {

@@ -31,8 +31,6 @@ namespace UILayout
             UITheme theme = Layout.Current.Theme;
 
             HorizontalAlignment = EHorizontalAlignment.Stretch;
-            VerticalAlignment = EVerticalAlignment.Center;
-            MatchRowHeight = true;
 
             arrow = new ImageElement(theme.DropDownArrow)
             {
@@ -64,6 +62,16 @@ namespace UILayout
             Child = frame;
 
             ShowSelected();
+        }
+
+        public override EVerticalAlignment DefaultVerticalAlignment
+        {
+            get { return EVerticalAlignment.Center; }
+        }
+
+        public override bool CanMatchAutoSize
+        {
+            get { return true; }
         }
 
         /// <summary>Called when the user chooses an item (not when the selection is set from code).</summary>

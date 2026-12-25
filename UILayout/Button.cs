@@ -261,11 +261,17 @@ namespace UILayout
             PressedElement = frame;
             UnpressedElement = frame;
 
-            HorizontalAlignment = EHorizontalAlignment.Left;
-            VerticalAlignment = EVerticalAlignment.Center;
-            MatchRowHeight = true;
-
             UpdateColors();
+        }
+
+        public override EVerticalAlignment DefaultVerticalAlignment
+        {
+            get { return EVerticalAlignment.Center; }
+        }
+
+        public override bool CanMatchAutoSize
+        {
+            get { return true; }
         }
 
         /// <summary>The frame the content is in, for example to change its padding.</summary>
