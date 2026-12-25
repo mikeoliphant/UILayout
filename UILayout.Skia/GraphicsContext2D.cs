@@ -91,16 +91,31 @@ namespace UILayout
                 srcRectangle.Height);
         }
 
-        // Drawn at a position: at the logical size (pixels divided by the image's density), times any scale.
-        static SKRect At(UIImage image, float x, float y, float width, float height, float scale)
+        // A position as the nearest whole device pixel, back in the canvas's units (as the OpenGL backend places images). It
+        // stays within the pixels the position's element covers, so within the dirty area when that element is redrawn.
+        static float Snap(float value, float scale, float translation)
         {
-            return SKRect.Create((int)x, (int)y, (width / image.Density) * scale, (height / image.Density) * scale);
+            return (scale != 0) ? ((MathF.Round((value * scale) + translation) - translation) / scale) : value;
         }
 
-        static SKRect Into(in RectF destRectangle)
+        // Drawn at a position: at the logical size (pixels divided by the image's density), times any scale. The top left
+        // goes on a whole device pixel.
+        SKRect At(UIImage image, float x, float y, float width, float height, float scale)
         {
-            return new SKRect((int)destRectangle.X, (int)destRectangle.Y, (int)destRectangle.Right,
-                (int)destRectangle.Bottom);
+            SKMatrix matrix = Canvas.TotalMatrix;
+
+            return SKRect.Create(Snap(x, matrix.ScaleX, matrix.TransX), Snap(y, matrix.ScaleY, matrix.TransY),
+                (width / image.Density) * scale, (height / image.Density) * scale);
+        }
+
+        // Drawn into a rectangle. Its edges go on whole device pixels on their own, so pieces sharing an edge (a
+        // nine-patch's) meet.
+        SKRect Into(in RectF destRectangle)
+        {
+            SKMatrix matrix = Canvas.TotalMatrix;
+
+            return new SKRect(Snap(destRectangle.X, matrix.ScaleX, matrix.TransX), Snap(destRectangle.Y, matrix.ScaleY, matrix.TransY),
+                Snap(destRectangle.Right, matrix.ScaleX, matrix.TransX), Snap(destRectangle.Bottom, matrix.ScaleY, matrix.TransY));
         }
 
         public void DrawImage(UIImage image, float x, float y)
