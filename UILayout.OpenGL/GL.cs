@@ -6,14 +6,21 @@ using UILayout.Windowing;
 namespace UILayout
 {
     /// <summary>
-    /// The OpenGL functions UILayout uses, of one context (on Windows their addresses can differ between contexts): the part
-    /// of 3.3 core that OpenGL ES 3 has too. Named as OpenGL's, without the "gl".
+    /// OpenGL's functions, of one context (on Windows their addresses can differ between contexts): the ones UILayout uses, and
+    /// more for an app's own drawing. All are in both OpenGL 3.3 core and OpenGL ES 3. Named as OpenGL's, without the "gl". For
+    /// others, see <see cref="GLContext.GetProcAddress"/> (<see cref="GpuDevice.Context"/>).
     /// </summary>
-    unsafe class GL
+    public unsafe class GL
     {
         public const uint NO_ERROR = 0;
-        public const uint TRIANGLES = 0x0004;
-        public const uint ONE = 1, SRC_ALPHA = 0x0302, ONE_MINUS_SRC_ALPHA = 0x0303;
+        public const uint POINTS = 0x0000, LINES = 0x0001, LINE_LOOP = 0x0002, LINE_STRIP = 0x0003;
+        public const uint TRIANGLES = 0x0004, TRIANGLE_STRIP = 0x0005, TRIANGLE_FAN = 0x0006;
+        public const uint ZERO = 0, ONE = 1, SRC_COLOR = 0x0300, ONE_MINUS_SRC_COLOR = 0x0301, SRC_ALPHA = 0x0302, ONE_MINUS_SRC_ALPHA = 0x0303;
+        public const uint DST_ALPHA = 0x0304, ONE_MINUS_DST_ALPHA = 0x0305, DST_COLOR = 0x0306, ONE_MINUS_DST_COLOR = 0x0307;
+        public const uint FUNC_ADD = 0x8006, MIN = 0x8007, MAX = 0x8008, FUNC_SUBTRACT = 0x800A, FUNC_REVERSE_SUBTRACT = 0x800B;
+        public const uint NEVER = 0x0200, LESS = 0x0201, EQUAL = 0x0202, LEQUAL = 0x0203, GREATER = 0x0204, NOTEQUAL = 0x0205, GEQUAL = 0x0206, ALWAYS = 0x0207;
+        public const uint FRONT = 0x0404, BACK = 0x0405, FRONT_AND_BACK = 0x0408, CW = 0x0900, CCW = 0x0901;
+        public const uint STENCIL_TEST = 0x0B90, KEEP = 0x1E00, REPLACE = 0x1E01, INCR = 0x1E02, DECR = 0x1E03, INVERT = 0x150A;
         public const uint CULL_FACE = 0x0B44, DEPTH_TEST = 0x0B71, BLEND = 0x0BE2, SCISSOR_TEST = 0x0C11;
         public const uint UNPACK_ROW_LENGTH = 0x0CF2, UNPACK_ALIGNMENT = 0x0CF5, PACK_ALIGNMENT = 0x0D05;
         public const uint TEXTURE_2D = 0x0DE1, TEXTURE0 = 0x84C0;
@@ -24,9 +31,13 @@ namespace UILayout
         public const uint TEXTURE_MAG_FILTER = 0x2800, TEXTURE_MIN_FILTER = 0x2801, TEXTURE_WRAP_S = 0x2802, TEXTURE_WRAP_T = 0x2803;
         public const uint CLAMP_TO_EDGE = 0x812F, TEXTURE_MAX_LEVEL = 0x813D;
         public const uint TEXTURE_MAX_ANISOTROPY = 0x84FE, MAX_TEXTURE_MAX_ANISOTROPY = 0x84FF;
-        public const uint COLOR_BUFFER_BIT = 0x4000;
-        public const uint FRAMEBUFFER = 0x8D40, COLOR_ATTACHMENT0 = 0x8CE0;
-        public const uint ARRAY_BUFFER = 0x8892, ELEMENT_ARRAY_BUFFER = 0x8893, STREAM_DRAW = 0x88E0, STATIC_DRAW = 0x88E4;
+        public const uint REPEAT = 0x2901, MIRRORED_REPEAT = 0x8370;
+        public const uint DEPTH_BUFFER_BIT = 0x0100, STENCIL_BUFFER_BIT = 0x0400, COLOR_BUFFER_BIT = 0x4000;
+        public const uint FRAMEBUFFER = 0x8D40, READ_FRAMEBUFFER = 0x8CA8, DRAW_FRAMEBUFFER = 0x8CA9, RENDERBUFFER = 0x8D41;
+        public const uint COLOR_ATTACHMENT0 = 0x8CE0, DEPTH_ATTACHMENT = 0x8D00, STENCIL_ATTACHMENT = 0x8D20, DEPTH_STENCIL_ATTACHMENT = 0x821A;
+        public const uint DEPTH24_STENCIL8 = 0x88F0, DEPTH_COMPONENT16 = 0x81A5, DEPTH_COMPONENT24 = 0x81A6, FRAMEBUFFER_COMPLETE = 0x8CD5;
+        public const uint FRAMEBUFFER_BINDING = 0x8CA6, VIEWPORT = 0x0BA2, SCISSOR_BOX = 0x0C10;
+        public const uint ARRAY_BUFFER = 0x8892, ELEMENT_ARRAY_BUFFER = 0x8893, STREAM_DRAW = 0x88E0, STATIC_DRAW = 0x88E4, DYNAMIC_DRAW = 0x88E8;
         public const uint FRAGMENT_SHADER = 0x8B30, VERTEX_SHADER = 0x8B31, COMPILE_STATUS = 0x8B81, LINK_STATUS = 0x8B82;
 
         public readonly delegate* unmanaged<uint> GetError;
@@ -50,6 +61,36 @@ namespace UILayout
         public readonly delegate* unmanaged<uint, int, uint, void*, void> DrawElements;
         public readonly delegate* unmanaged<int, int, void> Uniform1i;
         public readonly delegate* unmanaged<int, int, byte, float*, void> UniformMatrix4fv;
+
+        // Not used by UILayout: for an app's own drawing
+        public readonly delegate* unmanaged<uint, int, int, void> DrawArrays;
+        public readonly delegate* unmanaged<uint, int, int, int, void> DrawArraysInstanced;
+        public readonly delegate* unmanaged<uint, int, uint, void*, int, void> DrawElementsInstanced;
+        public readonly delegate* unmanaged<uint, void> DisableVertexAttribArray, GenerateMipmap, BlendEquation, DepthFunc,
+            CullFace, FrontFace, StencilMask;
+        public readonly delegate* unmanaged<uint, uint, void> VertexAttribDivisor, BlendEquationSeparate, BindRenderbuffer;
+        public readonly delegate* unmanaged<uint, int, uint, int, void*, void> VertexAttribIPointer;
+        public readonly delegate* unmanaged<uint, uint, uint, uint, void> BlendFuncSeparate, FramebufferRenderbuffer;
+        public readonly delegate* unmanaged<float, float, float, float, void> BlendColor;
+        public readonly delegate* unmanaged<byte, byte, byte, byte, void> ColorMask;
+        public readonly delegate* unmanaged<byte, void> DepthMask;
+        public readonly delegate* unmanaged<uint, int, uint, void> StencilFunc;
+        public readonly delegate* unmanaged<uint, uint, uint, void> StencilOp;
+        public readonly delegate* unmanaged<int, void> ClearStencil;
+        public readonly delegate* unmanaged<uint, uint> CheckFramebufferStatus;
+        public readonly delegate* unmanaged<int, uint*, void> GenRenderbuffers, DeleteRenderbuffers;
+        public readonly delegate* unmanaged<uint, uint, int, int, void> RenderbufferStorage;
+        public readonly delegate* unmanaged<int, int, int, int, int, int, int, int, uint, uint, void> BlitFramebuffer;
+        public readonly delegate* unmanaged<int, float, void> Uniform1f;
+        public readonly delegate* unmanaged<int, float, float, void> Uniform2f;
+        public readonly delegate* unmanaged<int, float, float, float, void> Uniform3f;
+        public readonly delegate* unmanaged<int, float, float, float, float, void> Uniform4f;
+        public readonly delegate* unmanaged<int, int, int, void> Uniform2i;
+        public readonly delegate* unmanaged<int, int, int, int, void> Uniform3i;
+        public readonly delegate* unmanaged<int, int, int, int, int, void> Uniform4i;
+        public readonly delegate* unmanaged<int, int, float*, void> Uniform1fv, Uniform2fv, Uniform3fv, Uniform4fv;
+        public readonly delegate* unmanaged<int, int, int*, void> Uniform1iv;
+        public readonly delegate* unmanaged<int, int, byte, float*, void> UniformMatrix2fv, UniformMatrix3fv;
 
         readonly delegate* unmanaged<uint, byte*> getString;
         readonly delegate* unmanaged<uint, uint> createShader;
@@ -127,7 +168,59 @@ namespace UILayout
             getUniformLocation = (delegate* unmanaged<uint, byte*, int>)Load("GetUniformLocation");
             Uniform1i = (delegate* unmanaged<int, int, void>)Load("Uniform1i");
             UniformMatrix4fv = (delegate* unmanaged<int, int, byte, float*, void>)Load("UniformMatrix4fv");
+
+            // For an app's own drawing
+            DrawArrays = (delegate* unmanaged<uint, int, int, void>)Load("DrawArrays");
+            DrawArraysInstanced = (delegate* unmanaged<uint, int, int, int, void>)Load("DrawArraysInstanced");
+            DrawElementsInstanced = (delegate* unmanaged<uint, int, uint, void*, int, void>)Load("DrawElementsInstanced");
+            DisableVertexAttribArray = (delegate* unmanaged<uint, void>)Load("DisableVertexAttribArray");
+            GenerateMipmap = (delegate* unmanaged<uint, void>)Load("GenerateMipmap");
+            BlendEquation = (delegate* unmanaged<uint, void>)Load("BlendEquation");
+            DepthFunc = (delegate* unmanaged<uint, void>)Load("DepthFunc");
+            CullFace = (delegate* unmanaged<uint, void>)Load("CullFace");
+            FrontFace = (delegate* unmanaged<uint, void>)Load("FrontFace");
+            StencilMask = (delegate* unmanaged<uint, void>)Load("StencilMask");
+            VertexAttribDivisor = (delegate* unmanaged<uint, uint, void>)Load("VertexAttribDivisor");
+            BlendEquationSeparate = (delegate* unmanaged<uint, uint, void>)Load("BlendEquationSeparate");
+            BindRenderbuffer = (delegate* unmanaged<uint, uint, void>)Load("BindRenderbuffer");
+            VertexAttribIPointer = (delegate* unmanaged<uint, int, uint, int, void*, void>)Load("VertexAttribIPointer");
+            BlendFuncSeparate = (delegate* unmanaged<uint, uint, uint, uint, void>)Load("BlendFuncSeparate");
+            FramebufferRenderbuffer = (delegate* unmanaged<uint, uint, uint, uint, void>)Load("FramebufferRenderbuffer");
+            BlendColor = (delegate* unmanaged<float, float, float, float, void>)Load("BlendColor");
+            ColorMask = (delegate* unmanaged<byte, byte, byte, byte, void>)Load("ColorMask");
+            DepthMask = (delegate* unmanaged<byte, void>)Load("DepthMask");
+            StencilFunc = (delegate* unmanaged<uint, int, uint, void>)Load("StencilFunc");
+            StencilOp = (delegate* unmanaged<uint, uint, uint, void>)Load("StencilOp");
+            ClearStencil = (delegate* unmanaged<int, void>)Load("ClearStencil");
+            CheckFramebufferStatus = (delegate* unmanaged<uint, uint>)Load("CheckFramebufferStatus");
+            GenRenderbuffers = (delegate* unmanaged<int, uint*, void>)Load("GenRenderbuffers");
+            DeleteRenderbuffers = (delegate* unmanaged<int, uint*, void>)Load("DeleteRenderbuffers");
+            RenderbufferStorage = (delegate* unmanaged<uint, uint, int, int, void>)Load("RenderbufferStorage");
+            BlitFramebuffer = (delegate* unmanaged<int, int, int, int, int, int, int, int, uint, uint, void>)Load("BlitFramebuffer");
+            Uniform1f = (delegate* unmanaged<int, float, void>)Load("Uniform1f");
+            Uniform2f = (delegate* unmanaged<int, float, float, void>)Load("Uniform2f");
+            Uniform3f = (delegate* unmanaged<int, float, float, float, void>)Load("Uniform3f");
+            Uniform4f = (delegate* unmanaged<int, float, float, float, float, void>)Load("Uniform4f");
+            Uniform2i = (delegate* unmanaged<int, int, int, void>)Load("Uniform2i");
+            Uniform3i = (delegate* unmanaged<int, int, int, int, void>)Load("Uniform3i");
+            Uniform4i = (delegate* unmanaged<int, int, int, int, int, void>)Load("Uniform4i");
+            Uniform1fv = (delegate* unmanaged<int, int, float*, void>)Load("Uniform1fv");
+            Uniform2fv = (delegate* unmanaged<int, int, float*, void>)Load("Uniform2fv");
+            Uniform3fv = (delegate* unmanaged<int, int, float*, void>)Load("Uniform3fv");
+            Uniform4fv = (delegate* unmanaged<int, int, float*, void>)Load("Uniform4fv");
+            Uniform1iv = (delegate* unmanaged<int, int, int*, void>)Load("Uniform1iv");
+            UniformMatrix2fv = (delegate* unmanaged<int, int, byte, float*, void>)Load("UniformMatrix2fv");
+            UniformMatrix3fv = (delegate* unmanaged<int, int, byte, float*, void>)Load("UniformMatrix3fv");
+
+            IsES = GetString(VERSION).StartsWith("OpenGL ES", StringComparison.Ordinal);
         }
+
+        /// <summary>Whether this is OpenGL ES (Android).</summary>
+        public bool IsES { get; }
+
+        // What a shader starts with: the language's version, and in ES the precision, which has no default for a fragment
+        // shader's floats
+        string ShaderHeader => IsES ? "#version 300 es\nprecision highp float;\nprecision mediump sampler2D;\n" : "#version 330 core\n";
 
         /// <summary>The most a texture's anisotropy can be: 1 where it isn't supported (an extension before OpenGL 4.6, though
         /// nearly everywhere).</summary>
@@ -151,7 +244,10 @@ namespace UILayout
             if (error != NO_ERROR) throw new InvalidOperationException($"OpenGL error 0x{error:x} ({what})");
         }
 
-        /// <summary>Makes a program of a vertex and a fragment shader. The attributes get the locations 0, 1, ...</summary>
+        /// <summary>
+        /// Makes a program of a vertex and a fragment shader, given without a #version line: they get the one for this
+        /// OpenGL. The attributes get the locations 0, 1, ...
+        /// </summary>
         public uint CreateProgram(string vertexSource, string fragmentSource, params string[] attributes)
         {
             uint vertex = Compile(VERTEX_SHADER, vertexSource), fragment = Compile(FRAGMENT_SHADER, fragmentSource);
@@ -196,7 +292,7 @@ namespace UILayout
         {
             uint shader = createShader(type);
 
-            fixed (byte* bytes = Encoding.UTF8.GetBytes(source + "\0")) shaderSource(shader, 1, &bytes, null);
+            fixed (byte* bytes = Encoding.UTF8.GetBytes(ShaderHeader + source + "\0")) shaderSource(shader, 1, &bytes, null);
 
             CompileShader(shader);
 

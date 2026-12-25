@@ -28,7 +28,6 @@ namespace UILayout
     public unsafe class QuadBatch : IDisposable
     {
         const string VertexShader = """
-            #version 330 core
             in vec3 position;
             in vec2 texturePosition;
             in vec4 color;
@@ -44,7 +43,6 @@ namespace UILayout
             """;
 
         const string FragmentShader = """
-            #version 330 core
             in vec2 uv;
             in vec4 tint;
             uniform sampler2D image;
@@ -169,8 +167,11 @@ namespace UILayout
             begun = false;
         }
 
-        void Flush()
+        /// <summary>Draws the quads added so far, so that something else can be drawn over them. The batch goes on.</summary>
+        public void Flush()
         {
+            if (!begun) throw new InvalidOperationException("The quad batch hasn't begun");
+
             if (numQuads == 0) return;
 
             // Everything it depends on, each time: something else may have been drawn since

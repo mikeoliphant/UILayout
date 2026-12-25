@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using UILayout.Windowing;
 
 namespace UILayout
 {
@@ -10,13 +12,13 @@ namespace UILayout
     }
 
     /// <summary>
-    /// Draws a layout into a native window that someone else owns: a plugin editor's, or <see cref="LayoutWindow"/>'s. The owner
+    /// Draws a layout into a native window that someone else owns: a plugin editor's, or LayoutWindow's. The owner
     /// says when to draw (<see cref="Tick"/>), and passes on the window's size and input.
     ///
     /// It belongs to the thread that makes it, and can move to another (<see cref="ReleaseFromCurrentThread"/>,
     /// <see cref="BindToCurrentThread"/>), except on macOS. Several hosts can share a thread.
     /// </summary>
-    public class GpuHost : IDisposable
+    public partial class GpuHost : IDisposable
     {
         /// <summary>Key codes are below this.</summary>
         internal const int KeyCount = 256;
@@ -33,6 +35,10 @@ namespace UILayout
         bool leftDown, leftSeen, leftReleasePending, middleDown, rightDown;
         readonly bool[] keysDown = new bool[KeyCount];
 
+        // Fingers on a touch screen: what happened since it was read, in order, and the ones down (as last read)
+        readonly List<Touch> touchEvents = new List<Touch>();
+        readonly List<Touch> touchesDown = new List<Touch>();
+
         /// <param name="nativeWindow">The window to draw into (HWND, X11 Window, NSView).</param>
         /// <param name="width">Its width in window pixels.</param>
         /// <param name="height">Its height in window pixels.</param>
@@ -41,11 +47,17 @@ namespace UILayout
         /// share a thread would wait for each other.
         /// </param>
         public GpuHost(IntPtr nativeWindow, int width, int height, bool vsync = false)
+            : this(new GpuDevice(nativeWindow), width, height, vsync)
+        {
+        }
+
+        /// <summary>A host that draws with a device made for it, which it disposes.</summary>
+        public GpuHost(GpuDevice device, int width, int height, bool vsync = false)
         {
             ScreenWidth = Math.Max(width, 1);
             ScreenHeight = Math.Max(height, 1);
 
-            Device = new GpuDevice(nativeWindow);
+            Device = device;
 
             Device.SetVsync(vsync);
         }
@@ -93,7 +105,9 @@ namespace UILayout
 
             Layout = layout;
 
+#if !ANDROID
             layout.UseExternalFileDialogs = OperatingSystem.IsLinux(); // no GTK dialogs inside the DAW's process
+#endif
             layout.SetHost(this);
             layout.SetBounds(new RectF(0, 0, ScreenWidth, ScreenHeight));
             layout.UpdateLayout();
@@ -225,6 +239,81 @@ namespace UILayout
 
         const int OutsideWindow = -100000;
 
+        /// <summary>
+        /// A finger on a touch screen went down, moved or came up (Invalid: the system took the touch away).
+        /// </summary>
+        /// <param name="id">Which finger, the same from down to up. Not 0, the mouse's.</param>
+        /// <param name="state">Pressed, Moved, Released or Invalid.</param>
+        /// <param name="x">Where it is, in window pixels.</param>
+        /// <param name="y">Where it is, in window pixels.</param>
+        public void TouchInput(int id, ETouchState state, float x, float y)
+        {
+            Touch touch = new Touch { TouchID = id, TouchState = state, Position = new System.Numerics.Vector2(x, y) };
+
+            // Several moves between two updates are one
+            if (state == ETouchState.Moved)
+            {
+                int last = touchEvents.FindLastIndex(e => e.TouchID == id);
+
+                if ((last >= 0) && (touchEvents[last].TouchState == ETouchState.Moved))
+                {
+                    touchEvents[last] = touch;
+
+                    return;
+                }
+            }
+
+            touchEvents.Add(touch);
+        }
+
+        /// <summary>
+        /// Adds this update's touches (in window pixels): one for each finger. A finger's further events wait for the next
+        /// updates, so a quick tap's press is seen before its release. One that is down and did nothing is Held.
+        /// </summary>
+        internal void GetTouches(List<Touch> touches)
+        {
+            int first = touches.Count;
+
+            for (int i = 0; i < touchEvents.Count;)
+            {
+                Touch touch = touchEvents[i];
+
+                if (IndexOfTouch(touches, first, touch.TouchID) >= 0)
+                {
+                    i++;
+
+                    continue;
+                }
+
+                touches.Add(touch);
+                touchEvents.RemoveAt(i);
+            }
+
+            foreach (Touch down in touchesDown)
+            {
+                if (IndexOfTouch(touches, first, down.TouchID) < 0)
+                    touches.Add(down with { TouchState = ETouchState.Held });
+            }
+
+            touchesDown.Clear();
+
+            for (int i = first; i < touches.Count; i++)
+            {
+                if ((touches[i].TouchState != ETouchState.Released) && (touches[i].TouchState != ETouchState.Invalid))
+                    touchesDown.Add(touches[i]);
+            }
+        }
+
+        static int IndexOfTouch(List<Touch> touches, int start, int id)
+        {
+            for (int i = start; i < touches.Count; i++)
+            {
+                if (touches[i].TouchID == id) return i;
+            }
+
+            return -1;
+        }
+
         public void Key(InputKey key, bool down)
         {
             int code = (int)key;
@@ -244,7 +333,7 @@ namespace UILayout
             Array.Clear(keysDown);
         }
 
-        /// <summary>Release all keys and mouse buttons, for example when the owner loses track of the input altogether.</summary>
+        /// <summary>Release all keys and mouse buttons, and end all touches, for example when the owner loses track of the input altogether.</summary>
         public void ReleaseAllInput()
         {
             ReleaseAllKeys();
@@ -253,6 +342,12 @@ namespace UILayout
 
             rightDown = false;
             middleDown = false;
+
+            // Of the fingers' events only the end is left
+            touchEvents.Clear();
+
+            foreach (Touch down in touchesDown)
+                touchEvents.Add(down with { TouchState = ETouchState.Invalid });
         }
 
         internal void GetKeys(bool[] keys) => keysDown.CopyTo(keys, 0);

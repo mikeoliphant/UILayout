@@ -38,6 +38,8 @@ env:
   GH_TOKEN: ${{ github.token }}
   PACKAGES: UILayout.Windowing UILayout.OpenGL UILayout.Skia UILayout.ImageSheetProcessor
   SYMBOL_PACKAGES: UILayout.Windowing UILayout.OpenGL UILayout.Skia
+  # UILayout.OpenGL's Android target too (its project reads this)
+  UILayoutAndroid: true
 
 jobs:
   release:
@@ -55,6 +57,9 @@ jobs:
       uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 10.0.x
+
+    - name: Android workload
+      run: dotnet workload install android
 
     - name: Check the version and the tag
       run: |
@@ -116,6 +121,12 @@ jobs:
 
         for f in "${files[@]}"; do
           [ -f "$f" ] || { echo "missing $f"; ls packages; exit 1; }
+        done
+
+        # Without its Android build, an Android app would get the desktop one, and no error
+        for lib in lib/net10.0/ lib/net10.0-android; do
+          unzip -l "packages/UILayout.OpenGL.$VERSION.nupkg" | grep -q "$lib.*UILayout.OpenGL.dll" ||
+            { echo "UILayout.OpenGL's package has no $lib"; exit 1; }
         done
 
         echo "FILES=${files[*]}" >> "$GITHUB_ENV"

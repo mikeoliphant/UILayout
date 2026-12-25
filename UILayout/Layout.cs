@@ -1115,10 +1115,12 @@ namespace UILayout
         public void ShowTextInputPopup(string prompt, string defaultText, Action<string> confirmAction)
         {
 #if ANDROID
+            // Null if it was cancelled
             Layout.Current.GetKeyboardInput(prompt, defaultText, delegate (string str, object obj)
             {
-                confirmAction(str);
-            }, null);            
+                if (str != null)
+                    confirmAction(str);
+            }, null);
 #else
             VerticalStack stack = new VerticalStack
             {
@@ -1206,9 +1208,14 @@ namespace UILayout
                 closedPopup.Closed();
         }
 
+        /// <summary>Asks for a line of text in a dialog of the system's. The callback gets it, or null if it was cancelled: on the
+        /// calling thread if that has a SynchronizationContext (as Android's UI thread), otherwise on another.</summary>
         public void GetKeyboardInput(string title, string defaultText, Action<string, object> callback, object userData)
         {
-            GetKeyboardInputAsync(title, defaultText).ContinueWith(t => callback(t.Result, userData));
+            TaskScheduler scheduler = (System.Threading.SynchronizationContext.Current != null) ?
+                TaskScheduler.FromCurrentSynchronizationContext() : TaskScheduler.Default;
+
+            GetKeyboardInputAsync(title, defaultText).ContinueWith(t => callback(t.Result, userData), scheduler);
         }
 
         public virtual Task<string> GetKeyboardInputAsync(string title, string defaultText)

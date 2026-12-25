@@ -4,18 +4,33 @@
 		OpenGL through UILayout.Windowing's GLContext. In a native window someone else owns (a plugin editor's, through GpuHost)
 		or a window of its own (LayoutWindow).
 
+		And on OpenGL ES 3 on Android (Android/): in a view of the app's, LayoutView. That target is only built when asked for,
+		with -p:UILayoutAndroid=true (or the environment variable UILayoutAndroid), as it needs .NET's Android workload. A
+		release's package has to have both: an Android app would otherwise get the desktop one, without an error.
+
 		It has to stay usable in GPL programs: no code from MonoGame (Ms-PL), and only dependencies compatible with the GPL.
 	-->
 	<PropertyGroup>
-		<TargetFramework>net10.0</TargetFramework>
+		<TargetFrameworks>net10.0</TargetFrameworks>
+		<TargetFrameworks Condition="'$(UILayoutAndroid)' == 'true'">net10.0;net10.0-android</TargetFrameworks>
 		<RootNamespace>UILayout</RootNamespace>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<Description>UILayout on OpenGL: a layout-based, cross-platform UI library for .NET, drawn on the GPU, in a window of its own (LayoutWindow) or inside another application's window.</Description>
 	</PropertyGroup>
+	<PropertyGroup Condition="$(TargetFramework.EndsWith('-android'))">
+		<SupportedOSPlatformVersion>23.0</SupportedOSPlatformVersion>
+	</PropertyGroup>
 	<Import Project="..\Package.props" />
 	<ItemGroup>
-		<PackageReference Include="NativeFileDialogNET" Version="2.0.2" />
 		<PackageReference Include="StbImageSharp" Version="2.30.15" />
+	</ItemGroup>
+	<!-- Each platform's own: a window and file dialogs, or a view -->
+	<ItemGroup Condition="!$(TargetFramework.EndsWith('-android'))">
+		<PackageReference Include="NativeFileDialogNET" Version="2.0.2" />
+		<Compile Remove="Android\**" />
+	</ItemGroup>
+	<ItemGroup Condition="$(TargetFramework.EndsWith('-android'))">
+		<Compile Remove="LayoutWindow.cs" />
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\UILayout.Windowing\UILayout.Windowing.csproj" />

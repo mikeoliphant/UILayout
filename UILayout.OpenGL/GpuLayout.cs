@@ -16,13 +16,40 @@ namespace UILayout
         /// <summary>The window, in its pixels.</summary>
         public RectF UnscaledBounds { get; private set; } = RectF.Empty;
 
-        // The window in layout units
+        /// <summary>
+        /// The window's edges the layout keeps clear of, in window pixels: none, or (set by Android's LayoutView) the system's
+        /// bars and a phone's camera cutout and rounded corners, which Android draws apps under. The layout's bounds are the
+        /// window less these; nothing is drawn or touched outside them.
+        /// </summary>
+        public LayoutPadding SafeInsets
+        {
+            get => safeInsets;
+
+            set
+            {
+                safeInsets = value;
+
+                if (!UnscaledBounds.IsEmpty)
+                    base.SetBounds(ScaledBounds());
+
+                Host?.Redraw();
+            }
+        }
+
+        LayoutPadding safeInsets;
+
+        // The window less the safe insets, in layout units
         RectF ScaledBounds()
         {
             float total = TotalScale;
             RectF window = UnscaledBounds;
 
-            return new RectF(window.X / total, window.Y / total, window.Width / total, window.Height / total);
+            float left = window.X + safeInsets.Left;
+            float top = window.Y + safeInsets.Top;
+            float width = Math.Max(0, window.Width - safeInsets.Left - safeInsets.Right);
+            float height = Math.Max(0, window.Height - safeInsets.Top - safeInsets.Bottom);
+
+            return new RectF(left / total, top / total, width / total, height / total);
         }
 
         // Drawing and the layout's size in units follow the scale; then the images (Layout.OnScaleChanged)
@@ -94,6 +121,9 @@ namespace UILayout
 
         public override Task<string> GetKeyboardInputAsync(string title, string defaultText)
         {
+#if ANDROID
+            return Host.ShowTextDialog(title, defaultText);
+#else
             try
             {
                 Process process = new Process();
@@ -110,6 +140,7 @@ namespace UILayout
             catch { }
 
             return null;
+#endif
         }
 
         public override void SetBounds(in RectF bounds)

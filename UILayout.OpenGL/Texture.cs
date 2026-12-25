@@ -116,15 +116,19 @@ namespace UILayout
             gl.Check("reading a texture");
         }
 
-        /// <summary>Has the next draw use the texture, with up to so many samples along the direction it's seen at an angle in. The
-        /// device must be current.</summary>
-        internal void Bind(int maxAnisotropy = 1)
+        /// <summary>Has the next draw use the texture. The device must be current. Its colors have premultiplied alpha.</summary>
+        /// <param name="maxAnisotropy">Up to how many samples are taken along the direction it's seen at an angle in.</param>
+        /// <param name="unit">The texture unit: what a shader's sampler is set to (0 unless set).</param>
+        public void Bind(int maxAnisotropy = 1, int unit = 0)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
+            ArgumentOutOfRangeException.ThrowIfNegative(unit);
+
+            // First: making the texture binds it too, which mustn't replace another unit's
+            device.GL.ActiveTexture(GL.TEXTURE0 + (uint)unit);
 
             lock (waiting) Prepare();
 
-            device.GL.ActiveTexture(GL.TEXTURE0);
             device.GL.BindTexture(GL.TEXTURE_2D, name);
 
             maxAnisotropy = Math.Clamp(maxAnisotropy, 1, device.MaxAnisotropy);

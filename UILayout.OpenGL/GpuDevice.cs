@@ -17,8 +17,15 @@ namespace UILayout
 
         /// <summary>Makes a device for a native window (an HWND, X11 Window or NSView), current on the calling thread.</summary>
         public GpuDevice(IntPtr nativeWindow)
+            : this(GLContext.Create(WindowType, nativeWindow))
         {
-            context = GLContext.Create(WindowType, nativeWindow);
+        }
+
+        /// <summary>Makes a device for a context, current on the calling thread. The context is the device's from now on: it's
+        /// disposed with it.</summary>
+        public GpuDevice(GLContext context)
+        {
+            this.context = context;
 
             try
             {
@@ -38,7 +45,17 @@ namespace UILayout
         static NativeWindowType WindowType => OperatingSystem.IsWindows() ? NativeWindowType.Win32 :
             OperatingSystem.IsMacOS() ? NativeWindowType.Cocoa : NativeWindowType.X11;
 
-        internal GL GL { get; }
+        /// <summary>
+        /// The context's OpenGL functions, for drawing of your own: call them with the device current. Between a layout's own
+        /// drawing, call <see cref="GraphicsContext2D.Flush"/> first: quads are otherwise only drawn later, over yours.
+        /// <see cref="QuadBatch"/> sets what it needs whenever it draws: the program, vertex array, texture and blend function, blending
+        /// on, depth test and culling off. Put back anything else you change (viewport, scissor, stencil, framebuffer, color
+        /// mask, blend equation).
+        /// </summary>
+        public GL GL { get; }
+
+        /// <summary>The OpenGL context. The device disposes it.</summary>
+        public GLContext Context => context;
 
         /// <summary>The most <see cref="QuadBatch.MaxAnisotropy"/> can do here (1: nothing).</summary>
         public int MaxAnisotropy { get; }

@@ -61,6 +61,15 @@ namespace UILayout
             quads.End();
         }
 
+        /// <summary>
+        /// Draws what was added so far, to then draw something with OpenGL over it (<see cref="GpuDevice.GL"/>). Between BeginDraw
+        /// and EndDraw: the clip stays, for what is added after it. It doesn't apply to your own drawing.
+        /// </summary>
+        public void Flush()
+        {
+            quads.Flush();
+        }
+
         // ---- clipping -----------------------------------------------------------------------------------------------
 
         // The clip rectangles pushed (layout units), each already cut to the one before. Draws are cut to the last one

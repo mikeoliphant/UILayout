@@ -12,7 +12,6 @@ namespace UILayout
     unsafe class QuadRenderer : IDisposable
     {
         const string VertexShader = """
-            #version 330 core
             in vec2 position;
             in vec2 texturePosition;
             in vec4 color;
@@ -28,7 +27,6 @@ namespace UILayout
             """;
 
         const string FragmentShader = """
-            #version 330 core
             in vec2 uv;
             in vec4 tint;
             uniform sampler2D image;

@@ -263,7 +263,8 @@
 		<WriteLinesToFile File="$(_ImageSheetPackageProps)" Overwrite="true" WriteOnlyWhenDifferent="true"
 			Lines="&lt;Project&gt;;  &lt;!-- $(PackageId)'s images, for an app's combined image sheets (UILayout's ImageSheets.targets, ImageSheetIncludeReferences) --&gt;;  &lt;ItemGroup&gt;;@(_ImageSheetPackageLine);  &lt;/ItemGroup&gt;;&lt;/Project&gt;" />
 
-		<ItemGroup>
+		<!-- Once, for a library with several target frameworks: with the first -->
+		<ItemGroup Condition="'$(TargetFrameworks)' == '' or '$(TargetFrameworks.Split(`;`)[0])' == '$(TargetFramework)'">
 			<TfmSpecificPackageFile Include="@(_ImageSheetPackageFile)" PackagePath="images/$(PackageId)/%(Filename)%(Extension)" />
 			<TfmSpecificPackageFile Include="$(_ImageSheetPackageProps)" PackagePath="buildTransitive/$(PackageId).props" />
 		</ItemGroup>

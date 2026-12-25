@@ -44,7 +44,7 @@ namespace UILayout
         List<Touch> touches = new List<Touch>(16);
 
         /// <summary>
-        /// This frame's touches: the mouse as a touch. Call once per update: it moves the mouse state on. The list is reused
+        /// This frame's touches: the mouse as a touch, and a touch screen's. Call once per update: it moves the mouse state on. The list is reused
         /// (refilled by the next call).
         /// </summary>
         public List<Touch> GetTouches()
@@ -66,6 +66,26 @@ namespace UILayout
             else if (lastMouse.LeftDown)
             {
                 touches.Add(new Touch() { Position = position, TouchState = ETouchState.Released });
+            }
+
+            // A touch screen's. While a finger is down, the first one is where the mouse is
+            int numMouseTouches = touches.Count;
+
+            Host?.GetTouches(touches);
+
+            for (int i = numMouseTouches; i < touches.Count; i++)
+            {
+                Touch touch = touches[i];
+
+                touch.Position /= GpuLayout.Current.TotalScale;
+
+                touches[i] = touch;
+            }
+
+            if ((numMouseTouches == 0) && (touches.Count > 0) && (touches[0].TouchState != ETouchState.Released) &&
+                (touches[0].TouchState != ETouchState.Invalid))
+            {
+                MousePosition = touches[0].Position;
             }
 
             MouseWheelDelta = mouse.Wheel - lastMouse.Wheel;
