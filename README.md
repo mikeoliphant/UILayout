@@ -10,9 +10,8 @@ another application's window (an audio plugin editor, for example). On Android, 
 Tested platforms:
 - Windows x64
 - Linux x64 (X11)
+- macOS arm64 (Apple Silicon)
 - Android (OpenGL ES, in UILayout.OpenGL after 0.2.0-preview.2)
-
-macOS (Apple Silicon) support is new and experimental: `LayoutWindow` apps only, not yet inside another application's window. I don't have a Mac to test on, so if you try it, please open an issue with how it went.
 
 # Architecture
 
