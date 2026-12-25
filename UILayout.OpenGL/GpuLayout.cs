@@ -106,6 +106,14 @@ namespace UILayout
             }
         }
 
+        // A large sheet takes a few hundred ms to get to the GPU: a few of them each frame, so it still draws smoothly
+        protected override bool PrepareSheet(UIImage sheet)
+        {
+            const double MillisecondsPerFrame = 6;
+
+            return sheet.Texture.UploadSome(MillisecondsPerFrame);
+        }
+
         protected internal override void AddSheetWhitePixel(UIImage image)
         {
             GraphicsContext?.AddWhitePixel(image);

@@ -367,6 +367,8 @@ namespace UILayout
         {
             SecondsElapsed = secondsElapsed;
 
+            UpdateLoadingSheets();
+
             // A root set since the last layout, before input reaches it and before it draws
             if (layoutNeeded)
                 UpdateLayout();

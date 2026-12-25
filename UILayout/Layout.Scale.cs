@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Threading.Tasks;
 
 namespace UILayout
 {
@@ -122,11 +123,26 @@ namespace UILayout
         /// </summary>
         public float ImageDensity { get; private set; } = 1;
 
+        /// <summary>
+        /// Whether a change of scale loads the sheets of its density on another thread, if they aren't loaded yet, rather than
+        /// waiting for them (the default). Meanwhile the images in use are drawn at the new scale, stretched; the new ones
+        /// replace them in the <see cref="Update"/> after they're loaded. For apps whose sheets are large enough to notice.
+        /// The content loader must work on another thread.
+        /// </summary>
+        public bool LoadSheetsInBackground { get; set; }
+
+        // The density whose sheets are being loaded, to switch to
+        float? loadingDensity;
+
         class SheetSource
         {
             public ContentLoader Loader;
             public ImageManifestSheet Sheet;
             public UIImage Image;
+
+            // While (or once) it's loaded on another thread, until it's used
+            public Task<UIImage> Loading;
+            public bool Prepared;
         }
 
         class ImageVariant
@@ -144,13 +160,102 @@ namespace UILayout
         Dictionary<UIImage, List<ImageVariant>> imageVariants = new Dictionary<UIImage, List<ImageVariant>>();
         Dictionary<UIFont, List<FontVariant>> fontVariants = new Dictionary<UIFont, List<FontVariant>>();
 
-        // Points every image and font from a manifest at its sheet of the nearest density, and lays out again (image
-        // sizes in units differ a little between densities)
         void SetImageDensity(float density)
         {
+            // Another scale's sheets still loading aren't switched to
+            loadingDensity = null;
+
             if (density == ImageDensity)
                 return;
 
+            if (LoadSheetsInBackground && !StartLoadingSheets(density))
+            {
+                loadingDensity = density;
+
+                // At the new scale with the images there are
+                if (RootUIElement != null)
+                {
+                    UpdateLayout();
+
+                    AddDirtyRect(Bounds);
+                }
+
+                return;
+            }
+
+            ApplyImageDensity(density);
+        }
+
+        // Switches to the sheets loaded in the background, once they all are and the backend is ready to draw from them
+        void UpdateLoadingSheets()
+        {
+            if (!loadingDensity.HasValue || !StartLoadingSheets(loadingDensity.Value))
+                return;
+
+            foreach (List<ImageVariant> variants in imageVariants.Values)
+            {
+                SheetSource source = Nearest(variants, image => image.Source.Sheet.Density, loadingDensity.Value).Source;
+
+                if ((source.Loading == null) || source.Prepared)
+                    continue;
+
+                // (One that failed to load throws here, as it does when it isn't loaded in the background)
+                source.Prepared = PrepareSheet(source.Loading.GetAwaiter().GetResult());
+
+                // A sheet at a time, and the next in the next update
+                return;
+            }
+
+            float density = loadingDensity.Value;
+
+            loadingDensity = null;
+
+            ApplyImageDensity(density);
+        }
+
+        // Starts loading the sheets a density needs that aren't loaded or loading. True if there's nothing to wait for.
+        bool StartLoadingSheets(float density)
+        {
+            bool loaded = true;
+
+            foreach (List<ImageVariant> variants in imageVariants.Values)
+            {
+                SheetSource source = Nearest(variants, image => image.Source.Sheet.Density, density).Source;
+
+                if (source.Image != null)
+                    continue;
+
+                if (source.Loading == null)
+                    source.Loading = Task.Run(() => source.Loader.LoadImage(source.Sheet.SheetName));
+
+                if (!source.Loading.IsCompleted)
+                    loaded = false;
+            }
+
+            return loaded;
+        }
+
+        /// <summary>
+        /// Gets a sheet loaded in the background (<see cref="LoadSheetsInBackground"/>) ready to draw from, for backends for
+        /// which that takes long: a part of it, called each update until it returns true.
+        /// </summary>
+        protected virtual bool PrepareSheet(UIImage sheet)
+        {
+            return true;
+        }
+
+        /// <summary>
+        /// The images and fonts now draw from the sheets of another <see cref="ImageDensity"/>, before the layout is laid out
+        /// again: for what an app works out from their pixels.
+        /// </summary>
+        protected virtual void OnImageDensityChanged()
+        {
+        }
+
+        // Points every image and font from a manifest at its sheet of the nearest density, and lays out again (image
+        // sizes in units differ a little between densities)
+        void ApplyImageDensity(float density)
+        {
             ImageDensity = density;
 
             foreach (KeyValuePair<UIImage, List<ImageVariant>> image in imageVariants)
@@ -158,6 +263,8 @@ namespace UILayout
 
             foreach (KeyValuePair<UIFont, List<FontVariant>> font in fontVariants)
                 ApplyDensity(font.Key, font.Value);
+
+            OnImageDensityChanged();
 
             if (RootUIElement != null)
             {
@@ -236,7 +343,7 @@ namespace UILayout
                     continue;
                 }
 
-                FontVariant variant = Nearest(definitions.Value, font => font.Density);
+                FontVariant variant = Nearest(definitions.Value, font => font.Density, ImageDensity);
 
                 // (Backends that draw text their own way, as Skia, have no bitmap fonts)
                 UIFont font = UIFont.FromSpriteFont(variant.Definition);
@@ -252,7 +359,7 @@ namespace UILayout
 
         void ApplyDensity(UIImage image, List<ImageVariant> variants)
         {
-            ImageVariant variant = Nearest(variants, image => image.Source.Sheet.Density);
+            ImageVariant variant = Nearest(variants, image => image.Source.Sheet.Density, ImageDensity);
 
             UIImage sheetImage = LoadSheet(variant.Source);
 
@@ -267,7 +374,7 @@ namespace UILayout
 
         void ApplyDensity(UIFont font, List<FontVariant> variants)
         {
-            FontVariant variant = Nearest(variants, font => font.Density);
+            FontVariant variant = Nearest(variants, font => font.Density, ImageDensity);
 
             font.UseSpriteFont(variant.Definition);
         }
@@ -279,7 +386,10 @@ namespace UILayout
 
             ImageManifestSheet sheet = source.Sheet;
 
-            UIImage sheetImage = source.Loader.LoadImage(sheet.SheetName);
+            // (Waits for one still loading in the background, if it's needed now)
+            UIImage sheetImage = (source.Loading != null) ? source.Loading.GetAwaiter().GetResult() : source.Loader.LoadImage(sheet.SheetName);
+
+            source.Loading = null;
 
             sheetImage.Density = sheet.Density;
 
@@ -306,8 +416,8 @@ namespace UILayout
             return sheetImage;
         }
 
-        // The variant whose density is nearest the image density (the larger on a tie)
-        T Nearest<T>(List<T> variants, Func<T, float> density)
+        // The variant whose density is nearest the one wanted (the larger on a tie)
+        static T Nearest<T>(List<T> variants, Func<T, float> density, float wanted)
         {
             T nearest = variants[0];
             float nearestDistance = float.MaxValue;
@@ -315,7 +425,7 @@ namespace UILayout
             foreach (T variant in variants)
             {
                 float variantDensity = density(variant);
-                float distance = MathF.Abs(variantDensity - ImageDensity);
+                float distance = MathF.Abs(variantDensity - wanted);
 
                 if ((distance < nearestDistance) || ((distance == nearestDistance) && (variantDensity > density(nearest))))
                 {

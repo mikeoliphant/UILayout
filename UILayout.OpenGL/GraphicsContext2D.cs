@@ -331,6 +331,59 @@ namespace UILayout
             DrawInto(whitePixel.Texture, rectangle, Source(whitePixel), color.NativeColor);
         }
 
+        /// <summary>
+        /// Draws a rectangle blending from corner to corner. It's drawn as two triangles, so it's an even gradient if the
+        /// colors change as much along the top as along the bottom; otherwise a diagonal can show.
+        /// </summary>
+        public void DrawGradient(in RectF rectangle, in UIColor topLeft, in UIColor topRight, in UIColor bottomLeft, in UIColor bottomRight)
+        {
+            UIImage whitePixel;
+
+            if ((lastTexture == null) || !whitePixels.TryGetValue(lastTexture, out whitePixel))
+                whitePixel = SingleWhitePixelImage;
+
+            RectF destination = rectangle;
+            Rectangle source = Source(whitePixel);
+
+            if ((clips.Count > 0) && !Clip(ref destination, ref source))
+                return;
+
+            float left = Snap(destination.X);
+            float top = Snap(destination.Y);
+            float right = Snap(destination.Right);
+            float bottom = Snap(destination.Bottom);
+
+            if ((right <= left) || (bottom <= top))
+                return;
+
+            // The colors where the clip cut it
+            RectF whole = rectangle;
+            UIColor topLeftColor = topLeft.NativeColor;
+            UIColor topRightColor = topRight.NativeColor;
+            UIColor bottomLeftColor = bottomLeft.NativeColor;
+            UIColor bottomRightColor = bottomRight.NativeColor;
+
+            UIColor ColorAt(float x, float y)
+            {
+                float across = (x - whole.X) / whole.Width;
+
+                return UIColor.Lerp(UIColor.Lerp(topLeftColor, topRightColor, across), UIColor.Lerp(bottomLeftColor, bottomRightColor, across),
+                    (y - whole.Y) / whole.Height);
+            }
+
+            lastTexture = whitePixel.Texture;
+
+            Vector2 texturePosition = new Vector2((source.X + (source.Width * 0.5f)) / whitePixel.Texture.Width,
+                (source.Y + (source.Height * 0.5f)) / whitePixel.Texture.Height);
+
+            Span<QuadVertex> vertices = quads.AddQuad(whitePixel.Texture);
+
+            vertices[0] = new QuadVertex { Position = new Vector3(left, top, 0), TexturePosition = texturePosition, Color = ColorAt(destination.X, destination.Y) };
+            vertices[1] = new QuadVertex { Position = new Vector3(right, top, 0), TexturePosition = texturePosition, Color = ColorAt(destination.Right, destination.Y) };
+            vertices[2] = new QuadVertex { Position = new Vector3(right, bottom, 0), TexturePosition = texturePosition, Color = ColorAt(destination.Right, destination.Bottom) };
+            vertices[3] = new QuadVertex { Position = new Vector3(left, bottom, 0), TexturePosition = texturePosition, Color = ColorAt(destination.X, destination.Bottom) };
+        }
+
         public void DrawText(ReadOnlySpan<char> text, UIFont font, float x, float y, in UIColor color)
         {
             font.SpriteFont.DrawString(text, this, x, y, color, 1.0f);

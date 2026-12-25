@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 
 namespace UILayout
@@ -17,6 +18,9 @@ namespace UILayout
 
         // Set while the device wasn't current
         readonly List<(int Level, Rectangle Area, UIColor[] Pixels)> waiting = new List<(int, Rectangle, UIColor[])>();
+
+        // Rows of the first of those that are on the GPU already
+        int waitingRowsDone;
 
         uint name;
         int anisotropy = 1;
@@ -81,7 +85,13 @@ namespace UILayout
                 }
 
                 // What this covers needn't go to the GPU
-                if (area == all) waiting.RemoveAll(set => set.Level == level);
+                if (area == all)
+                {
+                    waiting.RemoveAll(set => set.Level == level);
+
+                    // (The first may be another one now)
+                    waitingRowsDone = 0;
+                }
 
                 waiting.Add((level, area, pixels.ToArray()));
             }
@@ -150,17 +160,55 @@ namespace UILayout
             }
         }
 
-        // Makes the texture, if it isn't yet, and gives it the pixels that waited for that
-        void Prepare()
+        /// <summary>
+        /// Moves pixels set on another thread to the GPU for about this long, so that a large texture needn't hold up the frame
+        /// it's first drawn in. Call it each frame, with the device current, until it returns true: they're all there.
+        /// </summary>
+        public bool UploadSome(double milliseconds)
         {
+            ObjectDisposedException.ThrowIf(disposed, this);
+
+            lock (waiting) return Prepare(milliseconds);
+        }
+
+        // Makes the texture, if it isn't yet, and gives it the pixels that waited for that
+        void Prepare() => Prepare(double.PositiveInfinity);
+
+        // As much as there's time for: whether that was all
+        bool Prepare(double milliseconds)
+        {
+            // About 256 KB at a time
+            const int PartPixels = 65536;
+
             if (name == 0) Create();
 
-            if (waiting.Count == 0) return;
+            if (waiting.Count == 0) return true;
 
-            foreach (var (level, area, pixels) in waiting)
-                Upload(level, area, pixels);
+            long start = Stopwatch.GetTimestamp();
 
-            waiting.Clear();
+            while (waiting.Count > 0)
+            {
+                var (level, area, pixels) = waiting[0];
+
+                int rows = area.Height - waitingRowsDone;
+
+                if (!double.IsPositiveInfinity(milliseconds)) rows = Math.Min(rows, Math.Max(1, PartPixels / Math.Max(1, area.Width)));
+
+                Upload(level, new Rectangle(area.X, area.Y + waitingRowsDone, area.Width, rows), pixels.AsSpan(waitingRowsDone * area.Width, rows * area.Width));
+
+                waitingRowsDone += rows;
+
+                if (waitingRowsDone >= area.Height)
+                {
+                    waiting.RemoveAt(0);
+
+                    waitingRowsDone = 0;
+                }
+
+                if (Stopwatch.GetElapsedTime(start).TotalMilliseconds >= milliseconds) break;
+            }
+
+            return waiting.Count == 0;
         }
 
         void Create()
@@ -177,17 +225,20 @@ namespace UILayout
             gl.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_T, (int)GL.CLAMP_TO_EDGE);
             gl.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAX_LEVEL, LevelCount - 1);
 
-            // A new texture's contents are undefined
-            UIColor[] transparent = new UIColor[Width * Height];
+            // A new texture's contents are undefined: transparent, except for levels whose pixels are waiting
+            UIColor[] transparent = null;
 
-            fixed (UIColor* data = transparent)
+            for (int level = 0; level < LevelCount; level++)
             {
-                for (int level = 0; level < LevelCount; level++)
-                {
-                    Rectangle area = LevelArea(level);
+                Rectangle area = LevelArea(level);
 
+                bool pixelsWait = waiting.Exists(set => (set.Level == level) && (set.Area == area));
+
+                // (Levels get smaller, so the first one's do for the others)
+                if (!pixelsWait) transparent ??= new UIColor[area.Width * area.Height];
+
+                fixed (UIColor* data = pixelsWait ? null : transparent)
                     gl.TexImage2D(GL.TEXTURE_2D, level, (int)GL.RGBA8, area.Width, area.Height, 0, GL.RGBA, GL.UNSIGNED_BYTE, data);
-                }
             }
 
             gl.Check("making a texture of " + Width + " x " + Height);
