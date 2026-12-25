@@ -25,7 +25,7 @@ public enum WindowState
 /// (<see cref="CreateChild"/>), for example one that a graphics library draws into through its handle.
 ///
 /// Sizes and positions are window pixels; <see cref="Scale"/> is the window's display scale (1 = 96 DPI). Windows
-/// belong to the thread that creates them, which runs <see cref="WindowLoop.Run"/>; their members and events are
+/// belong to the thread that creates them, which runs <see cref="WindowLoop.Run()"/>; their members and events are
 /// called on that thread. On macOS that must be the process's main thread.
 /// </summary>
 public abstract class NativeWindow : IDisposable
