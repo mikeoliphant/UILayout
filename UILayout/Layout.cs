@@ -298,6 +298,11 @@ namespace UILayout
             return images[name];
         }
 
+        public bool TryGetImage(string name, out UIImage image)
+        {
+            return images.TryGetValue(name, out image);
+        }
+
         public UIFont AddFont(string name, UIFont font)
         {
             fonts[name] = font;
