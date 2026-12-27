@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Numerics;
 
 namespace UILayout
 {
@@ -57,6 +58,9 @@ namespace UILayout
 
         /// <summary>1, or with mipmaps the number of sizes. Setting the smaller ones is up to who sets the first.</summary>
         public int LevelCount { get; }
+
+        // Those the GPU has: only the first if it can't have mipmaps of this size
+        int UsedLevelCount => device.HasMipmapsOfAnySize || (BitOperations.IsPow2(Width) && BitOperations.IsPow2(Height)) ? LevelCount : 1;
 
         Rectangle LevelArea(int level) => new Rectangle(0, 0, Math.Max(1, Width >> level), Math.Max(1, Height >> level));
 
@@ -223,12 +227,16 @@ namespace UILayout
             SetFilter();
             gl.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_S, (int)GL.CLAMP_TO_EDGE);
             gl.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_T, (int)GL.CLAMP_TO_EDGE);
-            gl.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAX_LEVEL, LevelCount - 1);
+
+            // OpenGL ES 2 doesn't know the first, and has the second as what the pixels are in
+            if (!gl.IsES2) gl.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAX_LEVEL, LevelCount - 1);
+
+            uint format = gl.IsES2 ? GL.RGBA : GL.RGBA8;
 
             // A new texture's contents are undefined: transparent, except for levels whose pixels are waiting
             UIColor[] transparent = null;
 
-            for (int level = 0; level < LevelCount; level++)
+            for (int level = 0; level < UsedLevelCount; level++)
             {
                 Rectangle area = LevelArea(level);
 
@@ -238,7 +246,7 @@ namespace UILayout
                 if (!pixelsWait) transparent ??= new UIColor[area.Width * area.Height];
 
                 fixed (UIColor* data = pixelsWait ? null : transparent)
-                    gl.TexImage2D(GL.TEXTURE_2D, level, (int)GL.RGBA8, area.Width, area.Height, 0, GL.RGBA, GL.UNSIGNED_BYTE, data);
+                    gl.TexImage2D(GL.TEXTURE_2D, level, (int)format, area.Width, area.Height, 0, GL.RGBA, GL.UNSIGNED_BYTE, data);
             }
 
             gl.Check("making a texture of " + Width + " x " + Height);
@@ -249,7 +257,7 @@ namespace UILayout
         {
             uint smaller = pointSampled ? GL.NEAREST : GL.LINEAR;
 
-            if (LevelCount > 1)
+            if (UsedLevelCount > 1)
                 smaller = pointSampled ? GL.NEAREST_MIPMAP_NEAREST : GL.LINEAR_MIPMAP_LINEAR;
 
             device.GL.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_MIN_FILTER, (int)smaller);
@@ -258,7 +266,7 @@ namespace UILayout
 
         void Upload(int level, Rectangle area, ReadOnlySpan<UIColor> pixels)
         {
-            if (pixels.IsEmpty) return;
+            if (pixels.IsEmpty || (level >= UsedLevelCount)) return;
 
             device.GL.BindTexture(GL.TEXTURE_2D, name);
 

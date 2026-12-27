@@ -84,20 +84,19 @@ namespace UILayout
 
             uint name;
 
-            gl.GenVertexArrays(1, &name);
-            vertexArray = name;
-            gl.BindVertexArray(vertexArray);
+            // OpenGL ES 2 has none: what it would hold is set for each draw
+            if (!gl.IsES2)
+            {
+                gl.GenVertexArrays(1, &name);
+                vertexArray = name;
+                gl.BindVertexArray(vertexArray);
+            }
 
             gl.GenBuffers(1, &name);
             vertexBuffer = name;
             gl.BindBuffer(GL.ARRAY_BUFFER, vertexBuffer);
 
-            gl.EnableVertexAttribArray(0);
-            gl.EnableVertexAttribArray(1);
-            gl.EnableVertexAttribArray(2);
-            gl.VertexAttribPointer(0, 3, GL.FLOAT, 0, sizeof(QuadVertex), (void*)0);
-            gl.VertexAttribPointer(1, 2, GL.FLOAT, 0, sizeof(QuadVertex), (void*)12);
-            gl.VertexAttribPointer(2, 4, GL.UNSIGNED_BYTE, 1, sizeof(QuadVertex), (void*)20);
+            SetAttributes();
 
             // Two triangles for every four vertices: always the same, so they're set once
             ushort[] quadIndices = { 0, 1, 2, 0, 2, 3 };
@@ -113,9 +112,20 @@ namespace UILayout
             fixed (ushort* data = indices)
                 gl.BufferData(GL.ELEMENT_ARRAY_BUFFER, indices.Length * sizeof(ushort), data, GL.STATIC_DRAW);
 
-            gl.BindVertexArray(0);
+            if (!gl.IsES2) gl.BindVertexArray(0);
 
             gl.Check("making a quad batch");
+        }
+
+        // Where the shader finds the vertices, in the buffer that's bound
+        void SetAttributes()
+        {
+            gl.EnableVertexAttribArray(0);
+            gl.EnableVertexAttribArray(1);
+            gl.EnableVertexAttribArray(2);
+            gl.VertexAttribPointer(0, 3, GL.FLOAT, 0, sizeof(QuadVertex), (void*)0);
+            gl.VertexAttribPointer(1, 2, GL.FLOAT, 0, sizeof(QuadVertex), (void*)12);
+            gl.VertexAttribPointer(2, 4, GL.UNSIGNED_BYTE, 1, sizeof(QuadVertex), (void*)20);
         }
 
         /// <summary>
@@ -206,15 +216,24 @@ namespace UILayout
 
             texture.Bind(MaxAnisotropy, pointSampled: pointSampled);
 
-            gl.BindVertexArray(vertexArray);
+            if (!gl.IsES2) gl.BindVertexArray(vertexArray);
+
             gl.BindBuffer(GL.ARRAY_BUFFER, vertexBuffer);
+
+            if (gl.IsES2)
+            {
+                SetAttributes();
+
+                gl.BindBuffer(GL.ELEMENT_ARRAY_BUFFER, indexBuffer);
+            }
 
             // New storage each time, so it doesn't wait for the draw before to be done with the old
             fixed (QuadVertex* data = vertices)
                 gl.BufferData(GL.ARRAY_BUFFER, numQuads * 4 * sizeof(QuadVertex), data, GL.STREAM_DRAW);
 
             gl.DrawElements(GL.TRIANGLES, numQuads * 6, GL.UNSIGNED_SHORT, null);
-            gl.BindVertexArray(0);
+
+            if (!gl.IsES2) gl.BindVertexArray(0);
 
             numQuads = 0;
         }
@@ -228,7 +247,7 @@ namespace UILayout
 
             uint name = vertexArray;
 
-            gl.DeleteVertexArrays(1, &name);
+            if (!gl.IsES2) gl.DeleteVertexArrays(1, &name);
 
             name = vertexBuffer;
             gl.DeleteBuffers(1, &name);

@@ -6,7 +6,7 @@ using UILayout.Windowing;
 namespace UILayout
 {
     /// <summary>
-    /// An OpenGL ES 3 context on Android. Unlike the desktop's it outlives what it draws into: Android takes a view's surface
+    /// An OpenGL ES 3 context on Android, or OpenGL ES 2 where there's no 3. Unlike the desktop's it outlives what it draws into: Android takes a view's surface
     /// away while the app is in the background, and gives it another one later. Without a surface it's current with a tiny one of
     /// its own, so textures and programs can be made (and stay) all along.
     /// </summary>
@@ -16,7 +16,7 @@ namespace UILayout
         const int EGL_ALPHA_SIZE = 0x3021, EGL_BLUE_SIZE = 0x3022, EGL_GREEN_SIZE = 0x3023, EGL_RED_SIZE = 0x3024;
         const int EGL_NATIVE_VISUAL_ID = 0x302E, EGL_SURFACE_TYPE = 0x3033, EGL_NONE = 0x3038, EGL_RENDERABLE_TYPE = 0x3040;
         const int EGL_HEIGHT = 0x3056, EGL_WIDTH = 0x3057, EGL_CONTEXT_CLIENT_VERSION = 0x3098;
-        const int EGL_PBUFFER_BIT = 0x1, EGL_WINDOW_BIT = 0x4, EGL_OPENGL_ES3_BIT = 0x40;
+        const int EGL_PBUFFER_BIT = 0x1, EGL_WINDOW_BIT = 0x4, EGL_OPENGL_ES2_BIT = 0x4, EGL_OPENGL_ES3_BIT = 0x40;
 
         [DllImport("libEGL.so")] static extern nint eglGetDisplay(nint display);
         [DllImport("libEGL.so")] static extern int eglInitialize(nint display, int* major, int* minor);
@@ -44,7 +44,7 @@ namespace UILayout
         // The view's, while it has one
         nint window, windowSurface;
 
-        /// <exception cref="InvalidOperationException">The device has no OpenGL ES 3.</exception>
+        /// <exception cref="InvalidOperationException">The device has no OpenGL ES 2 or 3.</exception>
         public EglContext()
         {
             // Android's one display. It stays initialized: other code in the process (Android's own) uses it too
@@ -52,13 +52,22 @@ namespace UILayout
 
             if ((display == 0) || (eglInitialize(display, null, null) == EGL_FALSE)) throw Failed("no display");
 
-            config = ChooseConfig();
+            config = ChooseConfig(EGL_OPENGL_ES3_BIT);
 
-            int* contextAttributes = stackalloc int[] { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE };
+            if (config != 0) context = CreateContext(3);
 
-            context = eglCreateContext(display, config, 0, contextAttributes);
+            bool isES3 = context != 0;
 
-            if (context == 0) throw Failed("no context");
+            if (!isES3)
+            {
+                config = ChooseConfig(EGL_OPENGL_ES2_BIT);
+
+                if (config == 0) throw Failed("neither OpenGL ES 3 nor 2");
+
+                context = CreateContext(2);
+
+                if (context == 0) throw Failed("no context");
+            }
 
             int* surfaceAttributes = stackalloc int[] { EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE };
 
@@ -73,7 +82,7 @@ namespace UILayout
                 throw exception;
             }
 
-            library = NativeLibrary.Load("libGLESv3.so");
+            library = NativeLibrary.Load(isES3 ? "libGLESv3.so" : "libGLESv2.so");
         }
 
         /// <summary>Whether the system took the context, with everything made with it. A new one is needed: rare, but a driver's
@@ -83,11 +92,20 @@ namespace UILayout
         /// <summary>Whether there is a view's surface to draw into.</summary>
         public bool HasSurface => windowSurface != 0;
 
-        nint ChooseConfig()
+        // 0 if there's none
+        nint CreateContext(int version)
+        {
+            int* attributes = stackalloc int[] { EGL_CONTEXT_CLIENT_VERSION, version, EGL_NONE };
+
+            return eglCreateContext(display, config, 0, attributes);
+        }
+
+        // For a version of OpenGL ES. 0 if there's none.
+        nint ChooseConfig(int versionBit)
         {
             int* attributes = stackalloc int[]
             {
-                EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL_SURFACE_TYPE, EGL_WINDOW_BIT | EGL_PBUFFER_BIT,
+                EGL_RENDERABLE_TYPE, versionBit, EGL_SURFACE_TYPE, EGL_WINDOW_BIT | EGL_PBUFFER_BIT,
                 EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_NONE
             };
 
@@ -97,7 +115,7 @@ namespace UILayout
             int count;
 
             if ((eglChooseConfig(display, attributes, configs, MaxConfigs, &count) == EGL_FALSE) || (count == 0))
-                throw Failed("no OpenGL ES 3");
+                return 0;
 
             // The sizes asked for are the least, and more bits come first: 8 of each, if there is one, best without alpha
             nint withAlpha = 0;

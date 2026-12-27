@@ -33,6 +33,7 @@ namespace UILayout
 
                 GL = new GL(context);
                 MaxAnisotropy = GL.GetMaxAnisotropy();
+                HasMipmapsOfAnySize = !GL.IsES2 || GL.HasExtension("GL_OES_texture_npot");
             }
             catch
             {
@@ -59,6 +60,9 @@ namespace UILayout
 
         /// <summary>The most <see cref="QuadBatch.MaxAnisotropy"/> can do here (1: nothing).</summary>
         public int MaxAnisotropy { get; }
+
+        /// <summary>Whether textures can have mipmaps if their sizes aren't powers of two. Not always in OpenGL ES 2.</summary>
+        internal bool HasMipmapsOfAnySize { get; }
 
         /// <summary>What draws: OpenGL's version and the GPU's name.</summary>
         public string Description => GL.GetString(GL.VERSION) + ", " + GL.GetString(GL.RENDERER);

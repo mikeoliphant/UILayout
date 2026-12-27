@@ -4,7 +4,7 @@
 		OpenGL through UILayout.Windowing's GLContext. In a native window someone else owns (a plugin editor's, through GpuHost)
 		or a window of its own (LayoutWindow).
 
-		And on OpenGL ES 3 on Android (Android/): in a view of the app's, LayoutView. That target is only built when asked for,
+		And on OpenGL ES 3, or 2 on devices without it, on Android (Android/): in a view of the app's, LayoutView. That target is only built when asked for,
 		with -p:UILayoutAndroid=true (or the environment variable UILayoutAndroid), as it needs .NET's Android workload. A
 		release's package has to have both: an Android app would otherwise get the desktop one, without an error.
 
