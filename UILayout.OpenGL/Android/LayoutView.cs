@@ -24,10 +24,15 @@ namespace UILayout
     /// </summary>
     public class LayoutView : SurfaceView, ISurfaceHolderCallback2, Choreographer.IFrameCallback
     {
+        // Frames drawn after a new size, changed or not. The first can still get a buffer of the old size (the driver may have
+        // taken it before), which would stay on the screen with GpuHost.RedrawOnlyWhenDirty.
+        const int FramesAfterResize = 3;
+
         readonly EglContext context;
         GpuHost host;
         bool running, fullscreen, contextLostReported;
         long lastFrameNanos;
+        int framesToRedraw;
         WindowInsets lastInsets;
 
         /// <summary>
@@ -170,6 +175,8 @@ namespace UILayout
 
             host.Resize(width, height);
 
+            framesToRedraw = FramesAfterResize;
+
             UpdateScreen();
 
             StartFrames();
@@ -226,6 +233,13 @@ namespace UILayout
 
             // Before the tick: it can end this (the app closes the view)
             Choreographer.Instance.PostFrameCallback(this);
+
+            if (framesToRedraw > 0)
+            {
+                framesToRedraw--;
+
+                host.Redraw();
+            }
 
             Tick(secondsElapsed);
         }
