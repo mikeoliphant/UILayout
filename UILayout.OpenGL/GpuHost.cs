@@ -8,7 +8,6 @@ namespace UILayout
     struct MouseInput
     {
         public int X, Y, Wheel;
-        public bool LeftDown;
     }
 
     /// <summary>
@@ -32,7 +31,12 @@ namespace UILayout
 
         // Input since the last update, read by InputManager
         int mouseX, mouseY, wheel;
-        bool leftDown, leftSeen, leftReleasePending, middleDown, rightDown;
+
+        // By EMouseButton; seen and release pending as for the keys below
+        readonly bool[] buttonsDown = new bool[InputManager.MouseButtonCount];
+        readonly bool[] buttonsSeen = new bool[InputManager.MouseButtonCount];
+        readonly bool[] buttonsReleasePending = new bool[InputManager.MouseButtonCount];
+
         readonly bool[] keysDown = new bool[KeyCount];
 
         // Keys down when last read; and keys pressed and released again before they were read, kept down for that read so the
@@ -199,38 +203,28 @@ namespace UILayout
             mouseY = y;
         }
 
-        /// <summary>button: 0 = left, 1 = right, 2 = middle.</summary>
-        public void MouseButton(int button, bool down, int x, int y)
+        public void MouseButton(EMouseButton button, bool down, int x, int y)
         {
             MouseMove(x, y);
 
-            switch (button)
+            int b = (int)button;
+
+            if ((b < 0) || (b >= buttonsDown.Length))
+                return;
+
+            if (down)
             {
-                case 0:
-                    if (down)
-                    {
-                        leftDown = true;
-                        leftSeen = false;
-                        leftReleasePending = false;
-                    }
-                    else if (leftSeen)
-                    {
-                        leftDown = false;
-                    }
-                    else
-                    {
-                        // Pressed and released between two polls: keep the press visible for one poll.
-                        leftReleasePending = true;
-                    }
-                    break;
-
-                case 1:
-                    rightDown = down;
-                    break;
-
-                case 2:
-                    middleDown = down;
-                    break;
+                buttonsDown[b] = true;
+                buttonsSeen[b] = false;
+                buttonsReleasePending[b] = false;
+            }
+            else if (buttonsDown[b])
+            {
+                // Pressed and released between two polls: keep the press visible for one poll.
+                if (!buttonsSeen[b])
+                    buttonsReleasePending[b] = true;
+                else
+                    buttonsDown[b] = false;
             }
         }
 
@@ -241,7 +235,7 @@ namespace UILayout
         /// while a button is down (a drag goes on outside the window).</summary>
         public void MouseLeave()
         {
-            if (!leftDown && !rightDown && !middleDown)
+            if (!buttonsDown.Contains(true))
                 MouseMove(OutsideWindow, OutsideWindow);
         }
 
@@ -360,10 +354,8 @@ namespace UILayout
         {
             ReleaseAllKeys();
 
-            if (leftDown) MouseButton(0, false, mouseX, mouseY);
-
-            rightDown = false;
-            middleDown = false;
+            for (int b = 0; b < buttonsDown.Length; b++)
+                MouseButton((EMouseButton)b, false, mouseX, mouseY);
 
             // Of the fingers' events only the end is left
             touchEvents.Clear();
@@ -388,22 +380,23 @@ namespace UILayout
             }
         }
 
-        internal MouseInput GetMouse()
+        /// <param name="buttons">Gets which buttons are down, by EMouseButton.</param>
+        internal MouseInput GetMouse(bool[] buttons)
         {
-            var mouse = new MouseInput { X = mouseX, Y = mouseY, Wheel = wheel, LeftDown = leftDown };
+            buttonsDown.CopyTo(buttons, 0);
+            buttonsDown.CopyTo(buttonsSeen, 0);
 
-            if (leftDown)
+            // Seen down now, up from the next read
+            for (int b = 0; b < buttonsDown.Length; b++)
             {
-                leftSeen = true;
-
-                if (leftReleasePending)
+                if (buttonsReleasePending[b])
                 {
-                    leftDown = false;
-                    leftReleasePending = false;
+                    buttonsDown[b] = false;
+                    buttonsReleasePending[b] = false;
                 }
             }
 
-            return mouse;
+            return new MouseInput { X = mouseX, Y = mouseY, Wheel = wheel };
         }
 
         // ---- lifetime -------------------------------------------------------------------

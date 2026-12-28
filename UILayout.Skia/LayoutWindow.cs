@@ -30,7 +30,7 @@ namespace UILayout
         // The scale drawn at (the layout's TotalScale, when last applied)
         double scale;
         bool mouseVisible = true;
-        bool leftDown;
+        bool isTouching;
         readonly bool[] keysDown = new bool[256];
         bool closed;
 
@@ -420,7 +420,7 @@ namespace UILayout
 
                     input.SetMousePosition(position);
 
-                    if (leftDown)
+                    if (isTouching)
                         Layout.HandleTouch(new Touch { Position = position, TouchState = ETouchState.Moved });
 
                     return true;
@@ -429,18 +429,20 @@ namespace UILayout
                 case WindowInputEventType.MouseDown:
                 case WindowInputEventType.MouseUp:
                 {
-                    if (e.Button != MouseButton.Left) return false;
-
                     Vector2 position = Position(e);
-
-                    leftDown = e.Type == WindowInputEventType.MouseDown;
+                    bool isDown = e.Type == WindowInputEventType.MouseDown;
 
                     input.SetMousePosition(position);
+                    input.SetMouseButton((EMouseButton)e.Button, isDown);
+
+                    if (e.Button != MouseButton.Left) return true;
+
+                    isTouching = isDown;
 
                     Layout.HandleTouch(new Touch
                     {
                         Position = position,
-                        TouchState = leftDown ? ETouchState.Pressed : ETouchState.Released
+                        TouchState = isDown ? ETouchState.Pressed : ETouchState.Released
                     });
 
                     return true;
@@ -454,7 +456,7 @@ namespace UILayout
 
                 case WindowInputEventType.MouseLeave:
                     // Off the window: the mouse is over nothing (a drag goes on outside it)
-                    if (!leftDown)
+                    if (!input.IsAnyMouseButtonHeld)
                         input.SetMousePosition(new Vector2(float.MinValue, float.MinValue));
 
                     return false;

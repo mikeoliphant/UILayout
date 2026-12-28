@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -51,19 +52,24 @@ namespace UILayout
         {
             touches.Clear();
 
-            MouseInput mouse = Host?.GetMouse() ?? default;
+            bool wasLeftDown = IsMouseButtonDown(EMouseButton.Left);
+
+            // Without a host, nothing is down
+            Array.Clear(mouseButtonsDown);
+
+            MouseInput mouse = Host?.GetMouse(mouseButtonsDown) ?? default;
             Vector2 position = new Vector2(mouse.X, mouse.Y) / GpuLayout.Current.TotalScale;
 
             MousePosition = position;
 
-            if (mouse.LeftDown)
+            if (IsMouseButtonDown(EMouseButton.Left))
             {
-                ETouchState state = !lastMouse.LeftDown ? ETouchState.Pressed :
+                ETouchState state = !wasLeftDown ? ETouchState.Pressed :
                     (position == lastMousePosition) ? ETouchState.Held : ETouchState.Moved;
 
                 touches.Add(new Touch() { Position = position, TouchState = state });
             }
-            else if (lastMouse.LeftDown)
+            else if (wasLeftDown)
             {
                 touches.Add(new Touch() { Position = position, TouchState = ETouchState.Released });
             }

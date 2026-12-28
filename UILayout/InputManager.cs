@@ -95,6 +95,14 @@ namespace UILayout
         }
     }
 
+    /// <summary>The mouse's buttons, with the same numbers as UILayout.Windowing's MouseButton.</summary>
+    public enum EMouseButton
+    {
+        Left,
+        Right,
+        Middle
+    }
+
     public partial class InputManager
     {
         Dictionary<string, List<IInputMapping>> inputMappings = new Dictionary<string, List<IInputMapping>>();
@@ -105,6 +113,20 @@ namespace UILayout
 
         public int MouseWheelDelta { get; private set; }
         public Vector2 MousePosition { get; private set; }
+
+        /// <summary>How many buttons <see cref="EMouseButton"/> has.</summary>
+        public const int MouseButtonCount = 3;
+
+        // By EMouseButton, as of the last update
+        readonly bool[] mouseButtonsDown = new bool[MouseButtonCount];
+
+        /// <summary>
+        /// Whether a mouse button is down, for example to scroll by dragging with the middle one: only the left one makes touches.
+        /// </summary>
+        public bool IsMouseButtonDown(EMouseButton button)
+        {
+            return mouseButtonsDown[(int)button];
+        }
 
         public void AddMapping(string name, IInputMapping mapping)
         {

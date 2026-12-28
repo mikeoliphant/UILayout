@@ -17,6 +17,36 @@ namespace UILayout
             MousePosition = position;
         }
 
+        // The mouse's buttons, as for the keys below: as the host's events leave them, and released before an update saw them
+        // pressed
+        bool[] mouseButtonsHeld = new bool[MouseButtonCount];
+        bool[] mouseReleasePending = new bool[MouseButtonCount];
+
+        /// <summary>Whether any mouse button is down right now, and not as of the last update (for the host: a drag goes on outside
+        /// the window).</summary>
+        public bool IsAnyMouseButtonHeld => mouseButtonsHeld.Where((held, b) => held && !mouseReleasePending[b]).Any();
+
+        /// <summary>A mouse button went down or up (the host calls this from its mouse events, and gives the layout the left
+        /// one's touches itself).</summary>
+        public void SetMouseButton(EMouseButton button, bool isDown)
+        {
+            int b = (int)button;
+
+            if ((b < 0) || (b >= MouseButtonCount))
+                return;
+
+            // Down since the last update, and up again already: it stays down for the next update
+            if (!isDown && mouseButtonsHeld[b] && !mouseButtonsDown[b])
+            {
+                mouseReleasePending[b] = true;
+
+                return;
+            }
+
+            mouseButtonsHeld[b] = isDown;
+            mouseReleasePending[b] = false;
+        }
+
         // Keys by virtual-key code (InputKey's values)
         const int KeyCount = 256;
 
@@ -113,6 +143,18 @@ namespace UILayout
                 {
                     keysDown[k] = false;
                     releasePending[k] = false;
+                }
+            }
+
+            Array.Copy(mouseButtonsHeld, mouseButtonsDown, mouseButtonsDown.Length);
+
+            // As for the keys: seen down now, up from the next
+            for (int b = 0; b < mouseReleasePending.Length; b++)
+            {
+                if (mouseReleasePending[b])
+                {
+                    mouseButtonsHeld[b] = false;
+                    mouseReleasePending[b] = false;
                 }
             }
 

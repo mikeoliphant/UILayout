@@ -318,7 +318,7 @@ namespace UILayout
 
                 case WindowInputEventType.MouseDown:
                 case WindowInputEventType.MouseUp:
-                    host.MouseButton((int)e.Button, e.Type == WindowInputEventType.MouseDown, e.X, e.Y);
+                    host.MouseButton((EMouseButton)e.Button, e.Type == WindowInputEventType.MouseDown, e.X, e.Y);
 
                     return true;
 
