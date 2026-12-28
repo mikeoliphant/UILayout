@@ -42,7 +42,7 @@ namespace UILayout
         float? share;
         float? defaultShare;
         float dividerSize = 9;
-        bool showGrip;
+        bool showGrip = true;
         float minFirstSize = 70;
         float minSecondSize = 70;
 
@@ -145,7 +145,7 @@ namespace UILayout
             }
         }
 
-        /// <summary>Whether the divider has a grip in its middle, to show that it can be dragged (off by default).</summary>
+        /// <summary>Whether the divider has a grip in its middle, to show that it can be dragged (on by default).</summary>
         public bool ShowGrip
         {
             get { return showGrip; }
@@ -309,7 +309,7 @@ namespace UILayout
         {
             const float LineSize = 1;
             const float ActiveLineSize = 3;
-            const float GripSize = 4;
+            const float GripSize = 5;
             const float GripLength = 40;
 
             readonly SplitPanel panel;
@@ -350,7 +350,7 @@ namespace UILayout
                 Layout.Current.GraphicsContext.DrawRectangle(line, isActive ? theme.Accent : theme.Border);
 
                 if (panel.showGrip)
-                    DrawGrip(isActive ? theme.Accent : theme.MutedText);
+                    DrawGrip(isActive ? theme.Accent : UIColor.Lerp(theme.Border, theme.MutedText, 0.5f));
             }
 
             void DrawGrip(UIColor color)
