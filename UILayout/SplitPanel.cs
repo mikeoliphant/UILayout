@@ -43,6 +43,7 @@ namespace UILayout
         float? defaultShare;
         float dividerSize = 9;
         bool showGrip = true;
+        bool showLine = true;
         float minFirstSize = 70;
         float minSecondSize = 70;
 
@@ -142,6 +143,22 @@ namespace UILayout
                 dividerSize = Math.Max(value, 0);
 
                 UpdateContentLayout();
+            }
+        }
+
+        /// <summary>
+        /// Whether the divider has a line along its whole length (true by default). Without it there's only the grip, which is enough
+        /// between two elements with outlines of their own, such as a <see cref="Section"/>. It can be dragged all the same.
+        /// </summary>
+        public bool ShowLine
+        {
+            get { return showLine; }
+
+            set
+            {
+                showLine = value;
+
+                divider.InvalidateVisual();
             }
         }
 
@@ -347,7 +364,8 @@ namespace UILayout
                     line.Width = size;
                 }
 
-                Layout.Current.GraphicsContext.DrawRectangle(line, isActive ? theme.Accent : theme.Border);
+                if (panel.showLine)
+                    Layout.Current.GraphicsContext.DrawRectangle(line, isActive ? theme.Accent : theme.Border);
 
                 if (panel.showGrip)
                     DrawGrip(isActive ? theme.Accent : UIColor.Lerp(theme.Border, theme.MutedText, 0.5f));
