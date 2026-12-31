@@ -8,9 +8,12 @@
     fullscreen, detaching and DPI. Managed only: it calls the operating system's own libraries (user32 on Windows, libX11 on
     Linux, AppKit on macOS), so nothing is built per platform.
 
-    On Android the window is a view the app makes, so there's less to it (Android/, AndroidWindow). That needs .NET's Android
-    workload, so its target is only built when asked for, with UILayoutAndroid, as UILayout.OpenGL's. The desktop's code is in
-    that target too, so what's written for one compiles for the other.
+    On Android the window is a view the activity shows, so there's less to it (Android/, AndroidWindow). What both have, and all that
+    UILayout's backends need, is WindowSurface. The backends have no Android build of their own: they run on this one's.
+
+    That target needs .NET's Android workload, so it's only built when asked for, with -p:UILayoutAndroid=true (or the environment
+    variable UILayoutAndroid). A release's package has to have both: an Android app would otherwise get the desktop's. The desktop's
+    code is in the Android target too, as the backends are built against it.
 
     Independent of the rest of UILayout: it references nothing of UILayout's (no layout, OpenGL backend or Skia types), so
     it can become a repository of its own. What ties a window to a layout lives on UILayout's side.

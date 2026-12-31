@@ -184,6 +184,15 @@ namespace UILayout
             return false;
         }
 
+        /// <summary>
+        /// Whether the layout takes the key, or leaves it to the system. A remote's select key and Android's Back are only taken if
+        /// they're mapped (<see cref="IsKeyMapped"/>): Back leaves the app, and an app can have a use of its own for the other.
+        /// </summary>
+        public bool TakesKey(InputKey key)
+        {
+            return ((key != InputKey.Select) && (key != InputKey.BrowserBack)) || IsKeyMapped(key);
+        }
+
         public void SwapMappings(string name1, string name2)
         {
             List<IInputMapping> tmp = inputMappings[name1];

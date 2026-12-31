@@ -17,7 +17,7 @@ namespace UILayout
         public RectF UnscaledBounds { get; private set; } = RectF.Empty;
 
         /// <summary>
-        /// The window's edges the layout keeps clear of, in window pixels: none, or (set by Android's LayoutView) the system's
+        /// The window's edges the layout keeps clear of, in window pixels: none, or (from Android's window, by LayoutView) the system's
         /// bars and a phone's camera cutout and rounded corners, which Android draws apps under. The layout's bounds are the
         /// window less these; nothing is drawn or touched outside them.
         /// </summary>
@@ -129,9 +129,9 @@ namespace UILayout
 
         public override Task<string> GetKeyboardInputAsync(string title, string defaultText)
         {
-#if ANDROID
-            return Host.ShowTextDialog(title, defaultText);
-#else
+            if (Windowing.TextDialog.IsNeeded)
+                return base.GetKeyboardInputAsync(title, defaultText);
+
             try
             {
                 Process process = new Process();
@@ -148,7 +148,6 @@ namespace UILayout
             catch { }
 
             return null;
-#endif
         }
 
         public override void SetBounds(in RectF bounds)

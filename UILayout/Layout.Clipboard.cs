@@ -2,7 +2,7 @@ using System;
 
 namespace UILayout
 {
-    // The system clipboard's text (UILayout.Windowing's Clipboard). Not on Android yet.
+    // The system clipboard's text (UILayout.Windowing's Clipboard). Not on Android yet: null, and false.
     public partial class Layout
     {
         /// <summary>
@@ -10,11 +10,7 @@ namespace UILayout
         /// </summary>
         public virtual string GetClipboardText()
         {
-#if ANDROID
-            return null;
-#else
             return Windowing.Clipboard.GetText();
-#endif
         }
 
         /// <summary>
@@ -23,11 +19,7 @@ namespace UILayout
         /// </summary>
         public virtual bool SetClipboardText(string text)
         {
-#if ANDROID
-            return false;
-#else
             return Windowing.Clipboard.SetText(text);
-#endif
         }
     }
 }

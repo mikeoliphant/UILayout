@@ -524,8 +524,7 @@ namespace UILayout
                 return true;
             }
 
-#if ANDROID
-            // Text from the system's input dialog: set on its thread, taken on the layout's (HandleInput)
+            // Text from the system's input dialog, where there is one (Windowing.TextDialog): set on its thread, taken on the layout's (HandleInput)
             string keyboardText;
 
             // No keys reach the layout: the system's dialog takes the text (null if cancelled)
@@ -537,16 +536,13 @@ namespace UILayout
                         System.Threading.Volatile.Write(ref keyboardText, task.Result);
                 });
             }
-#endif
 
             public override void HandleInput(InputManager inputManager)
             {
-#if ANDROID
                 string newText = System.Threading.Interlocked.Exchange(ref keyboardText, null);
 
                 if (newText != null)
                     SetText((newText.Length > maxSize) ? newText.Substring(0, maxSize) : newText);
-#endif
 
                 if (!HasFocus)
                 {
@@ -635,11 +631,15 @@ namespace UILayout
 
                         blinkSecs = 0;
 
-#if ANDROID
-                        MoveTo(FindPosition(touch.Position.X - ContentBounds.X));
+                        if (Windowing.TextDialog.IsNeeded)
+                        {
+                            MoveTo(FindPosition(touch.Position.X - ContentBounds.X));
 
-                        ShowKeyboardInput();
-#else
+                            ShowKeyboardInput();
+
+                            return true;
+                        }
+
                         if (!extend && IsDoubleClick(touch.Position))
                         {
                             // Not captured: moving before the release leaves the word selected
@@ -659,7 +659,6 @@ namespace UILayout
                         dragScrollSecs = 0;
 
                         CaptureTouch(touch);
-#endif
 
                         return true;
 

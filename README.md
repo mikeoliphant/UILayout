@@ -5,13 +5,14 @@ UILayout is a simple, performant, layout-based, cross-platform user interface li
 # Platforms Supported
 
 UILayout draws with OpenGL (GPU) or SkiaSharp (CPU), on .NET 10. Apps open a window with `LayoutWindow`, or run inside
-another application's window (an audio plugin editor, for example). On Android, they draw in a `LayoutView`.
+another application's window (an audio plugin editor, for example). On Android, they draw in a
+`LayoutView`.
 
 Tested platforms:
 - Windows x64
 - Linux x64 (X11)
 - macOS arm64 (Apple Silicon)
-- Android (OpenGL ES, in UILayout.OpenGL from 0.2.0-preview.3)
+- Android (OpenGL ES or SkiaSharp)
 
 # Architecture
 
@@ -56,6 +57,16 @@ UILayout is on NuGet. Reference one backend:
 
 They bring in **UILayout.Windowing** (native windows on Windows, X11 and macOS). An app with images of its own also references
 **UILayout.ImageSheetProcessor** (see "Images" below).
+
+On Android, UILayout.Windowing's `AndroidWindow` is the view the activity shows, and the backend's `LayoutView` draws the layout in
+it:
+
+```csharp
+AndroidWindow window = new AndroidWindow(this);
+view = new LayoutView(window, layout);      // view.Close() in OnDestroy
+
+SetContentView(window.View);
+```
 
 The **UILayout.MonoGame** package is gone (0.2.0-preview.1 was the last): move to UILayout.OpenGL, where `MonoGameLayout`
 is `GpuLayout` and `MonoGameHost` is `GpuHost`. Its source was last in commit `97a78a0`. An app needs the same backend as

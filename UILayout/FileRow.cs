@@ -1,5 +1,4 @@
 ﻿// Uses the desktop's file dialogs (Layout.FileDialogs.cs): not on Android
-#if !ANDROID
 using System;
 using System.IO;
 
@@ -101,4 +100,3 @@ namespace UILayout
         }
     }
 }
-#endif

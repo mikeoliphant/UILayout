@@ -1,5 +1,4 @@
-﻿// The desktop's file dialogs (UILayout.Windowing's FileDialog). Not on Android, which has no such dialogs.
-#if !ANDROID
+﻿// The desktop's file dialogs (UILayout.Windowing's FileDialog). Android has none: a popup says so, and they return null.
 using System;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -88,13 +87,14 @@ namespace UILayout
             return file;
         }
 
-        // Tells the user if there are no dialogs (on Linux without zenity or kdialog)
+        // Tells the user if there are no dialogs (on Android, and on Linux without zenity or kdialog)
         bool CanShowFileDialog()
         {
             if (Windowing.FileDialog.IsAvailable)
                 return true;
 
-            ShowContinuePopup("Choosing files needs zenity or kdialog.\n\nPlease install one of them.");
+            ShowContinuePopup(OperatingSystem.IsLinux() ? "Choosing files needs zenity or kdialog.\n\nPlease install one of them." :
+                "This system has no dialogs for choosing files.");
 
             return false;
         }
@@ -120,4 +120,3 @@ namespace UILayout
         }
     }
 }
-#endif

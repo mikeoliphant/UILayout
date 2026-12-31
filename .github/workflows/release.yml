@@ -38,7 +38,7 @@ env:
   GH_TOKEN: ${{ github.token }}
   PACKAGES: UILayout.Windowing UILayout.OpenGL UILayout.Skia UILayout.ImageSheetProcessor
   SYMBOL_PACKAGES: UILayout.Windowing UILayout.OpenGL UILayout.Skia
-  # UILayout.Windowing's and UILayout.OpenGL's Android targets too (their projects read this)
+  # UILayout.Windowing's and UILayout.Skia's Android targets too (their projects read this)
   UILayoutAndroid: true
 
 jobs:
@@ -131,7 +131,7 @@ jobs:
         done
 
         # Without its Android build, an Android app would get the desktop one, and no error
-        for p in UILayout.Windowing UILayout.OpenGL; do
+        for p in UILayout.Windowing UILayout.Skia; do
           for lib in lib/net10.0/ lib/net10.0-android; do
             unzip -l "packages/$p.$VERSION.nupkg" | grep -q "$lib.*$p.dll" ||
               { echo "$p's package has no $lib"; exit 1; }

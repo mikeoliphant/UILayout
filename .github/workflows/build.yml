@@ -50,12 +50,12 @@ jobs:
     - name: Build
       run: dotnet build UILayout.sln -c Release
 
-    # UILayout.OpenGL's Android target, which the solution leaves out (it needs the workload)
+    # The Android targets, UILayout.Windowing's and UILayout.Skia's, which the solution leaves out (they need the workload)
     - name: Build for Android
       if: runner.os == 'Linux'
       run: |
         dotnet workload install android
-        dotnet build UILayout.OpenGL/UILayout.OpenGL.csproj -c Release -p:UILayoutAndroid=true
+        dotnet build UILayout.Skia/UILayout.Skia.csproj -c Release -p:UILayoutAndroid=true
 
     # Each on its own, whatever became of the others
     - name: Check the OpenGL window

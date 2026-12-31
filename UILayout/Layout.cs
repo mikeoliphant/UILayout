@@ -1122,14 +1122,18 @@ namespace UILayout
         /// Enter is Ok, Escape is Cancel.</summary>
         public void ShowTextInputPopup(string prompt, string defaultText, Action<string> confirmAction)
         {
-#if ANDROID
-            // Null if it was cancelled
-            Layout.Current.GetKeyboardInput(prompt, defaultText, delegate (string str, object obj)
+            if (Windowing.TextDialog.IsNeeded)
             {
-                if (str != null)
-                    confirmAction(str);
-            }, null);
-#else
+                // Null if it was cancelled
+                Layout.Current.GetKeyboardInput(prompt, defaultText, delegate (string str, object obj)
+                {
+                    if (str != null)
+                        confirmAction(str);
+                }, null);
+
+                return;
+            }
+
             VerticalStack stack = new VerticalStack
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
@@ -1172,7 +1176,6 @@ namespace UILayout
 
             // Typing goes to the text box (focused once the dialog shows: showing a popup takes focus away)
             textBox.Focus();
-#endif
         }
 
         /// <summary>
@@ -1228,6 +1231,9 @@ namespace UILayout
 
         public virtual Task<string> GetKeyboardInputAsync(string title, string defaultText)
         {
+            if (Windowing.TextDialog.IsNeeded)
+                return Windowing.TextDialog.Show(title, defaultText);
+
             throw new NotImplementedException();
         }
     }

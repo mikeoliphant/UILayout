@@ -7,16 +7,15 @@ using Android.Widget;
 
 namespace UILayout.Windowing;
 
-/// <summary>Text input on Android: a dialog of the system's, with its keyboard.</summary>
-public static class AndroidTextDialog
+public static partial class TextDialog
 {
     /// <summary>Asks for a line of text. The result is null if it was cancelled. Call on the UI thread.</summary>
-    /// <param name="context">The activity the dialog shows over.</param>
     /// <param name="title">The dialog's title.</param>
     /// <param name="defaultText">The text to start with, or null.</param>
-    public static Task<string?> Show(Context context, string? title, string? defaultText)
+    public static Task<string?> Show(string? title, string? defaultText)
     {
-        ArgumentNullException.ThrowIfNull(context);
+        // The activity it shows over
+        Context context = AndroidWindow.Current?.View.Context ?? throw new InvalidOperationException("There's no AndroidWindow");
 
         TaskCompletionSource<string?> result = new TaskCompletionSource<string?>();
 

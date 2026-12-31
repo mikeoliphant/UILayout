@@ -42,6 +42,8 @@ public unsafe class EglContext : GLContext
     // The view's, while it has one
     nint window, windowSurface;
 
+    int swapInterval = 1;
+
     /// <exception cref="InvalidOperationException">The device has no OpenGL ES 2 or 3.</exception>
     public EglContext()
     {
@@ -86,6 +88,9 @@ public unsafe class EglContext : GLContext
     /// <summary>Whether the system took the context, with everything made with it. A new one is needed: rare, but a driver's
     /// reset does it, and on some devices sleep.</summary>
     public bool IsLost { get; private set; }
+
+    /// <summary>Whether it was disposed: it can't take a surface any more.</summary>
+    public bool IsDisposed => context == 0;
 
     /// <summary>Whether there is a view's surface to draw into.</summary>
     public bool HasSurface => windowSurface != 0;
@@ -165,6 +170,9 @@ public unsafe class EglContext : GLContext
         GC.KeepAlive(surface);
 
         MakeCurrent();
+
+        // It's the surface's
+        eglSwapInterval(display, swapInterval);
     }
 
     /// <summary>The view's surface is going away: nothing uses it once this returns. Leaves the context current.</summary>
@@ -222,7 +230,12 @@ public unsafe class EglContext : GLContext
         if (eglGetError() == EGL_CONTEXT_LOST) IsLost = true;
     }
 
-    public override bool SetSwapInterval(int interval) => eglSwapInterval(display, interval) != EGL_FALSE;
+    public override bool SetSwapInterval(int interval)
+    {
+        swapInterval = interval;
+
+        return eglSwapInterval(display, interval) != EGL_FALSE;
+    }
 
     public override nint GetProcAddress(string name)
     {

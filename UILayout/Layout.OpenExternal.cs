@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Diagnostics;
 
 namespace UILayout
 {
@@ -14,17 +13,7 @@ namespace UILayout
         {
             try
             {
-#if ANDROID
-                Android.Content.Intent intent = new Android.Content.Intent(Android.Content.Intent.ActionView, Android.Net.Uri.Parse(target));
-
-                // Needed when it isn't started from an activity
-                intent.AddFlags(Android.Content.ActivityFlags.NewTask);
-
-                Android.App.Application.Context.StartActivity(intent);
-#else
-                // xdg-open on Linux
-                Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
-#endif
+                Windowing.ExternalPrograms.Open(target);
             }
             catch (Exception ex)
             {
