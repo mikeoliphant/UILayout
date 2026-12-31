@@ -4,12 +4,13 @@ using Android.Content;
 using Android.Graphics;
 using Android.Runtime;
 using Android.Views;
+using UILayout.Windowing;
 
 namespace UILayout
 {
     /// <summary>
     /// An Android view showing a GpuLayout: LayoutWindow's counterpart on Android, usually an activity's whole
-    /// content (Activity.SetContentView).
+    /// content (Activity.SetContentView). Input, frames and fullscreen come from UILayout.Windowing's AndroidWindow.
     ///
     /// - Everything runs on Android's UI thread, as everything runs on the window's thread on the desktop: input, updates,
     ///   drawing, and the app's code they call. So the app must not block there (on a network connection, for example).
@@ -22,16 +23,16 @@ namespace UILayout
     ///
     /// One per process: a UILayout layout is the process's (Layout.Current).
     /// </summary>
-    public class LayoutView : SurfaceView, ISurfaceHolderCallback2, Choreographer.IFrameCallback
+    public class LayoutView : SurfaceView, ISurfaceHolderCallback2
     {
         // Frames drawn after a new size, changed or not. The first can still get a buffer of the old size (the driver may have
         // taken it before), which would stay on the screen with GpuHost.RedrawOnlyWhenDirty.
         const int FramesAfterResize = 3;
 
         readonly EglContext context;
+        readonly AndroidWindow window;
         GpuHost host;
-        bool running, fullscreen, contextLostReported;
-        long lastFrameNanos;
+        bool contextLostReported;
         int framesToRedraw;
         WindowInsets lastInsets;
 
@@ -73,8 +74,7 @@ namespace UILayout
                 throw;
             }
 
-            Focusable = true;
-            FocusableInTouchMode = true;
+            window = new AndroidWindow(this) { Input = HandleInput, Frame = HandleFrame };
 
             Holder.AddCallback(this);
         }
@@ -95,67 +95,20 @@ namespace UILayout
         /// Hides the system's bars, or shows them again. While they're hidden, a swipe from the screen's edge shows them for a
         /// moment.
         /// </summary>
-        public void SetFullscreen(bool fullscreen)
-        {
-            this.fullscreen = fullscreen;
-
-            ApplyFullscreen();
-        }
-
-        void ApplyFullscreen()
-        {
-            if (OperatingSystem.IsAndroidVersionAtLeast(30))
-            {
-                // Null until the view is in a window (OnAttachedToWindow)
-                IWindowInsetsController controller = WindowInsetsController;
-
-                if (controller == null) return;
-
-                if (fullscreen)
-                {
-                    controller.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
-                    controller.Hide(WindowInsets.Type.SystemBars());
-                }
-                else
-                {
-                    controller.Show(WindowInsets.Type.SystemBars());
-                }
-            }
-            else
-            {
-#pragma warning disable CA1422 // What there is before Android 11
-                SystemUiFlags flags = SystemUiFlags.Visible;
-
-                if (fullscreen)
-                {
-                    flags = SystemUiFlags.ImmersiveSticky | SystemUiFlags.Fullscreen | SystemUiFlags.HideNavigation |
-                        SystemUiFlags.LayoutStable | SystemUiFlags.LayoutFullscreen | SystemUiFlags.LayoutHideNavigation;
-                }
-
-                SystemUiFlags = flags;
-#pragma warning restore CA1422
-            }
-        }
+        public void SetFullscreen(bool fullscreen) => window.SetFullscreen(fullscreen);
 
         protected override void OnAttachedToWindow()
         {
             base.OnAttachedToWindow();
 
-            if (fullscreen) ApplyFullscreen();
-
-            RequestFocus();
-            RequestApplyInsets();
+            window.OnAttachedToWindow();
         }
 
         public override void OnWindowFocusChanged(bool hasWindowFocus)
         {
             base.OnWindowFocusChanged(hasWindowFocus);
 
-            // A dialog over the app brings the bars back
-            if (hasWindowFocus && fullscreen) ApplyFullscreen();
-
-            // Releases go elsewhere now
-            if (!hasWindowFocus) host?.ReleaseAllKeys();
+            window.OnWindowFocusChanged(hasWindowFocus);
         }
 
         // ---- the surface ----------------------------------------------------------------
@@ -179,7 +132,7 @@ namespace UILayout
 
             UpdateScreen();
 
-            StartFrames();
+            window.StartFrames();
         }
 
         // Shown when this returns: with a frame rather than black
@@ -195,7 +148,7 @@ namespace UILayout
         // Nothing may draw into it once this returns
         public void SurfaceDestroyed(ISurfaceHolder holder)
         {
-            StopFrames();
+            window.StopFrames();
 
             if (host == null) return;
 
@@ -206,34 +159,8 @@ namespace UILayout
 
         // ---- frames ---------------------------------------------------------------------
 
-        void StartFrames()
+        void HandleFrame(float secondsElapsed)
         {
-            if (running) return;
-
-            running = true;
-            lastFrameNanos = 0;
-
-            Choreographer.Instance.PostFrameCallback(this);
-        }
-
-        void StopFrames()
-        {
-            running = false;
-
-            Choreographer.Instance.RemoveFrameCallback(this);
-        }
-
-        public void DoFrame(long frameTimeNanos)
-        {
-            if (!running) return;
-
-            float secondsElapsed = (lastFrameNanos == 0) ? 0 : (float)((frameTimeNanos - lastFrameNanos) / 1e9);
-
-            lastFrameNanos = frameTimeNanos;
-
-            // Before the tick: it can end this (the app closes the view)
-            Choreographer.Instance.PostFrameCallback(this);
-
             if (framesToRedraw > 0)
             {
                 framesToRedraw--;
@@ -252,7 +179,7 @@ namespace UILayout
 
             contextLostReported = true;
 
-            StopFrames();
+            window.StopFrames();
 
             if (ContextLost != null)
                 ContextLost();
@@ -277,7 +204,8 @@ namespace UILayout
             if (lastInsets == null) return;
 
             LayoutPadding current = Layout.SafeInsets;
-            LayoutPadding safe = SafeInsetsFrom(lastInsets, Width, Height);
+            var edges = window.GetSafeInsets(lastInsets);
+            LayoutPadding safe = new LayoutPadding(edges.Left, edges.Top, edges.Right, edges.Bottom);
 
             if ((safe.Left == current.Left) && (safe.Top == current.Top) && (safe.Right == current.Right) && (safe.Bottom == current.Bottom))
                 return;
@@ -296,134 +224,57 @@ namespace UILayout
             return base.OnApplyWindowInsets(insets);
         }
 
-        // The cutout and any system bars showing, and the rounded corners: cleared along the screen's long side (top
-        // and bottom in portrait), each by its corner's radius, so the short side keeps its whole width (a layout
-        // inset by a radius along one edge lies inside the corner's arc)
-        static LayoutPadding SafeInsetsFrom(WindowInsets insets, int width, int height)
-        {
-            if (!OperatingSystem.IsAndroidVersionAtLeast(31))
-                return new LayoutPadding(0);
-
-            Insets cutout = insets.GetInsets(WindowInsets.Type.DisplayCutout() | WindowInsets.Type.SystemBars());
-
-            float left = cutout.Left;
-            float top = cutout.Top;
-            float right = cutout.Right;
-            float bottom = cutout.Bottom;
-
-            float topLeft = CornerRadius(insets, RoundedCornerPosition.TopLeft);
-            float topRight = CornerRadius(insets, RoundedCornerPosition.TopRight);
-            float bottomLeft = CornerRadius(insets, RoundedCornerPosition.BottomLeft);
-            float bottomRight = CornerRadius(insets, RoundedCornerPosition.BottomRight);
-
-            if (height >= width)
-            {
-                top = Math.Max(top, Math.Max(topLeft, topRight));
-                bottom = Math.Max(bottom, Math.Max(bottomLeft, bottomRight));
-            }
-            else
-            {
-                left = Math.Max(left, Math.Max(topLeft, bottomLeft));
-                right = Math.Max(right, Math.Max(topRight, bottomRight));
-            }
-
-            return new LayoutPadding(left, top, right, bottom);
-        }
-
-        static float CornerRadius(WindowInsets insets, RoundedCornerPosition position)
-        {
-            if (!OperatingSystem.IsAndroidVersionAtLeast(31))
-                return 0;
-
-            return insets.GetRoundedCorner((int)position)?.Radius ?? 0;
-        }
-
         // ---- input ----------------------------------------------------------------------
 
-        public override bool OnTouchEvent(MotionEvent e)
+        public override bool OnTouchEvent(MotionEvent e) => window.OnTouchEvent(e);
+
+        public override bool OnKeyDown([GeneratedEnum] Keycode keyCode, KeyEvent e) => window.OnKeyDown(keyCode, e) || base.OnKeyDown(keyCode, e);
+
+        public override bool OnKeyUp([GeneratedEnum] Keycode keyCode, KeyEvent e) => window.OnKeyUp(keyCode, e) || base.OnKeyUp(keyCode, e);
+
+        bool HandleInput(in WindowInputEvent e)
         {
             if (host == null) return false;
 
-            switch (e.ActionMasked)
+            switch (e.Type)
             {
-                case MotionEventActions.Down:
-                case MotionEventActions.PointerDown:
-                    PassTouch(e, e.ActionIndex, ETouchState.Pressed);
-                    break;
+                case WindowInputEventType.TouchDown:
+                    host.TouchInput(e.TouchId, ETouchState.Pressed, e.X, e.Y);
+                    return true;
 
-                case MotionEventActions.Move:
-                    for (int i = 0; i < e.PointerCount; i++)
-                        PassTouch(e, i, ETouchState.Moved);
+                case WindowInputEventType.TouchMove:
+                    host.TouchInput(e.TouchId, ETouchState.Moved, e.X, e.Y);
+                    return true;
 
-                    break;
+                case WindowInputEventType.TouchUp:
+                    host.TouchInput(e.TouchId, ETouchState.Released, e.X, e.Y);
+                    return true;
 
-                case MotionEventActions.Up:
-                case MotionEventActions.PointerUp:
-                    PassTouch(e, e.ActionIndex, ETouchState.Released);
-                    break;
+                case WindowInputEventType.TouchCancel:
+                    host.TouchInput(e.TouchId, ETouchState.Invalid, e.X, e.Y);
+                    return true;
 
-                // The system took it over (its own gesture)
-                case MotionEventActions.Cancel:
-                    for (int i = 0; i < e.PointerCount; i++)
-                        PassTouch(e, i, ETouchState.Invalid);
+                case WindowInputEventType.KeyDown:
+                case WindowInputEventType.KeyUp:
+                {
+                    // Virtual-key codes are InputKey's values
+                    InputKey key = (InputKey)e.Key;
 
-                    break;
+                    // Back leaves the app, and an activity can have its own use for a remote's select key, unless the layout uses them
+                    if (((key == InputKey.Select) || (key == InputKey.BrowserBack)) && !Layout.InputManager.IsKeyMapped(key)) return false;
+
+                    host.Key(key, e.Type == WindowInputEventType.KeyDown);
+
+                    return true;
+                }
+
+                case WindowInputEventType.FocusLost:
+                    // Releases go elsewhere now
+                    host.ReleaseAllKeys();
+                    return true;
             }
 
-            return true;
-        }
-
-        // Android counts pointers from 0, which is the mouse's touch
-        void PassTouch(MotionEvent e, int index, ETouchState state) =>
-            host.TouchInput(e.GetPointerId(index) + 1, state, e.GetX(index), e.GetY(index));
-
-        // A keyboard's keys, or a pedal's that acts as one. The rest (Back, the volume) stays the system's.
-        public override bool OnKeyDown([GeneratedEnum] Keycode keyCode, KeyEvent e) => PassKey(keyCode, true) || base.OnKeyDown(keyCode, e);
-
-        public override bool OnKeyUp([GeneratedEnum] Keycode keyCode, KeyEvent e) => PassKey(keyCode, false) || base.OnKeyUp(keyCode, e);
-
-        bool PassKey(Keycode keyCode, bool down)
-        {
-            InputKey key = ToInputKey(keyCode);
-
-            if ((host == null) || (key == InputKey.None)) return false;
-
-            host.Key(key, down);
-
-            return true;
-        }
-
-        static InputKey ToInputKey(Keycode keyCode)
-        {
-            if ((keyCode >= Keycode.Num0) && (keyCode <= Keycode.Num9)) return InputKey.D0 + (keyCode - Keycode.Num0);
-            if ((keyCode >= Keycode.A) && (keyCode <= Keycode.Z)) return InputKey.A + (keyCode - Keycode.A);
-            if ((keyCode >= Keycode.F1) && (keyCode <= Keycode.F12)) return InputKey.F1 + (keyCode - Keycode.F1);
-
-            switch (keyCode)
-            {
-                case Keycode.DpadLeft: return InputKey.Left;
-                case Keycode.DpadUp: return InputKey.Up;
-                case Keycode.DpadRight: return InputKey.Right;
-                case Keycode.DpadDown: return InputKey.Down;
-                case Keycode.PageUp: return InputKey.PageUp;
-                case Keycode.PageDown: return InputKey.PageDown;
-                case Keycode.MoveHome: return InputKey.Home;
-                case Keycode.MoveEnd: return InputKey.End;
-                case Keycode.Enter: return InputKey.Enter;
-                case Keycode.Escape: return InputKey.Escape;
-                case Keycode.Space: return InputKey.Space;
-                case Keycode.Tab: return InputKey.Tab;
-                case Keycode.Del: return InputKey.Back;
-                case Keycode.ForwardDel: return InputKey.Delete;
-                case Keycode.ShiftLeft: return InputKey.LeftShift;
-                case Keycode.ShiftRight: return InputKey.RightShift;
-                case Keycode.CtrlLeft: return InputKey.LeftControl;
-                case Keycode.CtrlRight: return InputKey.RightControl;
-                case Keycode.AltLeft: return InputKey.LeftAlt;
-                case Keycode.AltRight: return InputKey.RightAlt;
-            }
-
-            return InputKey.None;
+            return false;
         }
 
         // ---- lifetime -------------------------------------------------------------------
@@ -433,7 +284,7 @@ namespace UILayout
         {
             if (host == null) return;
 
-            StopFrames();
+            window.StopFrames();
 
             Holder.RemoveCallback(this);
 

@@ -25,6 +25,14 @@ public enum WindowInputEventType : int
     FocusGained = 9,
     /// <summary>The window lost keyboard focus.</summary>
     FocusLost = 10,
+    /// <summary>A finger touched the screen (TouchId, X, Y). Android only, as all touches.</summary>
+    TouchDown = 11,
+    /// <summary>A finger moved (TouchId, X, Y).</summary>
+    TouchMove = 12,
+    /// <summary>A finger left the screen (TouchId, X, Y).</summary>
+    TouchUp = 13,
+    /// <summary>The system took a touch over, for a gesture of its own (TouchId, X, Y): it isn't a tap.</summary>
+    TouchCancel = 14,
 }
 
 public enum MouseButton : int
@@ -67,6 +75,8 @@ public struct WindowInputEvent
     public int Key;
     /// <summary>Text: a Unicode code point (UTF-32).</summary>
     public int Character;
+    /// <summary>Touches: which finger, the same from down to up, counted from 1.</summary>
+    public int TouchId;
 }
 
 /// <summary>Handles an input event; returns whether it was used.</summary>

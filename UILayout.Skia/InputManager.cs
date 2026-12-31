@@ -96,6 +96,8 @@ namespace UILayout
         {
             Array.Clear(keysDown);
             Array.Clear(releasePending);
+
+            CancelClicks();
         }
 
         /// <summary>The mouse wheel turned (the host calls this from its wheel events): 120 per notch, positive away from

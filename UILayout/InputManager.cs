@@ -270,6 +270,15 @@ namespace UILayout
             return false;
         }
 
+        /// <summary>
+        /// What is pressed now won't click when it's released. The hosts call it when they release all keys: losing the keyboard
+        /// focus isn't a click.
+        /// </summary>
+        public void CancelClicks()
+        {
+            clickRequests.Clear();
+        }
+
         public void UpdateUserInterface(Layout userInterface)
         {
             foreach (Touch touch in GetTouches())

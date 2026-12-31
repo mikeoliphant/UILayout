@@ -28,6 +28,8 @@
 	<!-- Each platform's own: a window, or a view -->
 	<ItemGroup Condition="!$(TargetFramework.EndsWith('-android'))">
 		<Compile Remove="Android\**" />
+		<!-- Not built here, but still listed in Visual Studio -->
+		<None Include="Android\**" />
 	</ItemGroup>
 	<ItemGroup Condition="$(TargetFramework.EndsWith('-android'))">
 		<Compile Remove="LayoutWindow.cs" />

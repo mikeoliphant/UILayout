@@ -38,7 +38,7 @@ env:
   GH_TOKEN: ${{ github.token }}
   PACKAGES: UILayout.Windowing UILayout.OpenGL UILayout.Skia UILayout.ImageSheetProcessor
   SYMBOL_PACKAGES: UILayout.Windowing UILayout.OpenGL UILayout.Skia
-  # UILayout.OpenGL's Android target too (its project reads this)
+  # UILayout.Windowing's and UILayout.OpenGL's Android targets too (their projects read this)
   UILayoutAndroid: true
 
 jobs:
@@ -131,9 +131,11 @@ jobs:
         done
 
         # Without its Android build, an Android app would get the desktop one, and no error
-        for lib in lib/net10.0/ lib/net10.0-android; do
-          unzip -l "packages/UILayout.OpenGL.$VERSION.nupkg" | grep -q "$lib.*UILayout.OpenGL.dll" ||
-            { echo "UILayout.OpenGL's package has no $lib"; exit 1; }
+        for p in UILayout.Windowing UILayout.OpenGL; do
+          for lib in lib/net10.0/ lib/net10.0-android; do
+            unzip -l "packages/$p.$VERSION.nupkg" | grep -q "$lib.*$p.dll" ||
+              { echo "$p's package has no $lib"; exit 1; }
+          done
         done
 
         echo "FILES=${files[*]}" >> "$GITHUB_ENV"

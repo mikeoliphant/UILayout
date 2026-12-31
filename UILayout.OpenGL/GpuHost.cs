@@ -344,6 +344,8 @@ namespace UILayout
         {
             Array.Clear(keysDown);
             Array.Clear(keysReleasePending);
+
+            Layout?.InputManager.CancelClicks();
         }
 
         /// <summary>Release all keys and mouse buttons, and end all touches, for example when the owner loses track of the input altogether.</summary>

@@ -1,15 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Native windows for apps and hosts written in C#: top-level and child windows with their native handles, a message
-    loop with timers, input events, cursor, fullscreen, detaching and DPI. Managed only: it calls the operating
-    system's own libraries (user32 on Windows, libX11 on Linux, AppKit on macOS), so nothing is built per platform.
+    The window an app lives in, and what comes through it: input, focus, clipboard, drags, dialogs, and the context it is drawn
+    with. Not audio or gamepads, which don't come through a window.
+
+    On the desktop: top-level and child windows with their native handles, a message loop with timers, input events, cursor,
+    fullscreen, detaching and DPI. Managed only: it calls the operating system's own libraries (user32 on Windows, libX11 on
+    Linux, AppKit on macOS), so nothing is built per platform.
+
+    On Android the window is a view the app makes, so there's less to it (Android/, AndroidWindow). That needs .NET's Android
+    workload, so its target is only built when asked for, with UILayoutAndroid, as UILayout.OpenGL's. The desktop's code is in
+    that target too, so what's written for one compiles for the other.
 
     Independent of the rest of UILayout: it references nothing of UILayout's (no layout, OpenGL backend or Skia types), so
     it can become a repository of its own. What ties a window to a layout lives on UILayout's side.
   -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <TargetFrameworks Condition="'$(UILayoutAndroid)' == 'true'">net10.0;net10.0-android</TargetFrameworks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -17,7 +25,17 @@
     <Description>Native windows for .NET apps on Windows, Linux (X11) and macOS: top-level and child windows, a message loop, input and DPI. Used by UILayout's backends.</Description>
   </PropertyGroup>
 
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-android'))">
+    <SupportedOSPlatformVersion>23.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
   <Import Project="..\Package.props" />
   <Import Project="..\Trimming.props" />
+
+  <ItemGroup Condition="!$(TargetFramework.EndsWith('-android'))">
+    <Compile Remove="Android\**" />
+    <!-- Not built here, but still listed in Visual Studio -->
+    <None Include="Android\**" />
+  </ItemGroup>
 
 </Project>
