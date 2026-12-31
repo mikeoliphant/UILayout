@@ -18,5 +18,6 @@
   </PropertyGroup>
 
   <Import Project="..\Package.props" />
+  <Import Project="..\Trimming.props" />
 
 </Project>

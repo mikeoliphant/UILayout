@@ -109,6 +109,13 @@ jobs:
     - name: Build
       run: dotnet build UILayout.sln -c Release -p:ContinuousIntegrationBuild=true
 
+    # Warnings about what may not work in a trimmed app, in the packages UILayout uses too (its own code: Trimming.props)
+    - name: Check trimming
+      run: |
+        for app in OpenGLTest SkiaTest; do
+          dotnet publish "$app" -c Release -o "trimmed/$app" -p:ILLinkTreatWarningsAsErrors=true
+        done
+
     - name: Pack
       run: |
         for p in $PACKAGES; do

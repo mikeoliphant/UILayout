@@ -21,6 +21,7 @@
 		<SupportedOSPlatformVersion>23.0</SupportedOSPlatformVersion>
 	</PropertyGroup>
 	<Import Project="..\Package.props" />
+	<Import Project="..\Trimming.props" />
 	<ItemGroup>
 		<PackageReference Include="StbImageSharp" Version="2.30.15" />
 	</ItemGroup>

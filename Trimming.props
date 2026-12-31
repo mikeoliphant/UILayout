@@ -1,0 +1,19 @@
+<Project>
+
+	<!--
+		For the libraries that apps ship with (UILayout.Windowing, UILayout.OpenGL and UILayout.Skia): they have to work in a
+		trimmed app (PublishTrimmed). This has the compiler look for code that may not, such as reflection and .NET's COM support,
+		and Trimming.globalconfig makes what it finds an error. Do it another way rather than silence it.
+
+		Not for UILayout.ImageSheetProcessor, which only runs in an app's build. What the packages UILayout uses do isn't looked at
+		here: release.yml publishes the test apps trimmed for that.
+	-->
+	<PropertyGroup>
+		<IsTrimmable>true</IsTrimmable>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)Trimming.globalconfig" />
+	</ItemGroup>
+
+</Project>

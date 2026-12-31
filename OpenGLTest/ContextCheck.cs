@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
@@ -28,6 +29,7 @@ namespace UILayout
 
         class PluginContext : AssemblyLoadContext
         {
+            [UnconditionalSuppressMessage("Trimming", "IL2026")] // as for OpenStrip
             protected override Assembly Load(AssemblyName name)
             {
                 string path = Path.Combine(AppContext.BaseDirectory, name.Name + ".dll");
@@ -110,6 +112,9 @@ namespace UILayout
 
         QuadRenderer OpenContent() => new QuadRenderer(content.WindowType, content.Handle, ContentTint);
 
+        // A second copy of the library, as another plugin has: not something a trimmed app can do, and this check isn't run in one
+        [UnconditionalSuppressMessage("Trimming", "IL2026")]
+        [UnconditionalSuppressMessage("Trimming", "IL2075")]
         void OpenStrip()
         {
             Assembly copy = new PluginContext().LoadFromAssemblyPath(typeof(QuadRenderer).Assembly.Location);
