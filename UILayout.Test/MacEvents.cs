@@ -234,6 +234,12 @@ namespace UILayout.Test
         /// <summary>The window's close button.</summary>
         public static void PerformClose(IntPtr view) => Send(Window(view), Sel("performClose:"), IntPtr.Zero);
 
+        /// <summary>Presses the default button of an open file dialog, from any thread.</summary>
+        public static void AcceptModal()
+        {
+            Send(Send(App, Sel("modalWindow")), Sel("performSelectorOnMainThread:withObject:waitUntilDone:"), Sel("ok:"), IntPtr.Zero, 0);
+        }
+
         /// <summary>Ends an open dialog, from any thread.</summary>
         public static void AbortModal()
         {

@@ -24,9 +24,8 @@
 	<ItemGroup>
 		<PackageReference Include="StbImageSharp" Version="2.30.15" />
 	</ItemGroup>
-	<!-- Each platform's own: a window and file dialogs, or a view -->
+	<!-- Each platform's own: a window, or a view -->
 	<ItemGroup Condition="!$(TargetFramework.EndsWith('-android'))">
-		<PackageReference Include="NativeFileDialogNET" Version="2.0.2" />
 		<Compile Remove="Android\**" />
 	</ItemGroup>
 	<ItemGroup Condition="$(TargetFramework.EndsWith('-android'))">

@@ -11,7 +11,6 @@
 	</PropertyGroup>
 	<Import Project="..\Package.props" />
 	<ItemGroup>
-		<PackageReference Include="NativeFileDialogNET" Version="2.0.2" />
 		<PackageReference Include="SkiaSharp" Version="4.157.0" />
 		<!-- Skia's Linux library with system fonts (fontconfig): the theme's fonts are found by name -->
 		<PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.157.0" />

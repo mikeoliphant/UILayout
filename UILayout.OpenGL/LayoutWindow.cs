@@ -59,10 +59,6 @@ namespace UILayout
                 host.SetLayout(layout);
 
                 lastTotalScale = layout.TotalScale;
-
-                // An app's own process: the native file dialogs (GTK on Linux), as the Skia window has. The
-                // host turns them off on Linux for plugin editors, which run in the DAW's process.
-                layout.UseExternalFileDialogs = false;
             }
             catch
             {

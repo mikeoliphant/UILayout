@@ -114,9 +114,6 @@ namespace UILayout
 
             Layout = layout;
 
-#if !ANDROID
-            layout.UseExternalFileDialogs = OperatingSystem.IsLinux(); // no GTK dialogs inside the DAW's process
-#endif
             layout.SetHost(this);
             layout.SetBounds(new RectF(0, 0, ScreenWidth, ScreenHeight));
             layout.UpdateLayout();
