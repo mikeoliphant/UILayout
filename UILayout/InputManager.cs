@@ -279,6 +279,107 @@ namespace UILayout
             clickRequests.Clear();
         }
 
+        // A touch screen's events since the last update, and the fingers that were down then
+        readonly List<Touch> touchEvents = new List<Touch>();
+        readonly List<Touch> touchesDown = new List<Touch>();
+
+        /// <summary>
+        /// A finger on a touch screen went down, moved or came up (Invalid: the system took the touch away). The host calls this from
+        /// its events, and the layout gets them in its next update. The mouse's touches don't come through here.
+        /// </summary>
+        /// <param name="id">Which finger, the same from down to up. Not 0, the mouse's.</param>
+        /// <param name="state">Pressed, Moved, Released or Invalid. Held is worked out here.</param>
+        /// <param name="position">Where it is, in layout units.</param>
+        public void TouchInput(int id, ETouchState state, in Vector2 position)
+        {
+            Touch touch = new Touch { TouchID = id, TouchState = state, Position = position };
+
+            // Several moves between two updates are one
+            if (state == ETouchState.Moved)
+            {
+                int last = touchEvents.FindLastIndex(e => e.TouchID == id);
+
+                if ((last >= 0) && (touchEvents[last].TouchState == ETouchState.Moved))
+                {
+                    touchEvents[last] = touch;
+
+                    return;
+                }
+            }
+
+            touchEvents.Add(touch);
+        }
+
+        /// <summary>
+        /// Ends all touches, for when the host loses track of them (its window goes away). They end as Invalid, so they aren't taps.
+        /// </summary>
+        public void ReleaseAllTouches()
+        {
+            // Of their events only the end is left
+            touchEvents.Clear();
+
+            foreach (Touch down in touchesDown)
+                touchEvents.Add(down with { TouchState = ETouchState.Invalid });
+        }
+
+        /// <summary>
+        /// Adds this update's touches of a touch screen, one for each finger, to the mouse's. A finger's further events wait for the
+        /// next updates, so a quick tap's press is seen before its release. One that is down and did nothing is Held. While a finger is
+        /// down and the mouse isn't, the first one is where the mouse is.
+        /// </summary>
+        void AddScreenTouches(List<Touch> touches)
+        {
+            int first = touches.Count;
+
+            for (int i = 0; i < touchEvents.Count;)
+            {
+                Touch touch = touchEvents[i];
+
+                if (IndexOfTouch(touches, first, touch.TouchID) >= 0)
+                {
+                    i++;
+
+                    continue;
+                }
+
+                touches.Add(touch);
+                touchEvents.RemoveAt(i);
+            }
+
+            foreach (Touch down in touchesDown)
+            {
+                if (IndexOfTouch(touches, first, down.TouchID) < 0)
+                    touches.Add(down with { TouchState = ETouchState.Held });
+            }
+
+            touchesDown.Clear();
+
+            for (int i = first; i < touches.Count; i++)
+            {
+                if (IsTouchDown(touches[i]))
+                    touchesDown.Add(touches[i]);
+            }
+
+            if ((first == 0) && (touches.Count > 0) && IsTouchDown(touches[0]))
+                MousePosition = touches[0].Position;
+        }
+
+        static bool IsTouchDown(in Touch touch)
+        {
+            return (touch.TouchState != ETouchState.Released) && (touch.TouchState != ETouchState.Invalid);
+        }
+
+        static int IndexOfTouch(List<Touch> touches, int start, int id)
+        {
+            for (int i = start; i < touches.Count; i++)
+            {
+                if (touches[i].TouchID == id)
+                    return i;
+            }
+
+            return -1;
+        }
+
         public void UpdateUserInterface(Layout userInterface)
         {
             foreach (Touch touch in GetTouches())

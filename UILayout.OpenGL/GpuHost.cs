@@ -44,10 +44,6 @@ namespace UILayout
         readonly bool[] keysSeen = new bool[KeyCount];
         readonly bool[] keysReleasePending = new bool[KeyCount];
 
-        // Fingers on a touch screen: what happened since it was read, in order, and the ones down (as last read)
-        readonly List<Touch> touchEvents = new List<Touch>();
-        readonly List<Touch> touchesDown = new List<Touch>();
-
         /// <param name="nativeWindow">The window to draw into (HWND, X11 Window, NSView).</param>
         /// <param name="width">Its width in window pixels.</param>
         /// <param name="height">Its height in window pixels.</param>
@@ -247,70 +243,9 @@ namespace UILayout
         /// <param name="y">Where it is, in window pixels.</param>
         public void TouchInput(int id, ETouchState state, float x, float y)
         {
-            Touch touch = new Touch { TouchID = id, TouchState = state, Position = new System.Numerics.Vector2(x, y) };
+            if (Layout == null) return;
 
-            // Several moves between two updates are one
-            if (state == ETouchState.Moved)
-            {
-                int last = touchEvents.FindLastIndex(e => e.TouchID == id);
-
-                if ((last >= 0) && (touchEvents[last].TouchState == ETouchState.Moved))
-                {
-                    touchEvents[last] = touch;
-
-                    return;
-                }
-            }
-
-            touchEvents.Add(touch);
-        }
-
-        /// <summary>
-        /// Adds this update's touches (in window pixels): one for each finger. A finger's further events wait for the next
-        /// updates, so a quick tap's press is seen before its release. One that is down and did nothing is Held.
-        /// </summary>
-        internal void GetTouches(List<Touch> touches)
-        {
-            int first = touches.Count;
-
-            for (int i = 0; i < touchEvents.Count;)
-            {
-                Touch touch = touchEvents[i];
-
-                if (IndexOfTouch(touches, first, touch.TouchID) >= 0)
-                {
-                    i++;
-
-                    continue;
-                }
-
-                touches.Add(touch);
-                touchEvents.RemoveAt(i);
-            }
-
-            foreach (Touch down in touchesDown)
-            {
-                if (IndexOfTouch(touches, first, down.TouchID) < 0)
-                    touches.Add(down with { TouchState = ETouchState.Held });
-            }
-
-            touchesDown.Clear();
-
-            for (int i = first; i < touches.Count; i++)
-            {
-                if ((touches[i].TouchState != ETouchState.Released) && (touches[i].TouchState != ETouchState.Invalid))
-                    touchesDown.Add(touches[i]);
-            }
-        }
-
-        static int IndexOfTouch(List<Touch> touches, int start, int id)
-        {
-            for (int i = start; i < touches.Count; i++)
-            {
-                if (touches[i].TouchID == id) return i;
-            }
-
-            return -1;
+            Layout.InputManager.TouchInput(id, state, new System.Numerics.Vector2(x, y) / Layout.TotalScale);
         }
 
         public void Key(InputKey key, bool down)
@@ -356,11 +291,7 @@ namespace UILayout
             for (int b = 0; b < buttonsDown.Length; b++)
                 MouseButton((EMouseButton)b, false, mouseX, mouseY);
 
-            // Of the fingers' events only the end is left
-            touchEvents.Clear();
-
-            foreach (Touch down in touchesDown)
-                touchEvents.Add(down with { TouchState = ETouchState.Invalid });
+            Layout?.InputManager.ReleaseAllTouches();
         }
 
         internal void GetKeys(bool[] keys)

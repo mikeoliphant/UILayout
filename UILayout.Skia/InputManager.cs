@@ -7,6 +7,9 @@ namespace UILayout
 {
     public partial class InputManager
     {
+        // As the host last said: MousePosition follows a finger while one is down
+        Vector2 hostMousePosition;
+
         /// <summary>
         /// Where the mouse is, in layout pixels, for hover (the host calls this as the mouse moves: input comes through
         /// the host's control, not polled). A position outside the layout's bounds, as when the mouse leaves, is over
@@ -14,6 +17,7 @@ namespace UILayout
         /// </summary>
         public void SetMousePosition(in Vector2 position)
         {
+            hostMousePosition = position;
             MousePosition = position;
         }
 
@@ -164,11 +168,21 @@ namespace UILayout
             wheel = 0;
         }
 
-        // No touches here (input comes through the WPF control): an empty list, as the OpenGL backend returns a list.
-        List<Touch> touches = new List<Touch>();
+        // This update's touches, refilled by GetTouches
+        List<Touch> touches = new List<Touch>(16);
 
+        /// <summary>
+        /// This update's touches of a touch screen. The mouse's aren't here: the host gives them to the layout as they happen. Call once
+        /// per update. The list is reused (refilled by the next call).
+        /// </summary>
         public List<Touch> GetTouches()
         {
+            touches.Clear();
+
+            MousePosition = hostMousePosition;
+
+            AddScreenTouches(touches);
+
             return touches;
         }
     }

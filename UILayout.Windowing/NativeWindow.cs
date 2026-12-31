@@ -21,7 +21,7 @@ public enum WindowState
 }
 
 /// <summary>
-/// A native window: a top-level window (<see cref="CreateTopLevel"/>) or a child window inside another
+/// A native window: a top-level window (<see cref="CreateTopLevel(string, int, int, bool)"/>) or a child window inside another
 /// (<see cref="CreateChild"/>), for example one that a graphics library draws into through its handle.
 ///
 /// Sizes and positions are window pixels; <see cref="Scale"/> is the window's display scale (1 = 96 DPI). Windows
@@ -81,7 +81,7 @@ public abstract class NativeWindow : IDisposable
     /// <summary>Resizes the client area. A fullscreen window takes the size when it leaves fullscreen.</summary>
     public abstract void SetClientSize(int width, int height);
 
-    /// <summary>Whether the user can resize a top-level window (see <see cref="CreateTopLevel"/>), keeping its client
+    /// <summary>Whether the user can resize a top-level window (see <see cref="CreateTopLevel(string, int, int, bool)"/>), keeping its client
     /// size. A maximized window that stops being resizable is restored first. Child windows ignore it.</summary>
     public abstract void SetResizable(bool resizable);
 

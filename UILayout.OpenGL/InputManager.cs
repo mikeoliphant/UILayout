@@ -74,25 +74,7 @@ namespace UILayout
                 touches.Add(new Touch() { Position = position, TouchState = ETouchState.Released });
             }
 
-            // A touch screen's. While a finger is down, the first one is where the mouse is
-            int numMouseTouches = touches.Count;
-
-            Host?.GetTouches(touches);
-
-            for (int i = numMouseTouches; i < touches.Count; i++)
-            {
-                Touch touch = touches[i];
-
-                touch.Position /= GpuLayout.Current.TotalScale;
-
-                touches[i] = touch;
-            }
-
-            if ((numMouseTouches == 0) && (touches.Count > 0) && (touches[0].TouchState != ETouchState.Released) &&
-                (touches[0].TouchState != ETouchState.Invalid))
-            {
-                MousePosition = touches[0].Position;
-            }
+            AddScreenTouches(touches);
 
             MouseWheelDelta = mouse.Wheel - lastMouse.Wheel;
 
