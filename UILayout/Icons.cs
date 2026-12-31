@@ -29,6 +29,8 @@ namespace UILayout
         /// <summary>Three dots, for a menu.</summary>
         public const string More = "IconMore";
         public const string Close = "IconClose";
+        /// <summary>The power symbol, for exiting an app, shutting down, or switching something on and off.</summary>
+        public const string Power = "IconPower";
         public const string Add = "IconAdd";
         public const string Edit = "IconEdit";
         public const string Copy = "IconCopy";
