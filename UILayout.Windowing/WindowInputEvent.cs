@@ -40,6 +40,10 @@ public enum MouseButton : int
     Left = 0,
     Right = 1,
     Middle = 2,
+    /// <summary>The thumb button that goes back.</summary>
+    Back = 3,
+    /// <summary>The thumb button that goes forward.</summary>
+    Forward = 4,
 }
 
 [Flags]

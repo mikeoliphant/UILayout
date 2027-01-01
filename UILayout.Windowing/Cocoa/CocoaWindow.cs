@@ -1621,12 +1621,12 @@ internal unsafe class CocoaWindow : NativeWindow
 
     static bool Button(nint e, out MouseButton button)
     {
-        // Ours are in the same order: left, right, middle
+        // Ours are in the same order: left, right, middle, back, forward
         nint number = Send(e, "buttonNumber");
 
         button = (MouseButton)number;
 
-        return (number >= 0) && (number <= 2);
+        return (number >= 0) && (number <= (int)MouseButton.Forward);
     }
 
     [UnmanagedCallersOnly]
@@ -1660,7 +1660,7 @@ internal unsafe class CocoaWindow : NativeWindow
         int held = (int)Send(Class("NSEvent"), "pressedMouseButtons");
         var (x, y) = ClientPixels(SendPoint(window, "mouseLocationOutsideOfEventStream"));
 
-        for (int button = 0; button < 3; button++)
+        for (int button = 0; (buttons >> button) != 0; button++)
         {
             int bit = 1 << button;
 

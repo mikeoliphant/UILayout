@@ -228,11 +228,21 @@ namespace UILayout
         {
             ReleaseAllKeys();
 
-            for (int b = 0; b < MouseButtonCount; b++)
+            if (latestButtons[(int)MouseButton.Left])
+                AddButton(new WindowInputEvent { Type = WindowInputEventType.MouseUp, Button = MouseButton.Left, X = latestX, Y = latestY });
+
+            // The others are lost, not released: the layout tells the elements that have them
+            events.RemoveAll(e => (e.Button != MouseButton.Left) &&
+                ((e.Type == WindowInputEventType.MouseDown) || (e.Type == WindowInputEventType.MouseUp)));
+
+            for (int b = (int)MouseButton.Left + 1; b < MouseButtonCount; b++)
             {
-                if (latestButtons[b])
-                    AddButton(new WindowInputEvent { Type = WindowInputEventType.MouseUp, Button = (MouseButton)b, X = latestX, Y = latestY });
+                latestButtons[b] = false;
+                mouseButtons[b] = false;
+                lastMouseButtons[b] = false;
             }
+
+            AddMove(latestX, latestY);
 
             ReleaseAllTouches();
         }
@@ -265,11 +275,24 @@ namespace UILayout
         }
 
         /// <summary>
-        /// Whether a mouse button is down, for example to scroll by dragging with the middle one: only the left one makes touches.
+        /// Whether a mouse button is down, wherever the mouse is. Elements get the left one as touches, and the others in
+        /// <see cref="UIElement.HandleSecondaryButton"/>.
         /// </summary>
-        public bool IsMouseButtonDown(EMouseButton button)
+        public bool IsMouseButtonDown(MouseButton button)
         {
             return mouseButtons[(int)button];
+        }
+
+        /// <summary>Whether the mouse button went down since the last update.</summary>
+        public bool WasMousePressed(MouseButton button)
+        {
+            return mouseButtons[(int)button] && !lastMouseButtons[(int)button];
+        }
+
+        /// <summary>Whether the mouse button went up since the last update.</summary>
+        public bool WasMouseReleased(MouseButton button)
+        {
+            return !mouseButtons[(int)button] && lastMouseButtons[(int)button];
         }
 
         /// <summary>
@@ -295,7 +318,7 @@ namespace UILayout
             tookMouseButton = false;
 
             // Released while the layout took no input (DropEvents)
-            if (isMouseTouching && !mouseButtons[(int)EMouseButton.Left])
+            if (isMouseTouching && !mouseButtons[(int)MouseButton.Left])
                 AddMouseTouch(ETouchState.Invalid);
 
             // The scale may have changed, or a finger was where the mouse is

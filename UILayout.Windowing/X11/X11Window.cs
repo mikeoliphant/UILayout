@@ -1210,8 +1210,17 @@ internal unsafe class X11Window : NativeWindow
                     if (down) Send(WindowInputEventType.MouseWheel, e->State, e->X, e->Y, wheel: button == Button4 ? 120 : -120);
                     break;
                 }
-                int b = button == Button1 ? 0 : button == Button3 ? 1 : button == Button2 ? 2 : -1;
-                if (b < 0) break; // horizontal wheel, extra buttons
+                int b = button switch
+                {
+                    Button1 => (int)MouseButton.Left,
+                    Button2 => (int)MouseButton.Middle,
+                    Button3 => (int)MouseButton.Right,
+                    8 => (int)MouseButton.Back, // by convention, with no names in X11
+                    9 => (int)MouseButton.Forward,
+                    _ => -1,
+                };
+
+                if (b < 0) break; // the horizontal wheel (6, 7), more buttons
                 if (down && Viewable) XSetInputFocus(display, window, RevertToParent, e->Time);
                 if (down) buttons |= 1 << b;
                 else if ((buttons & (1 << b)) == 0) break; // the press went elsewhere
@@ -1226,7 +1235,7 @@ internal unsafe class X11Window : NativeWindow
                 // so release the held buttons now.
                 if (e->CrossingMode == NotifyGrab && buttons != 0)
                 {
-                    for (int b = 0; b < 3; b++)
+                    for (int b = 0; (buttons >> b) != 0; b++)
                         if ((buttons & (1 << b)) != 0) Send(WindowInputEventType.MouseUp, e->CrossingState, e->X, e->Y, (MouseButton)b);
                     buttons = 0;
                 }

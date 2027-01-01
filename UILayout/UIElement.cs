@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Numerics;
+using UILayout.Windowing;
 
 namespace UILayout
 {
@@ -504,6 +505,22 @@ namespace UILayout
         public virtual void HandleInput(InputManager inputManager)
         {
 
+        }
+
+        /// <summary>
+        /// A mouse button other than the left one (which makes touches: <see cref="HandleTouch"/>) was pressed while the mouse is over the
+        /// element (or an element inside it that didn't use it). Returns whether the element takes it; if not, the element containing it
+        /// is asked next.
+        ///
+        /// The element that takes the press then gets that button's moves and its release, also outside its bounds (Moved, Released, or
+        /// Invalid if the button got lost: that isn't a click). What it returns for those doesn't matter.
+        /// </summary>
+        /// <param name="button">Right, Middle, Back or Forward.</param>
+        /// <param name="state">Pressed, Moved, Released or Invalid.</param>
+        /// <param name="position">Where the mouse is, in layout units.</param>
+        public virtual bool HandleSecondaryButton(MouseButton button, ETouchState state, in Vector2 position)
+        {
+            return false;
         }
 
         /// <summary>

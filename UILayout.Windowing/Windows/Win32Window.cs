@@ -1091,6 +1091,8 @@ internal unsafe class Win32Window : NativeWindow
             case WM_RBUTTONUP: MouseButtonEvent(MouseButton.Right, false, lp); return true;
             case WM_MBUTTONDOWN: case WM_MBUTTONDBLCLK: MouseButtonEvent(MouseButton.Middle, true, lp); return true;
             case WM_MBUTTONUP: MouseButtonEvent(MouseButton.Middle, false, lp); return true;
+            case WM_XBUTTONDOWN: case WM_XBUTTONDBLCLK: MouseButtonEvent(ExtraButton(wp), true, lp); result = 1; return true;
+            case WM_XBUTTONUP: MouseButtonEvent(ExtraButton(wp), false, lp); result = 1; return true;
             case WM_CAPTURECHANGED:
                 if (lp != hwnd && buttons != 0) ReleaseButtons();
                 return false;
@@ -1190,6 +1192,9 @@ internal unsafe class Win32Window : NativeWindow
         SendInput(in e);
     }
 
+    // Which of the two: XBUTTON1 or XBUTTON2
+    static MouseButton ExtraButton(nint wp) => (SignedHighWord(wp) == 1) ? MouseButton.Back : MouseButton.Forward;
+
     void MouseButtonEvent(MouseButton button, bool down, nint lp)
     {
         int bit = 1 << (int)button;
@@ -1222,7 +1227,7 @@ internal unsafe class Win32Window : NativeWindow
         POINT pt;
         GetCursorPos(&pt);
         ScreenToClient(hwnd, &pt);
-        for (int button = 0; button < 3; button++)
+        for (int button = 0; (buttons >> button) != 0; button++)
         {
             if ((buttons & (1 << button)) == 0) continue;
             WindowInputEvent e = new()

@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
+using UILayout.Windowing;
 using System.Reflection;
 using System.Threading.Tasks;
 
@@ -148,6 +149,11 @@ namespace UILayout
 
         // Sized up front, so the first capture doesn't allocate during a frame
         Dictionary<int, UIElement> touchCapture = new Dictionary<int, UIElement>(4);
+
+        // By MouseButton, the element that took its press (never the left one's: that is a touch); and where the mouse was then, or at
+        // the last update
+        readonly UIElement[] secondaryCapture = new UIElement[InputManager.MouseButtonCount];
+        Vector2 secondaryPosition;
 
         public UIElement ActiveUIElement
         {
@@ -401,6 +407,8 @@ namespace UILayout
 
             UpdateToolTip();
 
+            UpdateSecondaryButtons();
+
             // The mouse wheel goes to the element under the mouse, then up through the elements containing it until
             // one uses it
             int wheel = InputIsActive ? InputManager.MouseWheelDelta : 0;
@@ -426,6 +434,53 @@ namespace UILayout
 
             if (activeElement != null)
                 activeElement.HandleInput(InputManager);
+        }
+
+        // The mouse's buttons other than the left one: a press goes to the element under the mouse, then up through the elements
+        // containing it until one takes it. That one gets the button's moves and release, wherever the mouse is by then.
+        void UpdateSecondaryButtons()
+        {
+            Vector2 position = InputManager.MousePosition;
+
+            for (int b = (int)MouseButton.Left + 1; b < secondaryCapture.Length; b++)
+            {
+                MouseButton button = (MouseButton)b;
+                UIElement element = secondaryCapture[b];
+
+                if (element != null)
+                {
+                    bool isDown = InputManager.IsMouseButtonDown(button);
+                    bool isReleased = InputManager.WasMouseReleased(button);
+
+                    if ((isDown || isReleased) && (position != secondaryPosition))
+                        element.HandleSecondaryButton(button, ETouchState.Moved, position);
+
+                    if (isDown)
+                        continue;
+
+                    secondaryCapture[b] = null;
+
+                    element.HandleSecondaryButton(button, isReleased ? ETouchState.Released : ETouchState.Invalid, position);
+                }
+                else if (InputManager.WasMousePressed(button) && !InDrag)
+                {
+                    SuppressToolTip();
+
+                    for (int i = mouseOverPath.Count - 1; i >= 0; i--)
+                    {
+                        element = mouseOverPath[i];
+
+                        if (element.HandleSecondaryButton(button, ETouchState.Pressed, position))
+                        {
+                            secondaryCapture[b] = element;
+
+                            break;
+                        }
+                    }
+                }
+            }
+
+            secondaryPosition = position;
         }
 
         /// <summary>The deepest visible element under the mouse, or null (the mouse is outside the layout, or over
