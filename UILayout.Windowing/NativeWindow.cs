@@ -12,7 +12,7 @@ public enum NativeWindowType
 }
 
 /// <summary>Whether a top-level window is minimized or maximized (fullscreen is separate:
-/// <see cref="NativeWindow.IsFullscreen"/>).</summary>
+/// <see cref="WindowSurface.IsFullscreen"/>).</summary>
 public enum WindowState
 {
     Normal = 0,
@@ -21,14 +21,14 @@ public enum WindowState
 }
 
 /// <summary>
-/// A native window: a top-level window (<see cref="CreateTopLevel"/>) or a child window inside another
+/// A native window: a top-level window (<see cref="CreateTopLevel(string, int, int, bool)"/>) or a child window inside another
 /// (<see cref="CreateChild"/>), for example one that a graphics library draws into through its handle.
 ///
-/// Sizes and positions are window pixels; <see cref="Scale"/> is the window's display scale (1 = 96 DPI). Windows
-/// belong to the thread that creates them, which runs <see cref="WindowLoop.Run"/>; their members and events are
+/// Sizes and positions are window pixels; <see cref="WindowSurface.Scale"/> is the window's display scale (1 = 96 DPI). Windows
+/// belong to the thread that creates them, which runs <see cref="WindowLoop.Run()"/>; their members and events are
 /// called on that thread. On macOS that must be the process's main thread.
 /// </summary>
-public abstract class NativeWindow : IDisposable
+public abstract class NativeWindow : WindowSurface
 {
     /// <summary>
     /// Creates a top-level window with a client area of the given size, hidden until <see cref="Show"/>. A window
@@ -64,24 +64,17 @@ public abstract class NativeWindow : IDisposable
 
     public abstract NativeWindowType WindowType { get; }
 
-    /// <summary>The display scale of the window's monitor (1 = 96 DPI).</summary>
-    public abstract double Scale { get; }
-
     /// <summary>
-    /// Whether the system keeps a window's size on the screen when its <see cref="Scale"/> changes, so its size in pixels
+    /// Whether the system keeps a window's size on the screen when its <see cref="WindowSurface.Scale"/> changes, so its size in pixels
     /// changes along (macOS; a child window's size and place in its parent too). Otherwise it keeps its size in pixels, and an app that wants its content to keep
-    /// its size resizes it (see <see cref="ScaleChanged"/>).
+    /// its size resizes it (see <see cref="WindowSurface.ScaleChanged"/>).
     /// </summary>
     public virtual bool ResizesWithScale => false;
-
-    public abstract int ClientWidth { get; }
-
-    public abstract int ClientHeight { get; }
 
     /// <summary>Resizes the client area. A fullscreen window takes the size when it leaves fullscreen.</summary>
     public abstract void SetClientSize(int width, int height);
 
-    /// <summary>Whether the user can resize a top-level window (see <see cref="CreateTopLevel"/>), keeping its client
+    /// <summary>Whether the user can resize a top-level window (see <see cref="CreateTopLevel(string, int, int, bool)"/>), keeping its client
     /// size. A maximized window that stops being resizable is restored first. Child windows ignore it.</summary>
     public abstract void SetResizable(bool resizable);
 
@@ -143,30 +136,11 @@ public abstract class NativeWindow : IDisposable
     /// <summary>
     /// For a top-level window whose content draws all of its client area, with OpenGL for example: the system no longer fills
     /// the window with its black background first, which shows as a flicker while it's resized. A child window has no
-    /// background, and <see cref="PresentPixels"/> does this by itself.
+    /// background, and <see cref="WindowSurface.PresentPixels"/> does this by itself.
     /// </summary>
     public virtual void RemoveBackground()
     {
     }
-
-    /// <summary>
-    /// Shows part of an image in the client area, for content drawn in memory (for example by a CPU renderer): the area
-    /// (<paramref name="x"/>, <paramref name="y"/>, <paramref name="areaWidth"/> x <paramref name="areaHeight"/>, pixels)
-    /// of a <paramref name="width"/> x <paramref name="height"/> image with its top left at the client area's. The image is
-    /// 32-bit BGRA, top row first, <paramref name="stride"/> bytes per row (alpha ignored: the window is opaque). The area
-    /// is clipped to the image. The window keeps what was presented until it's covered, resized or shown again: then
-    /// <see cref="Exposed"/> asks for all of it again. Call on the window's thread. Returns false if not supported.
-    /// </summary>
-    public abstract bool PresentPixels(ReadOnlySpan<byte> pixels, int width, int height, int stride, int x, int y,
-        int areaWidth, int areaHeight);
-
-    /// <summary>
-    /// Covers the window's monitor with the window (true), or puts it back (false). A child window leaves its parent
-    /// while fullscreen and returns to it, at its previous size. Returns whether the window is fullscreen now.
-    /// </summary>
-    public abstract bool SetFullscreen(bool fullscreen);
-
-    public abstract bool IsFullscreen { get; }
 
     /// <summary>
     /// Moves a child window out of its parent into a window of its own, with a title bar, owned by the parent's
@@ -205,16 +179,6 @@ public abstract class NativeWindow : IDisposable
     /// </summary>
     public abstract void KeepControl();
 
-    /// <summary>Mouse, keyboard and focus input.</summary>
-    public event WindowInputHandler? Input;
-
-    /// <summary>The client area was resized (pixels).</summary>
-    public event Action<int, int>? Resized;
-
-    /// <summary>The window moved to a monitor with another display scale. A top-level window keeps its size in
-    /// pixels; resize it if its content should keep its size (unless <see cref="ResizesWithScale"/>).</summary>
-    public event Action<double>? ScaleChanged;
-
     /// <summary>A top-level window was minimized, maximized or restored (by the user or <see cref="SetState"/>).</summary>
     public event Action<WindowState>? StateChanged;
 
@@ -224,42 +188,22 @@ public abstract class NativeWindow : IDisposable
     /// <summary>The window was closed (destroyed).</summary>
     public event Action? Closed;
 
-    /// <summary>The window needs its content drawn again (it was shown, uncovered or resized): content that presents
-    /// pixels (<see cref="PresentPixels"/>) presents all of them.</summary>
-    public event Action? Exposed;
-
-    protected bool RaiseInput(in WindowInputEvent inputEvent) => Input?.Invoke(in inputEvent) ?? false;
-
-    protected void RaiseResized(int width, int height) => Resized?.Invoke(width, height);
-
-    protected void RaiseScaleChanged(double scale) => ScaleChanged?.Invoke(scale);
-
     protected void RaiseStateChanged(WindowState state) => StateChanged?.Invoke(state);
 
     protected bool RaiseCloseRequested() => CloseRequested?.Invoke() ?? true;
 
     protected void RaiseClosed() => Closed?.Invoke();
 
-    protected void RaiseExposed() => Exposed?.Invoke();
+    public override GLContext CreateGLContext() => GLContext.Create(this);
 
-    /// <summary>Checks <see cref="PresentPixels"/>'s image and clips its area to it. Returns false if nothing is left to
-    /// show.</summary>
-    protected static bool ClipArea(int length, int width, int height, int stride, ref int x, ref int y, ref int areaWidth,
-        ref int areaHeight)
+    WindowTimer? frameTimer;
+
+    /// <summary>Frames come from the <see cref="WindowLoop"/>, about 60 times a second.</summary>
+    public override void StartFrames() => frameTimer ??= WindowLoop.StartTimer(TimeSpan.FromSeconds(1 / 60.0), RaiseFrame);
+
+    public override void StopFrames()
     {
-        if ((width <= 0) || (height <= 0) || (stride < width * 4) || (stride % 4 != 0) || ((long)stride * height > length))
-            throw new ArgumentException("The image's size, stride or length don't match");
-
-        int right = Math.Min(x + areaWidth, width);
-        int bottom = Math.Min(y + areaHeight, height);
-
-        x = Math.Max(x, 0);
-        y = Math.Max(y, 0);
-        areaWidth = right - x;
-        areaHeight = bottom - y;
-
-        return (areaWidth > 0) && (areaHeight > 0);
+        frameTimer?.Dispose();
+        frameTimer = null;
     }
-
-    public abstract void Dispose();
 }

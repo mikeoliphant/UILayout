@@ -8,6 +8,10 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>UILayout</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Published trimmed, by release.yml, for warnings about the packages UILayout uses. An ordinary build already runs with the
+         features off that a trimmed app lacks (COM support, for one; also Hot Reload). -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\UILayout.OpenGL\UILayout.OpenGL.csproj" />

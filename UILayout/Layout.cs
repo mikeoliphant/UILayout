@@ -77,7 +77,7 @@ namespace UILayout
 
         /// <summary>
         /// Whether the theme's images and fonts are loaded. They load as the layout is attached to its window or editor
-        /// (they need its display scale, and on MonoGame its graphics device); elements are made after that.
+        /// (they need its display scale, and on OpenGL its graphics device); elements are made after that.
         /// </summary>
         public bool IsThemeLoaded { get; internal set; }
 
@@ -213,7 +213,8 @@ namespace UILayout
         void AddDefaultMappings()
         {
             // Dialogs and lists
-            InputManager.AddMapping("Confirm", new KeyMapping(InputKey.Enter) { DoRepeat = true });
+            // (not repeating: Enter held would also confirm the next dialog)
+            InputManager.AddMapping("Confirm", new KeyMapping(InputKey.Enter));
             InputManager.AddMapping("Cancel", new KeyMapping(InputKey.Escape) { ClaimsKeys = false });
 
             // Moving a highlight or a value
@@ -295,6 +296,11 @@ namespace UILayout
         public UIImage GetImage(string name)
         {
             return images[name];
+        }
+
+        public bool TryGetImage(string name, out UIImage image)
+        {
+            return images.TryGetValue(name, out image);
         }
 
         public UIFont AddFont(string name, UIFont font)
@@ -1116,14 +1122,18 @@ namespace UILayout
         /// Enter is Ok, Escape is Cancel.</summary>
         public void ShowTextInputPopup(string prompt, string defaultText, Action<string> confirmAction)
         {
-#if ANDROID
-            // Null if it was cancelled
-            Layout.Current.GetKeyboardInput(prompt, defaultText, delegate (string str, object obj)
+            if (Windowing.TextDialog.IsNeeded)
             {
-                if (str != null)
-                    confirmAction(str);
-            }, null);
-#else
+                // Null if it was cancelled
+                Layout.Current.GetKeyboardInput(prompt, defaultText, delegate (string str, object obj)
+                {
+                    if (str != null)
+                        confirmAction(str);
+                }, null);
+
+                return;
+            }
+
             VerticalStack stack = new VerticalStack
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
@@ -1166,7 +1176,6 @@ namespace UILayout
 
             // Typing goes to the text box (focused once the dialog shows: showing a popup takes focus away)
             textBox.Focus();
-#endif
         }
 
         /// <summary>
@@ -1222,6 +1231,9 @@ namespace UILayout
 
         public virtual Task<string> GetKeyboardInputAsync(string title, string defaultText)
         {
+            if (Windowing.TextDialog.IsNeeded)
+                return Windowing.TextDialog.Show(title, defaultText);
+
             throw new NotImplementedException();
         }
     }

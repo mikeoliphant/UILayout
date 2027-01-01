@@ -31,8 +31,6 @@ namespace UILayout
             UITheme theme = Layout.Current.Theme;
 
             HorizontalAlignment = EHorizontalAlignment.Stretch;
-            VerticalAlignment = EVerticalAlignment.Center;
-            MatchRowHeight = true;
 
             arrow = new ImageElement(theme.DropDownArrow)
             {
@@ -66,11 +64,35 @@ namespace UILayout
             ShowSelected();
         }
 
+        public override EVerticalAlignment DefaultVerticalAlignment
+        {
+            get { return EVerticalAlignment.Center; }
+        }
+
+        public override bool CanMatchAutoSize
+        {
+            get { return true; }
+        }
+
         /// <summary>Called when the user chooses an item (not when the selection is set from code).</summary>
         public Action SelectAction { get; set; }
 
         /// <summary>The most items the open list shows at once; it scrolls (mouse wheel) when there are more.</summary>
         public int MaxVisibleItems { get; set; } = 8;
+
+        /// <summary>The room above and below each item's text in the open list. More makes the items easier to hit with a finger.</summary>
+        public float ItemPadding
+        {
+            get { return itemPadding; }
+
+            set
+            {
+                itemPadding = value;
+                list = null;
+            }
+        }
+
+        float itemPadding = 4;
 
         public int Count
         {
@@ -301,8 +323,6 @@ namespace UILayout
         /// </remarks>
         class DropDownList : Frame, IPopup, IScrollable
         {
-            const float RowPadY = 4;
-
             // The scroll bar's thumb, and the room around it, where it can be pressed too
             const float ThumbWidth = 8;
             const float ThumbPadLeft = 4;
@@ -331,7 +351,7 @@ namespace UILayout
                 VerticalAlignment = EVerticalAlignment.Top;
                 SetPopupStyle();
 
-                rowHeight = owner.Font.TextHeight + (2 * RowPadY);
+                rowHeight = owner.Font.TextHeight + (2 * owner.ItemPadding);
 
                 rowStack = new VerticalStack { HorizontalAlignment = EHorizontalAlignment.Stretch };
 

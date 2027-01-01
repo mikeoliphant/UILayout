@@ -20,11 +20,11 @@ namespace UILayout
             Style = SKPaintStyle.Fill,
         };
 
-        // Images are filtered bilinearly when scaled, as the MonoGame backend's LinearClamp sampler does (an image drawn
+        // Images are filtered bilinearly when scaled, as the OpenGL backend does (an image drawn
         // 1:1 on whole pixels is the same either way).
         static readonly SKSamplingOptions imageSampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None);
 
-        // Images drawn with a color are tinted by it (image x color), as the MonoGame backend draws them: SkiaSharp
+        // Images drawn with a color are tinted by it (image x color), as the OpenGL backend draws them: SkiaSharp
         // tints a bitmap only through a color filter (a paint's color gives it only its alpha). One filter per color,
         // kept.
         SKPaint tintPaint = new SKPaint();
@@ -91,16 +91,31 @@ namespace UILayout
                 srcRectangle.Height);
         }
 
-        // Drawn at a position: at the logical size (pixels divided by the image's density), times any scale.
-        static SKRect At(UIImage image, float x, float y, float width, float height, float scale)
+        // A position as the nearest whole device pixel, back in the canvas's units (as the OpenGL backend places images). It
+        // stays within the pixels the position's element covers, so within the dirty area when that element is redrawn.
+        static float Snap(float value, float scale, float translation)
         {
-            return SKRect.Create((int)x, (int)y, (width / image.Density) * scale, (height / image.Density) * scale);
+            return (scale != 0) ? ((MathF.Round((value * scale) + translation) - translation) / scale) : value;
         }
 
-        static SKRect Into(in RectF destRectangle)
+        // Drawn at a position: at the logical size (pixels divided by the image's density), times any scale. The top left
+        // goes on a whole device pixel.
+        SKRect At(UIImage image, float x, float y, float width, float height, float scale)
         {
-            return new SKRect((int)destRectangle.X, (int)destRectangle.Y, (int)destRectangle.Right,
-                (int)destRectangle.Bottom);
+            SKMatrix matrix = Canvas.TotalMatrix;
+
+            return SKRect.Create(Snap(x, matrix.ScaleX, matrix.TransX), Snap(y, matrix.ScaleY, matrix.TransY),
+                (width / image.Density) * scale, (height / image.Density) * scale);
+        }
+
+        // Drawn into a rectangle. Its edges go on whole device pixels on their own, so pieces sharing an edge (a
+        // nine-patch's) meet.
+        SKRect Into(in RectF destRectangle)
+        {
+            SKMatrix matrix = Canvas.TotalMatrix;
+
+            return new SKRect(Snap(destRectangle.X, matrix.ScaleX, matrix.TransX), Snap(destRectangle.Y, matrix.ScaleY, matrix.TransY),
+                Snap(destRectangle.Right, matrix.ScaleX, matrix.TransX), Snap(destRectangle.Bottom, matrix.ScaleY, matrix.TransY));
         }
 
         public void DrawImage(UIImage image, float x, float y)
@@ -143,9 +158,18 @@ namespace UILayout
                 TintPaint(color));
         }
 
+        /// <summary>Draws the image turned clockwise (radians) about its origin (in its pixels), which goes to the position.</summary>
         public void DrawImage(UIImage image, float x, float y, in UIColor color, float rotation, in Vector2 origin, float scale)
         {
-            throw new NotImplementedException();
+            Canvas.Save();
+            Canvas.Translate(x, y);
+            Canvas.RotateRadians(rotation);
+            Canvas.Scale(scale / image.Density);
+
+            Canvas.DrawBitmap(image.Bitmap, Source(image), SKRect.Create(-origin.X, -origin.Y, image.Width, image.Height),
+                imageSampling, TintPaint(color));
+
+            Canvas.Restore();
         }
 
         public void DrawRectangle(in RectF rectangle, in UIColor color)
@@ -155,7 +179,7 @@ namespace UILayout
             Canvas.DrawRect(new SKRect(rectangle.X, rectangle.Y, rectangle.Right, rectangle.Bottom), colorPaint);
         }
 
-        // Where text drawn from y has its baseline: the font's ascent below, on a whole device pixel (as the MonoGame
+        // Where text drawn from y has its baseline: the font's ascent below, on a whole device pixel (as the OpenGL
         // backend snaps its draws), so text placed alike lines up exactly.
         float Baseline(float y, UIFont font)
         {

@@ -39,6 +39,7 @@ namespace UILayout
         public UIImage(int width, int height)
             : this(new SKBitmap(width, height))
         {
+            Bitmap.Erase(SKColors.Transparent);
         }
 
         public UIImage(SKBitmap bitmap)
@@ -62,14 +63,62 @@ namespace UILayout
             Bitmap.SetPixel(x, y, color);
         }
         
-        public UIColor[] GetData()
+        // An array of UIColors, as Skia sees it
+        SKImageInfo DataInfo => new SKImageInfo(Width, Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+
+        /// <summary>The image's pixels, with straight (not premultiplied) alpha.</summary>
+        public unsafe UIColor[] GetData()
         {
-            throw new NotImplementedException();
+            UIColor[] data = new UIColor[Width * Height];
+
+            using SKPixmap pixels = bitmap.PeekPixels();
+
+            bool read;
+
+            fixed (UIColor* dataPointer = data)
+            {
+                read = pixels.ReadPixels(DataInfo, (IntPtr)dataPointer, DataInfo.RowBytes, XOffset, YOffset);
+            }
+
+            if (!read)
+                throw new InvalidOperationException("The image's pixels can't be read");
+
+            return data;
         }
 
-        public void SetData(UIColor[] setData)
+        /// <summary>
+        /// Sets the image's pixels, given with straight (not premultiplied) alpha. A loaded image, or part of a sheet, gets a
+        /// bitmap of its own: other images drawn from the same one don't change.
+        /// </summary>
+        public unsafe void SetData(UIColor[] setData)
         {
-            throw new NotImplementedException();
+            if (setData.Length != (Width * Height))
+                throw new ArgumentException($"{setData.Length} pixels for an image of {Width}x{Height}", nameof(setData));
+
+            if (bitmap.IsImmutable || (bitmap.Width != Width) || (bitmap.Height != Height))
+            {
+                bitmap = new SKBitmap(Width, Height);
+
+                XOffset = 0;
+                YOffset = 0;
+            }
+
+            using SKPixmap pixels = bitmap.PeekPixels();
+
+            bool written;
+
+            fixed (UIColor* dataPointer = setData)
+            {
+                using SKPixmap data = new SKPixmap(DataInfo, (IntPtr)dataPointer);
+
+                written = data.ReadPixels(pixels);
+            }
+
+            if (!written)
+                throw new InvalidOperationException("The image's pixels can't be set");
+
+            // Skia may have a copy of the old ones
+            bitmap.NotifyPixelsChanged();
         }
     }
 }

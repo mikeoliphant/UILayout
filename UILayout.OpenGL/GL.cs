@@ -1,13 +1,15 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using UILayout.Windowing;
 
 namespace UILayout
 {
     /// <summary>
     /// OpenGL's functions, of one context (on Windows their addresses can differ between contexts): the ones UILayout uses, and
-    /// more for an app's own drawing. All are in both OpenGL 3.3 core and OpenGL ES 3. Named as OpenGL's, without the "gl". For
+    /// more for an app's own drawing. All are in both OpenGL 3.3 core and OpenGL ES 3; those that OpenGL ES 2 doesn't have are null
+    /// there (<see cref="IsES2"/>): vertex arrays, instancing, integer attributes and BlitFramebuffer. Named as OpenGL's, without the "gl". For
     /// others, see <see cref="GLContext.GetProcAddress"/> (<see cref="GpuDevice.Context"/>).
     /// </summary>
     public unsafe class GL
@@ -26,7 +28,7 @@ namespace UILayout
         public const uint TEXTURE_2D = 0x0DE1, TEXTURE0 = 0x84C0;
         public const uint UNSIGNED_BYTE = 0x1401, UNSIGNED_SHORT = 0x1403, FLOAT = 0x1406;
         public const uint RGBA = 0x1908, RGBA8 = 0x8058;
-        public const uint VENDOR = 0x1F00, RENDERER = 0x1F01, VERSION = 0x1F02;
+        public const uint VENDOR = 0x1F00, RENDERER = 0x1F01, VERSION = 0x1F02, EXTENSIONS = 0x1F03;
         public const uint NEAREST = 0x2600, LINEAR = 0x2601, NEAREST_MIPMAP_NEAREST = 0x2700, LINEAR_MIPMAP_LINEAR = 0x2703;
         public const uint TEXTURE_MAG_FILTER = 0x2800, TEXTURE_MIN_FILTER = 0x2801, TEXTURE_WRAP_S = 0x2802, TEXTURE_WRAP_T = 0x2803;
         public const uint CLAMP_TO_EDGE = 0x812F, TEXTURE_MAX_LEVEL = 0x813D;
@@ -114,6 +116,15 @@ namespace UILayout
             }
 
             getString = (delegate* unmanaged<uint, byte*>)Load("GetString");
+
+            string version = GetString(VERSION);
+
+            IsES = version.StartsWith("OpenGL ES", StringComparison.Ordinal);
+            IsES2 = version.StartsWith("OpenGL ES 2", StringComparison.Ordinal);
+
+            // What OpenGL ES 2 doesn't have. Android can have an address for it there too, of a function that does nothing.
+            void* LoadES3(string name) => IsES2 ? null : Load(name);
+
             GetError = (delegate* unmanaged<uint>)Load("GetError");
             Enable = (delegate* unmanaged<uint, void>)Load("Enable");
             Disable = (delegate* unmanaged<uint, void>)Load("Disable");
@@ -144,9 +155,9 @@ namespace UILayout
             BindBuffer = (delegate* unmanaged<uint, uint, void>)Load("BindBuffer");
             BufferData = (delegate* unmanaged<uint, nint, void*, uint, void>)Load("BufferData");
             BufferSubData = (delegate* unmanaged<uint, nint, nint, void*, void>)Load("BufferSubData");
-            GenVertexArrays = (delegate* unmanaged<int, uint*, void>)Load("GenVertexArrays");
-            DeleteVertexArrays = (delegate* unmanaged<int, uint*, void>)Load("DeleteVertexArrays");
-            BindVertexArray = (delegate* unmanaged<uint, void>)Load("BindVertexArray");
+            GenVertexArrays = (delegate* unmanaged<int, uint*, void>)LoadES3("GenVertexArrays");
+            DeleteVertexArrays = (delegate* unmanaged<int, uint*, void>)LoadES3("DeleteVertexArrays");
+            BindVertexArray = (delegate* unmanaged<uint, void>)LoadES3("BindVertexArray");
             EnableVertexAttribArray = (delegate* unmanaged<uint, void>)Load("EnableVertexAttribArray");
             VertexAttribPointer = (delegate* unmanaged<uint, int, uint, byte, int, void*, void>)Load("VertexAttribPointer");
             DrawElements = (delegate* unmanaged<uint, int, uint, void*, void>)Load("DrawElements");
@@ -171,8 +182,8 @@ namespace UILayout
 
             // For an app's own drawing
             DrawArrays = (delegate* unmanaged<uint, int, int, void>)Load("DrawArrays");
-            DrawArraysInstanced = (delegate* unmanaged<uint, int, int, int, void>)Load("DrawArraysInstanced");
-            DrawElementsInstanced = (delegate* unmanaged<uint, int, uint, void*, int, void>)Load("DrawElementsInstanced");
+            DrawArraysInstanced = (delegate* unmanaged<uint, int, int, int, void>)LoadES3("DrawArraysInstanced");
+            DrawElementsInstanced = (delegate* unmanaged<uint, int, uint, void*, int, void>)LoadES3("DrawElementsInstanced");
             DisableVertexAttribArray = (delegate* unmanaged<uint, void>)Load("DisableVertexAttribArray");
             GenerateMipmap = (delegate* unmanaged<uint, void>)Load("GenerateMipmap");
             BlendEquation = (delegate* unmanaged<uint, void>)Load("BlendEquation");
@@ -180,10 +191,10 @@ namespace UILayout
             CullFace = (delegate* unmanaged<uint, void>)Load("CullFace");
             FrontFace = (delegate* unmanaged<uint, void>)Load("FrontFace");
             StencilMask = (delegate* unmanaged<uint, void>)Load("StencilMask");
-            VertexAttribDivisor = (delegate* unmanaged<uint, uint, void>)Load("VertexAttribDivisor");
+            VertexAttribDivisor = (delegate* unmanaged<uint, uint, void>)LoadES3("VertexAttribDivisor");
             BlendEquationSeparate = (delegate* unmanaged<uint, uint, void>)Load("BlendEquationSeparate");
             BindRenderbuffer = (delegate* unmanaged<uint, uint, void>)Load("BindRenderbuffer");
-            VertexAttribIPointer = (delegate* unmanaged<uint, int, uint, int, void*, void>)Load("VertexAttribIPointer");
+            VertexAttribIPointer = (delegate* unmanaged<uint, int, uint, int, void*, void>)LoadES3("VertexAttribIPointer");
             BlendFuncSeparate = (delegate* unmanaged<uint, uint, uint, uint, void>)Load("BlendFuncSeparate");
             FramebufferRenderbuffer = (delegate* unmanaged<uint, uint, uint, uint, void>)Load("FramebufferRenderbuffer");
             BlendColor = (delegate* unmanaged<float, float, float, float, void>)Load("BlendColor");
@@ -196,7 +207,7 @@ namespace UILayout
             GenRenderbuffers = (delegate* unmanaged<int, uint*, void>)Load("GenRenderbuffers");
             DeleteRenderbuffers = (delegate* unmanaged<int, uint*, void>)Load("DeleteRenderbuffers");
             RenderbufferStorage = (delegate* unmanaged<uint, uint, int, int, void>)Load("RenderbufferStorage");
-            BlitFramebuffer = (delegate* unmanaged<int, int, int, int, int, int, int, int, uint, uint, void>)Load("BlitFramebuffer");
+            BlitFramebuffer = (delegate* unmanaged<int, int, int, int, int, int, int, int, uint, uint, void>)LoadES3("BlitFramebuffer");
             Uniform1f = (delegate* unmanaged<int, float, void>)Load("Uniform1f");
             Uniform2f = (delegate* unmanaged<int, float, float, void>)Load("Uniform2f");
             Uniform3f = (delegate* unmanaged<int, float, float, float, void>)Load("Uniform3f");
@@ -211,16 +222,43 @@ namespace UILayout
             Uniform1iv = (delegate* unmanaged<int, int, int*, void>)Load("Uniform1iv");
             UniformMatrix2fv = (delegate* unmanaged<int, int, byte, float*, void>)Load("UniformMatrix2fv");
             UniformMatrix3fv = (delegate* unmanaged<int, int, byte, float*, void>)Load("UniformMatrix3fv");
-
-            IsES = GetString(VERSION).StartsWith("OpenGL ES", StringComparison.Ordinal);
         }
 
         /// <summary>Whether this is OpenGL ES (Android).</summary>
         public bool IsES { get; }
 
+        /// <summary>Whether this is OpenGL ES 2, on Android devices without OpenGL ES 3: older ones, and cheap TVs. It lacks some of
+        /// the functions, and of what the others can do (a texture's largest level, for example).</summary>
+        public bool IsES2 { get; }
+
+        /// <summary>Whether the context has an extension, such as "GL_OES_texture_npot". Only for OpenGL ES.</summary>
+        internal bool HasExtension(string name) => Array.IndexOf(GetString(EXTENSIONS).Split(' '), name) >= 0;
+
         // What a shader starts with: the language's version, and in ES the precision, which has no default for a fragment
-        // shader's floats
-        string ShaderHeader => IsES ? "#version 300 es\nprecision highp float;\nprecision mediump sampler2D;\n" : "#version 330 core\n";
+        // shader's floats. Those of ES 2 needn't have high precision.
+        string ShaderHeader => IsES2 ? "#version 100\n#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n" :
+            IsES ? "#version 300 es\nprecision highp float;\nprecision mediump sampler2D;\n" : "#version 330 core\n";
+
+        // A shader in the language of ES 2, which has other names for what goes in and out, one output with a fixed name, and
+        // texture2D
+        static string ToES2(uint type, string source)
+        {
+            source = Regex.Replace(source, @"^([ \t]*)in\s", (type == VERTEX_SHADER) ? "$1attribute " : "$1varying ", RegexOptions.Multiline);
+
+            if (type == VERTEX_SHADER)
+            {
+                source = Regex.Replace(source, @"^([ \t]*)out\s", "$1varying ", RegexOptions.Multiline);
+            }
+            else
+            {
+                Match output = Regex.Match(source, @"^[ \t]*out\s+vec4\s+(\w+)\s*;", RegexOptions.Multiline);
+
+                if (output.Success)
+                    source = Regex.Replace(source.Remove(output.Index, output.Length), $@"\b{output.Groups[1].Value}\b", "gl_FragColor");
+            }
+
+            return Regex.Replace(source, @"\btexture\s*\(", "texture2D(");
+        }
 
         /// <summary>The most a texture's anisotropy can be: 1 where it isn't supported (an extension before OpenGL 4.6, though
         /// nearly everywhere).</summary>
@@ -246,7 +284,8 @@ namespace UILayout
 
         /// <summary>
         /// Makes a program of a vertex and a fragment shader, given without a #version line: they get the one for this
-        /// OpenGL. The attributes get the locations 0, 1, ...
+        /// OpenGL. The attributes get the locations 0, 1, ... For OpenGL ES 2, shaders in the others' language are rewritten:
+        /// simple ones only, with each "in" and "out" at the start of a line, and one output.
         /// </summary>
         public uint CreateProgram(string vertexSource, string fragmentSource, params string[] attributes)
         {
@@ -291,6 +330,8 @@ namespace UILayout
         uint Compile(uint type, string source)
         {
             uint shader = createShader(type);
+
+            if (IsES2) source = ToES2(type, source);
 
             fixed (byte* bytes = Encoding.UTF8.GetBytes(ShaderHeader + source + "\0")) shaderSource(shader, 1, &bytes, null);
 

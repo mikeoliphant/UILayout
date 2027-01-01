@@ -19,22 +19,45 @@ public static class WindowLoop
 
     /// <summary>
     /// Runs the loop on the calling thread until <see cref="Quit"/>. An exception thrown by a window's event handler
-    /// or a timer ends the loop and is rethrown here.
+    /// or a timer ends the loop and is rethrown here; one thrown before the loop ran (by a handler, as a window was sized)
+    /// is rethrown at once.
     /// </summary>
     public static void Run()
     {
-        quit = false;
-        failure = null;
+        Run(null);
+    }
 
+    /// <summary>Runs the loop, as <see cref="Run()"/>, with something to do first.</summary>
+    /// <param name="start">Called first, as part of the loop: what shows the first window, for example. If it calls
+    /// <see cref="Quit"/> or throws, the loop ends without waiting for anything.</param>
+    public static void Run(Action? start)
+    {
+        // A Quit from before is cleared: closing the last loop's window may have called it after that loop ended
+        quit = false;
+
+        try
+        {
+            if (failure == null) start?.Invoke();
+
+            if (!quit && (failure == null)) RunPlatformLoop();
+
+            failure?.Throw();
+        }
+        finally
+        {
+            failure = null;
+        }
+    }
+
+    static void RunPlatformLoop()
+    {
         if (OperatingSystem.IsWindows()) Win32Window.RunLoop();
         else if (OperatingSystem.IsLinux()) X11Window.RunLoop();
         else if (OperatingSystem.IsMacOS()) CocoaWindow.RunLoop();
         else throw new PlatformNotSupportedException("UILayout.Windowing supports Windows, Linux (X11) and macOS");
-
-        failure?.Throw();
     }
 
-    /// <summary>Ends <see cref="Run"/>. May be called from any thread.</summary>
+    /// <summary>Ends <see cref="Run()"/>. May be called from any thread. Does nothing while no loop runs.</summary>
     public static void Quit()
     {
         quit = true;

@@ -84,13 +84,16 @@ namespace UILayout.Test
         }
 
         /// <summary>A key event (an NSEventType) of a Mac key code, with the characters it types.</summary>
-        public static void Key(IntPtr view, nuint type, int code, string characters, uint flags)
+        public static void Key(IntPtr view, nuint type, int code, string characters, uint flags) =>
+            WindowKey(Window(view), type, code, characters, flags);
+
+        static void WindowKey(IntPtr window, nuint type, int code, string characters, uint flags)
         {
             IntPtr text = String(characters);
 
             Post(KeyEvent(objc_getClass("NSEvent"),
                 Sel("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"),
-                type, default, flags, 0, Send(Window(view), Sel("windowNumber")), IntPtr.Zero, text, text, 0, (ushort)code));
+                type, default, flags, 0, Send(window, Sel("windowNumber")), IntPtr.Zero, text, text, 0, (ushort)code));
         }
 
         /// <summary>The wheel, by lines, or a trackpad, by pixels: given to the view itself, as the event has no window.</summary>
@@ -233,6 +236,17 @@ namespace UILayout.Test
 
         /// <summary>The window's close button.</summary>
         public static void PerformClose(IntPtr view) => Send(Window(view), Sel("performClose:"), IntPtr.Zero);
+
+        /// <summary>Presses Return in an open dialog, for its default button, from any thread. (A file dialog's "ok:" does nothing.)</summary>
+        public static void AcceptModal()
+        {
+            const int returnKey = 36;
+
+            IntPtr dialog = Send(App, Sel("modalWindow"));
+
+            WindowKey(dialog, 10, returnKey, "\r", 0); // NSEventTypeKeyDown
+            WindowKey(dialog, 11, returnKey, "\r", 0); // NSEventTypeKeyUp
+        }
 
         /// <summary>Ends an open dialog, from any thread.</summary>
         public static void AbortModal()

@@ -59,10 +59,6 @@ namespace UILayout
                 host.SetLayout(layout);
 
                 lastTotalScale = layout.TotalScale;
-
-                // An app's own process: the native file dialogs (GTK on Linux), as the Skia window has. The
-                // host turns them off on Linux for plugin editors, which run in the DAW's process.
-                layout.UseExternalFileDialogs = false;
             }
             catch
             {
@@ -159,27 +155,35 @@ namespace UILayout
 
             using (WindowLoop.StartTimer(FrameInterval, Tick))
             {
-                // A frame drawn before the window shows, and one as it shows: otherwise it shows its blank background
-                // until the first tick
-                Tick(0);
-
-                window.Show();
-
-                host?.Redraw();
-
-                Tick(0);
-
-                window.Focus();
-
                 try
                 {
-                    WindowLoop.Run();
+                    WindowLoop.Run(Start);
                 }
                 finally
                 {
                     CloseHost();
                 }
             }
+        }
+
+        // The app may close the window in any of these updates
+        void Start()
+        {
+            // A frame drawn before the window shows, and one as it shows: otherwise it shows its blank background
+            // until the first tick
+            Tick(0);
+
+            if (host == null) return;
+
+            window.Show();
+
+            host?.Redraw();
+
+            Tick(0);
+
+            if (host == null) return;
+
+            window.Focus();
         }
 
         /// <summary>Closes the window, as its close button does without asking: <see cref="Run"/> returns.</summary>
@@ -310,7 +314,7 @@ namespace UILayout
 
                 case WindowInputEventType.MouseDown:
                 case WindowInputEventType.MouseUp:
-                    host.MouseButton((int)e.Button, e.Type == WindowInputEventType.MouseDown, e.X, e.Y);
+                    host.MouseButton((EMouseButton)e.Button, e.Type == WindowInputEventType.MouseDown, e.X, e.Y);
 
                     return true;
 

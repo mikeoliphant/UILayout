@@ -34,9 +34,6 @@ namespace UILayout
     /// </summary>
     public abstract class SplitPanel : ListUIElement
     {
-        // The strip that takes the mouse: the line drawn in it is thinner
-        const float DividerSize = 9;
-
         readonly bool isVertical;
         readonly UIElement first;
         readonly UIElement second;
@@ -44,6 +41,9 @@ namespace UILayout
 
         float? share;
         float? defaultShare;
+        float dividerSize = 9;
+        bool showGrip = true;
+        bool showLine = true;
         float minFirstSize = 70;
         float minSecondSize = 70;
 
@@ -130,6 +130,48 @@ namespace UILayout
                 minSecondSize = Math.Max(value, 0);
 
                 UpdateContentLayout();
+            }
+        }
+
+        /// <summary>The width of the strip that can be dragged (9 by default). The line drawn in it is thinner.</summary>
+        public float DividerSize
+        {
+            get { return dividerSize; }
+
+            set
+            {
+                dividerSize = Math.Max(value, 0);
+
+                UpdateContentLayout();
+            }
+        }
+
+        /// <summary>
+        /// Whether the divider has a line along its whole length (true by default). Without it there's only the grip, which is enough
+        /// between two elements with outlines of their own, such as a <see cref="Section"/>. It can be dragged all the same.
+        /// </summary>
+        public bool ShowLine
+        {
+            get { return showLine; }
+
+            set
+            {
+                showLine = value;
+
+                divider.InvalidateVisual();
+            }
+        }
+
+        /// <summary>Whether the divider has a grip in its middle, to show that it can be dragged (on by default).</summary>
+        public bool ShowGrip
+        {
+            get { return showGrip; }
+
+            set
+            {
+                showGrip = value;
+
+                divider.InvalidateVisual();
             }
         }
 
@@ -284,6 +326,8 @@ namespace UILayout
         {
             const float LineSize = 1;
             const float ActiveLineSize = 3;
+            const float GripSize = 5;
+            const float GripLength = 40;
 
             readonly SplitPanel panel;
 
@@ -311,16 +355,31 @@ namespace UILayout
 
                 if (panel.isVertical)
                 {
-                    line.Y += (line.Height - size) / 2;
+                    line.Y += MathF.Floor((line.Height - size) / 2);
                     line.Height = size;
                 }
                 else
                 {
-                    line.X += (line.Width - size) / 2;
+                    line.X += MathF.Floor((line.Width - size) / 2);
                     line.Width = size;
                 }
 
-                Layout.Current.GraphicsContext.DrawRectangle(line, isActive ? theme.Accent : theme.Border);
+                if (panel.showLine)
+                    Layout.Current.GraphicsContext.DrawRectangle(line, isActive ? theme.Accent : theme.Border);
+
+                if (panel.showGrip)
+                    DrawGrip(isActive ? theme.Accent : UIColor.Lerp(theme.Border, theme.MutedText, 0.5f));
+            }
+
+            void DrawGrip(UIColor color)
+            {
+                float width = panel.isVertical ? GripLength : GripSize;
+                float height = panel.isVertical ? GripSize : GripLength;
+
+                RectF grip = new RectF(ContentBounds.X + MathF.Floor((ContentBounds.Width - width) / 2),
+                    ContentBounds.Y + MathF.Floor((ContentBounds.Height - height) / 2), width, height);
+
+                Layout.Current.GraphicsContext.DrawRectangle(grip, color);
             }
 
             public override void HandleMouseOverChanged(bool isOver, in Vector2 lastPosition, in Vector2 position)

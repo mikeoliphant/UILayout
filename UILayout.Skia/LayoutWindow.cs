@@ -1,6 +1,5 @@
 using System;
 using System.Numerics;
-using SkiaSharp;
 using UILayout.Windowing;
 
 namespace UILayout
@@ -16,21 +15,19 @@ namespace UILayout
     /// - The layout is updated about 60 times a second, on the thread that runs <see cref="Run"/> (the thread that
     ///   created the window), and drawn when something is dirty.
     ///
-    /// The same as the MonoGame backend's LayoutWindow, for a SkiaLayout. One per process: a UILayout layout is the
+    /// The same as the OpenGL backend's LayoutWindow, for a SkiaLayout. One per process: a UILayout layout is the
     /// process's (Layout.Current).
     /// </summary>
-    public unsafe class LayoutWindow : IDisposable
+    public class LayoutWindow : IDisposable
     {
         static readonly TimeSpan FrameInterval = TimeSpan.FromSeconds(1 / 60.0);
 
         readonly NativeWindow window;
-        SKSurface surface;
-        byte* pixels;
-        int pixelsWidth, pixelsHeight, rowBytes;
+        readonly LayoutPainter painter;
         // The scale drawn at (the layout's TotalScale, when last applied)
         double scale;
         bool mouseVisible = true;
-        bool leftDown;
+        bool isTouching;
         readonly bool[] keysDown = new bool[256];
         bool closed;
 
@@ -49,6 +46,7 @@ namespace UILayout
             Layout = layout ?? throw new ArgumentNullException(nameof(layout));
 
             window = NativeWindow.CreateTopLevel(title, Math.Max(width, 1), Math.Max(height, 1), resizable);
+            painter = new LayoutPainter(window, layout);
 
             try
             {
@@ -62,7 +60,7 @@ namespace UILayout
 
                 SetClientSize(Pixels(width), Pixels(height));
 
-                CreateSurface(window.ClientWidth, window.ClientHeight);
+                painter.SetSize(window.ClientWidth, window.ClientHeight, scale);
             }
             catch
             {
@@ -154,28 +152,35 @@ namespace UILayout
 
             using (WindowLoop.StartTimer(FrameInterval, Tick))
             {
-                // Drawn before the window shows, and shown as it shows: otherwise it shows a blank window first
-                Layout.Update(0);
-                Layout.UpdateLayout();
-                Layout.AddDirtyRect(Layout.Bounds);
-
-                Render();
-
-                window.Show();
-
-                Redraw();
-
-                window.Focus();
-
                 try
                 {
-                    WindowLoop.Run();
+                    WindowLoop.Run(Start);
                 }
                 finally
                 {
                     CloseLayout();
                 }
             }
+        }
+
+        void Start()
+        {
+            // Drawn before the window shows, and shown as it shows: otherwise it shows a blank window first
+            Layout.Update(0);
+
+            // The app closed the window in its first update
+            if (closed) return;
+
+            Layout.UpdateLayout();
+            Layout.AddDirtyRect(Layout.Bounds);
+
+            Render();
+
+            window.Show();
+
+            Redraw();
+
+            window.Focus();
         }
 
         /// <summary>Closes the window, as its close button does without asking: <see cref="Run"/> returns.</summary>
@@ -206,10 +211,13 @@ namespace UILayout
 
                 ResizeForScale(oldScale);
 
-                CreateSurface(window.ClientWidth, window.ClientHeight);
+                painter.SetSize(window.ClientWidth, window.ClientHeight, scale);
             }
 
             Layout.Update((float)secondsElapsed);
+
+            // The update closed the window (an exit button, for example)
+            if (closed) return;
 
             Render();
         }
@@ -224,81 +232,15 @@ namespace UILayout
             Render();
         }
 
-        // Draws the dirty area and shows it. The canvas is clipped to the dirty area's pixels, so what is drawn and what
-        // is shown are the same pixels.
-        void Render()
-        {
-            if (!Layout.HaveDirty) return;
-
-            RectF dirty = Layout.DirtyRect;
-            dirty.IntersectWith(Layout.Bounds);
-
-            int left = Math.Clamp((int)Math.Floor(dirty.X * scale), 0, pixelsWidth);
-            int top = Math.Clamp((int)Math.Floor(dirty.Y * scale), 0, pixelsHeight);
-            int right = Math.Clamp((int)Math.Ceiling(dirty.Right * scale), 0, pixelsWidth);
-            int bottom = Math.Clamp((int)Math.Ceiling(dirty.Bottom * scale), 0, pixelsHeight);
-
-            // The elements drawn are the ones in those whole pixels, which are all cleared: an element only in the part
-            // of a pixel outside the dirty area (a frame's edge just below it) is drawn again too
-            Layout.DirtyRect = new RectF((float)(left / scale), (float)(top / scale), (float)((right - left) / scale),
-                (float)((bottom - top) / scale));
-
-            SKCanvas canvas = surface.Canvas;
-
-            canvas.Save();
-            canvas.ResetMatrix();
-            canvas.ClipRect(new SKRect(left, top, right, bottom));
-            canvas.Clear(ClearColor.NativeColor);
-            canvas.SetMatrix(SKMatrix.CreateScale((float)scale, (float)scale));
-
-            Layout.GraphicsContext.BeginDraw();
-            Layout.Draw();
-            Layout.GraphicsContext.EndDraw();
-
-            canvas.Restore();
-            canvas.Flush();
-
-            if ((right > left) && (bottom > top))
-            {
-                window.PresentPixels(new ReadOnlySpan<byte>(pixels, rowBytes * pixelsHeight), pixelsWidth, pixelsHeight,
-                    rowBytes, left, top, right - left, bottom - top);
-            }
-        }
-
-        // The image the layout draws into, the window's size in pixels; the layout's bounds in units
-        void CreateSurface(int width, int height)
-        {
-            width = Math.Max(width, 1);
-            height = Math.Max(height, 1);
-
-            surface?.Dispose();
-
-            surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
-
-            // A raster surface's pixels stay where they are for its lifetime
-            using (SKPixmap pixmap = surface.PeekPixels())
-            {
-                pixels = (byte*)pixmap.GetPixels();
-                rowBytes = pixmap.RowBytes;
-            }
-
-            pixelsWidth = width;
-            pixelsHeight = height;
-
-            Layout.GraphicsContext.Canvas = surface.Canvas;
-
-            Layout.SetBounds(new RectF(0, 0, (float)(width / scale), (float)(height / scale)));
-            Layout.UpdateLayout();
-            Layout.AddDirtyRect(Layout.Bounds);
-        }
+        void Render() => painter.Render(ClearColor);
 
         void OnResized(int width, int height)
         {
             if (closed || (width <= 0) || (height <= 0)) return; // minimized
 
-            if ((width == pixelsWidth) && (height == pixelsHeight)) return;
+            if (painter.HasSize(width, height)) return;
 
-            CreateSurface(width, height);
+            painter.SetSize(width, height, scale);
 
             Render();
         }
@@ -319,7 +261,7 @@ namespace UILayout
 
             if (!window.ResizesWithScale) ResizeForScale(oldScale);
 
-            CreateSurface(window.ClientWidth, window.ClientHeight);
+            painter.SetSize(window.ClientWidth, window.ClientHeight, scale);
 
             Render();
         }
@@ -344,9 +286,7 @@ namespace UILayout
 
             Layout.GraphicsContext.Canvas = null;
 
-            surface?.Dispose();
-            surface = null;
-            pixels = null;
+            painter.Dispose();
         }
 
         // The scale changed (from oldScale to the one drawn at now): the window keeps its size in layout units, at
@@ -410,7 +350,7 @@ namespace UILayout
 
                     input.SetMousePosition(position);
 
-                    if (leftDown)
+                    if (isTouching)
                         Layout.HandleTouch(new Touch { Position = position, TouchState = ETouchState.Moved });
 
                     return true;
@@ -419,18 +359,20 @@ namespace UILayout
                 case WindowInputEventType.MouseDown:
                 case WindowInputEventType.MouseUp:
                 {
-                    if (e.Button != MouseButton.Left) return false;
-
                     Vector2 position = Position(e);
-
-                    leftDown = e.Type == WindowInputEventType.MouseDown;
+                    bool isDown = e.Type == WindowInputEventType.MouseDown;
 
                     input.SetMousePosition(position);
+                    input.SetMouseButton((EMouseButton)e.Button, isDown);
+
+                    if (e.Button != MouseButton.Left) return true;
+
+                    isTouching = isDown;
 
                     Layout.HandleTouch(new Touch
                     {
                         Position = position,
-                        TouchState = leftDown ? ETouchState.Pressed : ETouchState.Released
+                        TouchState = isDown ? ETouchState.Pressed : ETouchState.Released
                     });
 
                     return true;
@@ -444,7 +386,7 @@ namespace UILayout
 
                 case WindowInputEventType.MouseLeave:
                     // Off the window: the mouse is over nothing (a drag goes on outside it)
-                    if (!leftDown)
+                    if (!input.IsAnyMouseButtonHeld)
                         input.SetMousePosition(new Vector2(float.MinValue, float.MinValue));
 
                     return false;

@@ -1,0 +1,4 @@
+is_global = true
+
+# Imported by Trimming.props
+dotnet_analyzer_diagnostic.category-Trimming.severity = error

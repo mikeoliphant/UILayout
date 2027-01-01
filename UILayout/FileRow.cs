@@ -1,5 +1,4 @@
 ﻿// Uses the desktop's file dialogs (Layout.FileDialogs.cs): not on Android
-#if !ANDROID
 using System;
 using System.IO;
 
@@ -27,11 +26,9 @@ namespace UILayout
 
             HorizontalAlignment = EHorizontalAlignment.Stretch;
             ChildSpacing = 10;
+            MatchAutoSize = true;
 
-            Children.Add(labelText = new TextBlock(label)
-            {
-                VerticalAlignment = EVerticalAlignment.Center
-            });
+            Children.Add(labelText = new TextBlock(label));
 
             // Stretched, so the button is at the right edge
             Children.Add(pathBox = new TextBox(MaxPathLength)
@@ -64,6 +61,12 @@ namespace UILayout
         /// <summary>Gives the folder the dialog starts in when the path has none (it may return null).</summary>
         public Func<string> DefaultFolder { get; set; }
 
+        /// <summary>
+        /// Where the dialog starts when the path has no folder, instead of <see cref="DefaultFolder"/>. It also remembers what is
+        /// chosen, for other rows and dialogs with the same memory.
+        /// </summary>
+        public FolderMemory Memory { get; set; }
+
         /// <summary>The path in the box, without surrounding spaces or quotes (as in a path copied with Windows' "Copy as path").</summary>
         public string FilePath
         {
@@ -81,12 +84,15 @@ namespace UILayout
             string startFolder = IsFolder ? FilePath : Path.GetDirectoryName(FilePath);
 
             if (!Directory.Exists(startFolder))
-                startFolder = DefaultFolder?.Invoke();
+                startFolder = (Memory != null) ? Memory.StartFolder : DefaultFolder?.Invoke();
 
             string path = IsFolder ? Layout.Current.GetFolder(startFolder) : Layout.Current.GetFile(startFolder, typeName, extension);
 
             if (string.IsNullOrEmpty(path))
                 return;
+
+            if (Memory != null)
+                Memory.Last = IsFolder ? path : Path.GetDirectoryName(path);
 
             pathBox.SetText(path);
 
@@ -94,4 +100,3 @@ namespace UILayout
         }
     }
 }
-#endif

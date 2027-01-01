@@ -8,7 +8,6 @@ namespace UILayout
     struct MouseInput
     {
         public int X, Y, Wheel;
-        public bool LeftDown;
     }
 
     /// <summary>
@@ -32,12 +31,18 @@ namespace UILayout
 
         // Input since the last update, read by InputManager
         int mouseX, mouseY, wheel;
-        bool leftDown, leftSeen, leftReleasePending, middleDown, rightDown;
+
+        // By EMouseButton; seen and release pending as for the keys below
+        readonly bool[] buttonsDown = new bool[InputManager.MouseButtonCount];
+        readonly bool[] buttonsSeen = new bool[InputManager.MouseButtonCount];
+        readonly bool[] buttonsReleasePending = new bool[InputManager.MouseButtonCount];
+
         readonly bool[] keysDown = new bool[KeyCount];
 
-        // Fingers on a touch screen: what happened since it was read, in order, and the ones down (as last read)
-        readonly List<Touch> touchEvents = new List<Touch>();
-        readonly List<Touch> touchesDown = new List<Touch>();
+        // Keys down when last read; and keys pressed and released again before they were read, kept down for that read so the
+        // press isn't lost
+        readonly bool[] keysSeen = new bool[KeyCount];
+        readonly bool[] keysReleasePending = new bool[KeyCount];
 
         /// <param name="nativeWindow">The window to draw into (HWND, X11 Window, NSView).</param>
         /// <param name="width">Its width in window pixels.</param>
@@ -105,9 +110,6 @@ namespace UILayout
 
             Layout = layout;
 
-#if !ANDROID
-            layout.UseExternalFileDialogs = OperatingSystem.IsLinux(); // no GTK dialogs inside the DAW's process
-#endif
             layout.SetHost(this);
             layout.SetBounds(new RectF(0, 0, ScreenWidth, ScreenHeight));
             layout.UpdateLayout();
@@ -154,6 +156,9 @@ namespace UILayout
 
             Layout?.Update(secondsElapsed);
 
+            // The update closed the window (an exit button, for example)
+            if (Device == null) return;
+
             if (RedrawOnlyWhenDirty && !redrawNeeded && ((Layout == null) || !Layout.HaveDirty)) return;
 
             redrawNeeded = false;
@@ -191,38 +196,28 @@ namespace UILayout
             mouseY = y;
         }
 
-        /// <summary>button: 0 = left, 1 = right, 2 = middle.</summary>
-        public void MouseButton(int button, bool down, int x, int y)
+        public void MouseButton(EMouseButton button, bool down, int x, int y)
         {
             MouseMove(x, y);
 
-            switch (button)
+            int b = (int)button;
+
+            if ((b < 0) || (b >= buttonsDown.Length))
+                return;
+
+            if (down)
             {
-                case 0:
-                    if (down)
-                    {
-                        leftDown = true;
-                        leftSeen = false;
-                        leftReleasePending = false;
-                    }
-                    else if (leftSeen)
-                    {
-                        leftDown = false;
-                    }
-                    else
-                    {
-                        // Pressed and released between two polls: keep the press visible for one poll.
-                        leftReleasePending = true;
-                    }
-                    break;
-
-                case 1:
-                    rightDown = down;
-                    break;
-
-                case 2:
-                    middleDown = down;
-                    break;
+                buttonsDown[b] = true;
+                buttonsSeen[b] = false;
+                buttonsReleasePending[b] = false;
+            }
+            else if (buttonsDown[b])
+            {
+                // Pressed and released between two polls: keep the press visible for one poll.
+                if (!buttonsSeen[b])
+                    buttonsReleasePending[b] = true;
+                else
+                    buttonsDown[b] = false;
             }
         }
 
@@ -233,7 +228,7 @@ namespace UILayout
         /// while a button is down (a drag goes on outside the window).</summary>
         public void MouseLeave()
         {
-            if (!leftDown && !rightDown && !middleDown)
+            if (!buttonsDown.Contains(true))
                 MouseMove(OutsideWindow, OutsideWindow);
         }
 
@@ -248,77 +243,29 @@ namespace UILayout
         /// <param name="y">Where it is, in window pixels.</param>
         public void TouchInput(int id, ETouchState state, float x, float y)
         {
-            Touch touch = new Touch { TouchID = id, TouchState = state, Position = new System.Numerics.Vector2(x, y) };
+            if (Layout == null) return;
 
-            // Several moves between two updates are one
-            if (state == ETouchState.Moved)
-            {
-                int last = touchEvents.FindLastIndex(e => e.TouchID == id);
-
-                if ((last >= 0) && (touchEvents[last].TouchState == ETouchState.Moved))
-                {
-                    touchEvents[last] = touch;
-
-                    return;
-                }
-            }
-
-            touchEvents.Add(touch);
-        }
-
-        /// <summary>
-        /// Adds this update's touches (in window pixels): one for each finger. A finger's further events wait for the next
-        /// updates, so a quick tap's press is seen before its release. One that is down and did nothing is Held.
-        /// </summary>
-        internal void GetTouches(List<Touch> touches)
-        {
-            int first = touches.Count;
-
-            for (int i = 0; i < touchEvents.Count;)
-            {
-                Touch touch = touchEvents[i];
-
-                if (IndexOfTouch(touches, first, touch.TouchID) >= 0)
-                {
-                    i++;
-
-                    continue;
-                }
-
-                touches.Add(touch);
-                touchEvents.RemoveAt(i);
-            }
-
-            foreach (Touch down in touchesDown)
-            {
-                if (IndexOfTouch(touches, first, down.TouchID) < 0)
-                    touches.Add(down with { TouchState = ETouchState.Held });
-            }
-
-            touchesDown.Clear();
-
-            for (int i = first; i < touches.Count; i++)
-            {
-                if ((touches[i].TouchState != ETouchState.Released) && (touches[i].TouchState != ETouchState.Invalid))
-                    touchesDown.Add(touches[i]);
-            }
-        }
-
-        static int IndexOfTouch(List<Touch> touches, int start, int id)
-        {
-            for (int i = start; i < touches.Count; i++)
-            {
-                if (touches[i].TouchID == id) return i;
-            }
-
-            return -1;
+            Layout.InputManager.TouchInput(id, state, new System.Numerics.Vector2(x, y) / Layout.TotalScale);
         }
 
         public void Key(InputKey key, bool down)
         {
             int code = (int)key;
 
-            if ((code >= 0) && (code < KeyCount)) keysDown[code] = down;
+            if ((code < 0) || (code >= KeyCount)) return;
+
+            if (down)
+            {
+                keysDown[code] = true;
+                keysReleasePending[code] = false;
+            }
+            else if (keysDown[code])
+            {
+                if (keysSeen[code])
+                    keysDown[code] = false;
+                else
+                    keysReleasePending[code] = true;
+            }
         }
 
         /// <summary>Typed text. Returns true if an element (for example a focused text box) used it.</summary>
@@ -331,6 +278,9 @@ namespace UILayout
         public void ReleaseAllKeys()
         {
             Array.Clear(keysDown);
+            Array.Clear(keysReleasePending);
+
+            Layout?.InputManager.CancelClicks();
         }
 
         /// <summary>Release all keys and mouse buttons, and end all touches, for example when the owner loses track of the input altogether.</summary>
@@ -338,36 +288,45 @@ namespace UILayout
         {
             ReleaseAllKeys();
 
-            if (leftDown) MouseButton(0, false, mouseX, mouseY);
+            for (int b = 0; b < buttonsDown.Length; b++)
+                MouseButton((EMouseButton)b, false, mouseX, mouseY);
 
-            rightDown = false;
-            middleDown = false;
-
-            // Of the fingers' events only the end is left
-            touchEvents.Clear();
-
-            foreach (Touch down in touchesDown)
-                touchEvents.Add(down with { TouchState = ETouchState.Invalid });
+            Layout?.InputManager.ReleaseAllTouches();
         }
 
-        internal void GetKeys(bool[] keys) => keysDown.CopyTo(keys, 0);
-
-        internal MouseInput GetMouse()
+        internal void GetKeys(bool[] keys)
         {
-            var mouse = new MouseInput { X = mouseX, Y = mouseY, Wheel = wheel, LeftDown = leftDown };
+            keysDown.CopyTo(keys, 0);
+            keysDown.CopyTo(keysSeen, 0);
 
-            if (leftDown)
+            // Seen down now, up from the next read
+            for (int i = 0; i < KeyCount; i++)
             {
-                leftSeen = true;
-
-                if (leftReleasePending)
+                if (keysReleasePending[i])
                 {
-                    leftDown = false;
-                    leftReleasePending = false;
+                    keysDown[i] = false;
+                    keysReleasePending[i] = false;
+                }
+            }
+        }
+
+        /// <param name="buttons">Gets which buttons are down, by EMouseButton.</param>
+        internal MouseInput GetMouse(bool[] buttons)
+        {
+            buttonsDown.CopyTo(buttons, 0);
+            buttonsDown.CopyTo(buttonsSeen, 0);
+
+            // Seen down now, up from the next read
+            for (int b = 0; b < buttonsDown.Length; b++)
+            {
+                if (buttonsReleasePending[b])
+                {
+                    buttonsDown[b] = false;
+                    buttonsReleasePending[b] = false;
                 }
             }
 
-            return mouse;
+            return new MouseInput { X = mouseX, Y = mouseY, Wheel = wheel };
         }
 
         // ---- lifetime -------------------------------------------------------------------

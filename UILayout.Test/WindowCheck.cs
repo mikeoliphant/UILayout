@@ -469,29 +469,22 @@ namespace UILayout.Test
 
         // ---- the file dialog (macOS) ------------------------------------------------------------------------------
 
-        // Opened as an app does, from a frame; another thread cancels it
+        // Opened as an app does, from a frame; another thread cancels or accepts them
         IEnumerable<double> DialogSteps()
         {
             if (OperatingSystem.IsMacOS())
             {
-                var cancel = new Thread(() =>
-                {
-                    Thread.Sleep(3000);
+                string folder = Directory.CreateTempSubdirectory("dialog-check").FullName;
 
-                    Screenshot("dialog");
+                Check(Dialog("dialog", false, () => Layout.Current.GetFile(folder, "Wave Files", "wav")) == null, "the file dialog was cancelled");
+                Check(Dialog("dialog-folder", false, () => Layout.Current.GetFolder(folder)) == null, "the folder dialog was cancelled");
 
-                    MacEvents.AbortModal();
-                });
+                string file = Dialog("dialog-save", true, () => Layout.Current.GetSaveFile(folder, "check", "Wave Files", "wav"));
 
-                cancel.Start();
+                Check(Path.GetFileName(file) == "check.wav", "the save dialog gave the name, with its extension: " + file);
+                Check(Path.GetFileName(Path.GetDirectoryName(file)) == Path.GetFileName(folder), "the save dialog started in the folder");
 
-                Stopwatch clock = Stopwatch.StartNew();
-                string file = Layout.Current.GetFile(null, "Wave Files", "wav");
-
-                Check(file == null, "the dialog was cancelled");
-                Check(clock.Elapsed.TotalSeconds > 2, "the dialog was open");
-
-                cancel.Join();
+                Directory.Delete(folder);
 
                 int start = ticks;
 
@@ -504,6 +497,43 @@ namespace UILayout.Test
             closeAsked = true;
 
             window.Close();
+        }
+
+        // Shows a dialog, takes a screenshot of it, and closes it
+        string Dialog(string name, bool accept, Func<string> show)
+        {
+            using var closed = new ManualResetEventSlim();
+
+            var close = new Thread(() =>
+            {
+                Thread.Sleep(3000);
+
+                Screenshot(name);
+
+                if (accept)
+                {
+                    MacEvents.AcceptModal();
+
+                    // Not left open if that did nothing
+                    if (closed.Wait(5000))
+                        return;
+                }
+
+                MacEvents.AbortModal();
+            });
+
+            close.Start();
+
+            Stopwatch clock = Stopwatch.StartNew();
+            string path = show();
+
+            closed.Set();
+
+            Check(clock.Elapsed.TotalSeconds > 2, name + " was open");
+
+            close.Join();
+
+            return path;
         }
 
         // ---- a Retina display (macOS) -----------------------------------------------------------------------------

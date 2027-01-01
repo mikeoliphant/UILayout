@@ -222,6 +222,13 @@ namespace UILayout.Test
 
             buttons.Children.Add(new TextButton("Native File Selection", () => Layout.Current.ShowPopup(fileRows)));
 
+            buttons.Children.Add(new TextButton("Native File Save", () =>
+            {
+                string path = Layout.Current.GetSaveFile(textFiles, "Test.txt", "Text Files", "txt");
+
+                Layout.Current.ShowContinuePopup("Path Selected:\n\n" + (path ?? "None"));
+            }));
+
             buttons.Children.Add(new TextButton("Show Clipboard Text", () =>
                 Layout.Current.ShowContinuePopup(Layout.Current.GetClipboardText() ?? "No text on the clipboard")));
 
@@ -230,6 +237,9 @@ namespace UILayout.Test
 
             return Section(Header("Popups"), buttons);
         }
+
+        // Shared by the row for a file and the save dialog: each starts where the other was last
+        readonly FolderMemory textFiles = new FolderMemory { Default = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
 
         // A file's path and a folder's, typed or chosen in the system's dialogs
         InputDialog CreateFileRowDialog()
@@ -247,7 +257,7 @@ namespace UILayout.Test
             rows.Children.Add(new FileRow("File:", null, "Text Files", "txt")
             {
                 LabelWidth = LabelWidth,
-                DefaultFolder = () => documents
+                Memory = textFiles
             });
 
             rows.Children.Add(new FileRow("Folder:", documents, null, null)
@@ -382,6 +392,7 @@ namespace UILayout.Test
             // The buttons are as high as the tallest of them, and the frame stretches to the row
             HorizontalStack buttons = new HorizontalStack()
             {
+                MatchAutoSize = true,
                 ChildSpacing = Spacing
             };
 
@@ -566,7 +577,7 @@ namespace UILayout.Test
                 Margin = new LayoutPadding(6, 0, 0, 0)
             });
 
-            if (content.HorizontalAlignment != EHorizontalAlignment.Left)
+            if (content.HorizontalAlignment is not (EHorizontalAlignment.Auto or EHorizontalAlignment.Left))
                 content.HorizontalAlignment = EHorizontalAlignment.Stretch;
 
             row.Children.Add(content);

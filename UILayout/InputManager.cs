@@ -11,6 +11,10 @@ namespace UILayout
         bool DoRepeat { get; set; }
         float RepeatDelay { get; set; }
 
+        /// <summary>
+        /// Moves the repeat on by the seconds, and returns whether the input repeats now. The <see cref="InputManager"/> calls it
+        /// once in each update.
+        /// </summary>
         bool CheckRepeat(InputManager inputManager, float secondsElapsed);
 
         bool IsDown(InputManager inputManager);
@@ -24,7 +28,7 @@ namespace UILayout
         public float InitialDelay { get; set; }
         public float RepeatDelay { get; set; }
 
-        bool inInitialRepeat;
+        bool inInitialRepeat = true;
         float secondsSinceRepeat { get; set; }
 
         // Repeats as the OS repeats typed text with its default keyboard settings (Windows: half a second, then about 30
@@ -91,13 +95,38 @@ namespace UILayout
         }
     }
 
+    /// <summary>The mouse's buttons, with the same numbers as UILayout.Windowing's MouseButton.</summary>
+    public enum EMouseButton
+    {
+        Left,
+        Right,
+        Middle
+    }
+
     public partial class InputManager
     {
         Dictionary<string, List<IInputMapping>> inputMappings = new Dictionary<string, List<IInputMapping>>();
-        float secondsElapsed;
+
+        // Every mapping once, whatever names it has, and the ones that repeat in this update
+        List<IInputMapping> allMappings = new List<IInputMapping>();
+        HashSet<IInputMapping> repeating = new HashSet<IInputMapping>();
 
         public int MouseWheelDelta { get; private set; }
         public Vector2 MousePosition { get; private set; }
+
+        /// <summary>How many buttons <see cref="EMouseButton"/> has.</summary>
+        public const int MouseButtonCount = 3;
+
+        // By EMouseButton, as of the last update
+        readonly bool[] mouseButtonsDown = new bool[MouseButtonCount];
+
+        /// <summary>
+        /// Whether a mouse button is down, for example to scroll by dragging with the middle one: only the left one makes touches.
+        /// </summary>
+        public bool IsMouseButtonDown(EMouseButton button)
+        {
+            return mouseButtonsDown[(int)button];
+        }
 
         public void AddMapping(string name, IInputMapping mapping)
         {
@@ -107,6 +136,9 @@ namespace UILayout
             }
 
             inputMappings[name].Add(mapping);
+
+            if (!allMappings.Contains(mapping))
+                allMappings.Add(mapping);
         }
 
         public void AddMappingAlias(string alias, string existingName)
@@ -152,6 +184,15 @@ namespace UILayout
             return false;
         }
 
+        /// <summary>
+        /// Whether the layout takes the key, or leaves it to the system. A remote's select key and Android's Back are only taken if
+        /// they're mapped (<see cref="IsKeyMapped"/>): Back leaves the app, and an app can have a use of its own for the other.
+        /// </summary>
+        public bool TakesKey(InputKey key)
+        {
+            return ((key != InputKey.Select) && (key != InputKey.BrowserBack)) || IsKeyMapped(key);
+        }
+
         public void SwapMappings(string name1, string name2)
         {
             List<IInputMapping> tmp = inputMappings[name1];
@@ -179,7 +220,7 @@ namespace UILayout
             {
                 foreach (IInputMapping mapping in inputMappings[name])
                 {
-                    if (mapping.WasPressed(this) || mapping.CheckRepeat(this, secondsElapsed))
+                    if (mapping.WasPressed(this) || repeating.Contains(mapping))
                     {
                         return true;
                     }
@@ -223,7 +264,7 @@ namespace UILayout
             {
                 foreach (IInputMapping mapping in inputMappings[name])
                 {
-                    if (mapping.WasReleased(this) || mapping.CheckRepeat(this, secondsElapsed))
+                    if (mapping.WasReleased(this) || repeating.Contains(mapping))
                     {
                         if (sender != null)
                         {
@@ -238,6 +279,116 @@ namespace UILayout
             return false;
         }
 
+        /// <summary>
+        /// What is pressed now won't click when it's released. The hosts call it when they release all keys: losing the keyboard
+        /// focus isn't a click.
+        /// </summary>
+        public void CancelClicks()
+        {
+            clickRequests.Clear();
+        }
+
+        // A touch screen's events since the last update, and the fingers that were down then
+        readonly List<Touch> touchEvents = new List<Touch>();
+        readonly List<Touch> touchesDown = new List<Touch>();
+
+        /// <summary>
+        /// A finger on a touch screen went down, moved or came up (Invalid: the system took the touch away). The host calls this from
+        /// its events, and the layout gets them in its next update. The mouse's touches don't come through here.
+        /// </summary>
+        /// <param name="id">Which finger, the same from down to up. Not 0, the mouse's.</param>
+        /// <param name="state">Pressed, Moved, Released or Invalid. Held is worked out here.</param>
+        /// <param name="position">Where it is, in layout units.</param>
+        public void TouchInput(int id, ETouchState state, in Vector2 position)
+        {
+            Touch touch = new Touch { TouchID = id, TouchState = state, Position = position };
+
+            // Several moves between two updates are one
+            if (state == ETouchState.Moved)
+            {
+                int last = touchEvents.FindLastIndex(e => e.TouchID == id);
+
+                if ((last >= 0) && (touchEvents[last].TouchState == ETouchState.Moved))
+                {
+                    touchEvents[last] = touch;
+
+                    return;
+                }
+            }
+
+            touchEvents.Add(touch);
+        }
+
+        /// <summary>
+        /// Ends all touches, for when the host loses track of them (its window goes away). They end as Invalid, so they aren't taps.
+        /// </summary>
+        public void ReleaseAllTouches()
+        {
+            // Of their events only the end is left
+            touchEvents.Clear();
+
+            foreach (Touch down in touchesDown)
+                touchEvents.Add(down with { TouchState = ETouchState.Invalid });
+        }
+
+        /// <summary>
+        /// Adds this update's touches of a touch screen, one for each finger, to the mouse's. A finger's further events wait for the
+        /// next updates, so a quick tap's press is seen before its release. One that is down and did nothing is Held. While a finger is
+        /// down and the mouse isn't, the first one is where the mouse is.
+        /// </summary>
+        void AddScreenTouches(List<Touch> touches)
+        {
+            int first = touches.Count;
+
+            for (int i = 0; i < touchEvents.Count;)
+            {
+                Touch touch = touchEvents[i];
+
+                if (IndexOfTouch(touches, first, touch.TouchID) >= 0)
+                {
+                    i++;
+
+                    continue;
+                }
+
+                touches.Add(touch);
+                touchEvents.RemoveAt(i);
+            }
+
+            foreach (Touch down in touchesDown)
+            {
+                if (IndexOfTouch(touches, first, down.TouchID) < 0)
+                    touches.Add(down with { TouchState = ETouchState.Held });
+            }
+
+            touchesDown.Clear();
+
+            for (int i = first; i < touches.Count; i++)
+            {
+                if (IsTouchDown(touches[i]))
+                    touchesDown.Add(touches[i]);
+            }
+
+            if ((first == 0) && (touches.Count > 0) && IsTouchDown(touches[0]))
+                MousePosition = touches[0].Position;
+        }
+
+        static bool IsTouchDown(in Touch touch)
+        {
+            return (touch.TouchState != ETouchState.Released) && (touch.TouchState != ETouchState.Invalid);
+        }
+
+        static int IndexOfTouch(List<Touch> touches, int start, int id)
+        {
+            for (int i = start; i < touches.Count; i++)
+            {
+                if (touches[i].TouchID == id)
+                    return i;
+            }
+
+            return -1;
+        }
+
         public void UpdateUserInterface(Layout userInterface)
         {
             foreach (Touch touch in GetTouches())
@@ -248,9 +399,16 @@ namespace UILayout
 
         public void Update(float secondsElapsed)
         {
-            this.secondsElapsed = secondsElapsed;
-
             PlatformUpdate(secondsElapsed);
+
+            // Here, not as inputs are read: they repeat at the same rate however many elements read them, or none
+            repeating.Clear();
+
+            foreach (IInputMapping mapping in allMappings)
+            {
+                if (mapping.CheckRepeat(this, secondsElapsed))
+                    repeating.Add(mapping);
+            }
         }
     }
 }

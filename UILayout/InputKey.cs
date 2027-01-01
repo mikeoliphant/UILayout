@@ -22,6 +22,8 @@ namespace UILayout
         Up = 38,
         Right = 39,
         Down = 40,
+        /// <summary>A TV remote's select key, in the middle of its arrows.</summary>
+        Select = 41,
         Insert = 45,
         Delete = 46,
         D0 = 48,
@@ -100,6 +102,8 @@ namespace UILayout
         RightControl = 163,
         LeftAlt = 164,
         RightAlt = 165,
+        /// <summary>A TV remote's back key, or Android's. Not Backspace, which is <see cref="Back"/>.</summary>
+        BrowserBack = 166,
         OemSemicolon = 186,
         OemPlus = 187,
         OemComma = 188,

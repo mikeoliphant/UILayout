@@ -1171,7 +1171,7 @@ internal unsafe class Win32Window : NativeWindow
         return m;
     }
 
-    // Generic modifier codes -> left/right-specific ones (MonoGame's Keys only has the specific ones).
+    // Generic modifier codes -> left/right-specific ones (UILayout's InputKey only has the specific ones).
     static int VirtualKey(nint wp, nint lp)
     {
         bool extended = ((lp >> 24) & 1) != 0;

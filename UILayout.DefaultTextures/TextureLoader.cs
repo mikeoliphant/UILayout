@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System;
+using System.IO;
 using UILayout;
 
 namespace UILayout.DefaultTextures
@@ -16,8 +17,15 @@ namespace UILayout.DefaultTextures
 
             using (Stream manifest = loader.OpenContentStream("Textures/ImageManifest.xml"))
             {
+                if (manifest == null)
+                    throw ImagesMissing(layout, "has no image sheets");
+
                 ImageManifest.Load(loader, manifest, layout);
             }
+
+            // Sheets of the app's own images only
+            if (!layout.TryGetImage("FrameFill", out _))
+                throw ImagesMissing(layout, "has image sheets, but without UILayout's own images");
 
             UITheme theme = layout.Theme;
 
@@ -58,6 +66,17 @@ namespace UILayout.DefaultTextures
                 theme.SmallFont = smallFont;
 
             layout.IsThemeLoaded = true;
+        }
+
+        static InvalidOperationException ImagesMissing(Layout layout, string problem)
+        {
+            if (layout.ImageAssembly == null)
+                return new InvalidOperationException("The assembly UILayout's default images are loaded from " + problem);
+
+            return new InvalidOperationException("Layout.ImageAssembly: " + layout.ImageAssembly.GetName().Name + " " + problem +
+                ". Its sheets replace UILayout's, so its project needs the UILayout.ImageSheetProcessor package, with " +
+                "ImageSheetIncludeReferences set to true (see \"Images\" in UILayout's README). Without images of its own, " +
+                "leave ImageAssembly unset.");
         }
     }
 }

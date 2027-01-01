@@ -5,6 +5,11 @@ namespace UILayout
 {
     public enum EHorizontalAlignment
     {
+        /// <summary>
+        /// What suits the element where it is: its container decides (<see cref="UIElement.GetAutoHorizontalAlignment"/>). At the
+        /// left, unless the container does something else.
+        /// </summary>
+        Auto,
         Left,
         Right,
         Center,
@@ -14,6 +19,11 @@ namespace UILayout
 
     public enum EVerticalAlignment
     {
+        /// <summary>
+        /// What suits the element where it is: its container decides (<see cref="UIElement.GetAutoVerticalAlignment"/>). Centered in
+        /// a <see cref="HorizontalStack"/>. Elsewhere at the top, or centered for a framed button, a drop-down or a text box.
+        /// </summary>
+        Auto,
         Top,
         Bottom,
         Center,
@@ -155,15 +165,26 @@ namespace UILayout
         public bool MatchParentHorizontalAlignment { get; set; }
         public bool MatchParentVerticalAlignment { get; set; }
 
-        /// <summary>
-        /// In a <see cref="HorizontalStack"/>, whether the element is as high as the tallest of the others there that have this on, so
-        /// the boxes in a row line up. On by default for framed buttons, drop-downs and text boxes. Only while its VerticalAlignment
-        /// is Center (their default) and it has no DesiredHeight. Elements without it (a knob, a list) don't count.
-        /// </summary>
-        public bool MatchRowHeight { get; set; }
+        /// <summary>What <see cref="EHorizontalAlignment.Auto"/> is for this type of element, where its container has no preference.</summary>
+        public virtual EHorizontalAlignment DefaultHorizontalAlignment
+        {
+            get { return EHorizontalAlignment.Left; }
+        }
 
-        // What MatchRowHeight makes it, without its margin: given by the stack for the call to SetBounds
-        internal float RowHeight { get; set; }
+        /// <summary>What <see cref="EVerticalAlignment.Auto"/> is for this type of element, where its container has no preference.</summary>
+        public virtual EVerticalAlignment DefaultVerticalAlignment
+        {
+            get { return EVerticalAlignment.Top; }
+        }
+
+        /// <summary>
+        /// Whether a stack's <see cref="ListUIElement.MatchAutoSize"/> applies to this type of element: to boxes that look right at
+        /// any size (framed buttons, drop-downs, text boxes), not to text, images or knobs.
+        /// </summary>
+        public virtual bool CanMatchAutoSize
+        {
+            get { return false; }
+        }
 
         public RectF ContentBounds { get => contentBounds; }
         public RectF LayoutBounds { get => layoutBounds; }
@@ -175,10 +196,10 @@ namespace UILayout
         public int CapturedTouchID { get; private set; }
         public DragDropHandler DragDropHandler { get; set; }
 
-        float lastDragY = 0;
+        Vector2 lastDragPosition;
         float totDrag = 0;
         UIElement tapElement;
-        DateTime lastTapTime = DateTime.MinValue;
+        long? lastTapTime; // Environment.TickCount64
         Vector2 lastTapPosition;
 
         public UIElement()
@@ -221,6 +242,24 @@ namespace UILayout
         {
             width = 0;
             height = 0;
+        }
+
+        /// <summary>
+        /// How a child whose HorizontalAlignment is Auto is aligned in this element. By default as its type has it
+        /// (<see cref="DefaultHorizontalAlignment"/>); a container with a preference overrides it.
+        /// </summary>
+        public virtual EHorizontalAlignment GetAutoHorizontalAlignment(UIElement child)
+        {
+            return child.DefaultHorizontalAlignment;
+        }
+
+        /// <summary>
+        /// How a child whose VerticalAlignment is Auto is aligned in this element. By default as its type has it
+        /// (<see cref="DefaultVerticalAlignment"/>); a container with a preference overrides it.
+        /// </summary>
+        public virtual EVerticalAlignment GetAutoVerticalAlignment(UIElement child)
+        {
+            return child.DefaultVerticalAlignment;
         }
 
         public virtual void SetBounds(in RectF bounds, UIElement parent)
@@ -269,7 +308,16 @@ namespace UILayout
             float layoutLeft = 0;
             float layoutTop = 0;
 
-            switch (HorizontalAlignment)
+            EHorizontalAlignment horizontalAlignment = HorizontalAlignment;
+            EVerticalAlignment verticalAlignment = VerticalAlignment;
+
+            if (horizontalAlignment == EHorizontalAlignment.Auto)
+                horizontalAlignment = (parent != null) ? parent.GetAutoHorizontalAlignment(this) : DefaultHorizontalAlignment;
+
+            if (verticalAlignment == EVerticalAlignment.Auto)
+                verticalAlignment = (parent != null) ? parent.GetAutoVerticalAlignment(this) : DefaultVerticalAlignment;
+
+            switch (horizontalAlignment)
             {
                 case EHorizontalAlignment.Left:
                     layoutLeft = bounds.Left;
@@ -293,7 +341,7 @@ namespace UILayout
                     break;
             }
 
-            switch (VerticalAlignment)
+            switch (verticalAlignment)
             {
                 case EVerticalAlignment.Top:
                     layoutTop = bounds.Top;
@@ -304,9 +352,6 @@ namespace UILayout
                     break;
 
                 case EVerticalAlignment.Center:
-                    if (MatchRowHeight && (DesiredHeight == 0))
-                        layoutHeight = Math.Max(layoutHeight, Math.Min(RowHeight + Margin.Top + Margin.Bottom, bounds.Height));
-
                     layoutTop = bounds.Top + (bounds.Height - layoutHeight) / 2;
                     break;
 
@@ -395,27 +440,31 @@ namespace UILayout
             Layout.Current.ReleaseTouch(touchID, this);
         }
 
+        /// <summary>Whether the touch ends a tap: released on the element it was pressed on, without having been dragged.</summary>
         protected bool IsTap(in Touch touch, UIElement element)
         {
             switch (touch.TouchState)
             {
                 case ETouchState.Pressed:
-                    lastDragY = touch.Position.Y;
+                    lastDragPosition = touch.Position;
                     totDrag = 0;
                     tapElement = element;
                     break;
                 case ETouchState.Moved:
                     if (element == tapElement)
                     {
-                        totDrag += Math.Abs(touch.Position.Y - lastDragY);
+                        totDrag += Vector2.Distance(touch.Position, lastDragPosition);
 
-                        lastDragY = touch.Position.Y;
+                        lastDragPosition = touch.Position;
                     }
                     break;
                 case ETouchState.Released:
                     if (element == tapElement)
                     {
                         tapElement = null;
+
+                        // A quick drag may have been released with no move seen
+                        totDrag += Vector2.Distance(touch.Position, lastDragPosition);
 
                         if (totDrag < 5)
                         {
@@ -431,14 +480,17 @@ namespace UILayout
             return false;
         }
 
+        /// <summary>Whether the touch ends the second of two quick taps in one place (a third starts over).</summary>
         public bool IsDoubleTap(in Touch touch, UIElement element)
         {
             if (IsTap(touch, element))
             {
-                DateTime now = DateTime.Now;
+                long now = Environment.TickCount64;
 
-                if (((now - lastTapTime).TotalSeconds < 0.5) && (Vector2.Distance(touch.Position, lastTapPosition) < 5))
+                if ((lastTapTime != null) && ((now - lastTapTime) < 500) && (Vector2.Distance(touch.Position, lastTapPosition) < 5))
                 {
+                    lastTapTime = null;
+
                     return true;
                 }
 

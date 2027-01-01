@@ -12,11 +12,7 @@ namespace UILayout
         {
             get
             {
-#if ANDROID
-                return false;
-#else
                 return Windowing.FileDrag.IsSupported;
-#endif
             }
         }
 
@@ -30,11 +26,7 @@ namespace UILayout
         /// </summary>
         public virtual bool DragFiles(params string[] paths)
         {
-#if ANDROID
-            return false;
-#else
             return Windowing.FileDrag.DragFiles(paths);
-#endif
         }
     }
 }

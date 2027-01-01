@@ -150,8 +150,8 @@ namespace ImageSheetProcessor
             return new ImageManifestSheet { Density = density };
         }
 
-        // Every sheet starts with a white pixel: the MonoGame backend draws plain rectangles with the one on the sheet
-        // it last drew from, so they don't break the sprite batch.
+        // Every sheet starts with a white pixel: the OpenGL backend draws plain rectangles with the one on the sheet
+        // it last drew from, so they don't break the batch.
         void AddWhitePixel(MaxRectsBinPack binPack, ProcImage outBitmap, ImageManifestSheet sheet)
         {
             int gutter = WhitePixelGutter;
