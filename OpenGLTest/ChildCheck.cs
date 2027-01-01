@@ -22,24 +22,20 @@ namespace UILayout
 
         static readonly UIColor ContentColor = new UIColor(200, 40, 40), StripColor = new UIColor(40, 40, 200);
 
-        class Child
+        class Child : IInputTarget
         {
             public NativeWindow Window;
             public GpuHost Host;
             public readonly List<WindowInputEvent> Events = new List<WindowInputEvent>();
             public int Resizes, Closes;
+            public Action<WindowInputEvent> Log;
 
             public Child(NativeWindow parent, int y, int height, UIColor color)
             {
                 Window = parent.CreateChild(0, y, Width, height);
                 Host = new GpuHost(Window.Handle, Window.ClientWidth, Window.ClientHeight) { ClearColor = color };
 
-                Window.Input += (in WindowInputEvent e) =>
-                {
-                    Events.Add(e);
-
-                    return true;
-                };
+                Window.InputTarget = this;
 
                 Window.Resized += (width, newHeight) =>
                 {
@@ -49,6 +45,14 @@ namespace UILayout
                 };
 
                 Window.Closed += () => Closes++;
+            }
+
+            public bool HandleInput(in WindowInputEvent e)
+            {
+                Events.Add(e);
+                Log?.Invoke(e);
+
+                return true;
             }
 
             public int Count(WindowInputEventType type) => Events.FindAll(e => e.Type == type).Count;
@@ -140,12 +144,10 @@ namespace UILayout
 
         void LogFocus(Child child, string name)
         {
-            child.Window.Input += (in WindowInputEvent e) =>
+            child.Log = e =>
             {
                 if ((e.Type == WindowInputEventType.FocusGained) || (e.Type == WindowInputEventType.FocusLost))
                     Console.WriteLine("        " + clock.Elapsed.TotalSeconds.ToString("0.00") + " s: " + name + " " + e.Type);
-
-                return false;
             };
         }
 

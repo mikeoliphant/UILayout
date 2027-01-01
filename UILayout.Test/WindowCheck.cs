@@ -13,7 +13,7 @@ namespace UILayout.Test
     /// nobody is at the keyboard: it's how macOS is tested. Input is only made on macOS, as events in this app's own queue.
     /// It uses the clipboard.
     /// </summary>
-    public class WindowCheck
+    public class WindowCheck : IInputTarget
     {
         const double Timeout = 90;
 
@@ -35,6 +35,8 @@ namespace UILayout.Test
         }
 
         NativeWindow Native => window.Window;
+
+        IInputTarget inputTarget;
 
         /// <summary>Runs the window with the checks the arguments ask for: --check, --check-dialog or --check-retina (which
         /// switches the display's mode while it runs), and a folder for the screenshots. Returns the process's exit code, or null without either.</summary>
@@ -58,6 +60,13 @@ namespace UILayout.Test
             return run.Run((dialog >= 0) ? run.DialogSteps() : (retina >= 0) ? run.RetinaSteps() : run.Steps());
         }
 
+        public bool HandleInput(in WindowInputEvent e)
+        {
+            events.Add(e);
+
+            return inputTarget.HandleInput(e);
+        }
+
         int Run(IEnumerable<double> steps)
         {
             // Something that hangs ends here, with what was checked until then
@@ -73,16 +82,13 @@ namespace UILayout.Test
 
             watchdog.Start();
 
-            Native.Input += (in WindowInputEvent e) =>
-            {
-                events.Add(e);
-
-                return false;
-            };
+            // Seen here, then the layout's as before
+            inputTarget = Native.InputTarget;
+            Native.InputTarget = this;
 
             Native.StateChanged += state => stateChanges++;
 
-            window.CloseRequested += () =>
+            window.CloseHandler = () =>
             {
                 closeAsked = true;
 

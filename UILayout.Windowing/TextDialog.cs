@@ -2,7 +2,7 @@ namespace UILayout.Windowing;
 
 /// <summary>
 /// The system's dialog for typing a line of text. Only on Android, where it brings the keyboard up: on the desktop, keys and typed
-/// text come to the window (<see cref="WindowSurface.Input"/>).
+/// text come to the window (<see cref="WindowSurface.InputTarget"/>).
 /// </summary>
 public static partial class TextDialog
 {

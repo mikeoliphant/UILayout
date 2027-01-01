@@ -792,7 +792,7 @@ internal unsafe class Win32Window : NativeWindow
     // The close button (or Alt+F4) on a detached window.
     void CloseDetached()
     {
-        if (RaiseCloseRequested())
+        if (AskToClose())
             Attach(attachedX, attachedY);
     }
 
@@ -1051,7 +1051,7 @@ internal unsafe class Win32Window : NativeWindow
                     SetFullscreen(false);
                 else if (detached)
                     CloseDetached();
-                else if (RaiseCloseRequested())
+                else if (AskToClose())
                     DestroyWindow(hwnd);
                 return true;
 
@@ -1107,7 +1107,7 @@ internal unsafe class Win32Window : NativeWindow
                     Y = pt.Y,
                     WheelDelta = SignedHighWord(wp),
                 };
-                RaiseInput(in e);
+                SendInput(in e);
                 return true;
             }
 
@@ -1120,7 +1120,7 @@ internal unsafe class Win32Window : NativeWindow
                     Modifiers = Modifiers(),
                     Key = VirtualKey(wp, lp),
                 };
-                RaiseInput(in e);
+                SendInput(in e);
                 // System keys (Alt+...) still go to DefWindowProc, so Alt+F4 and the system menu work.
                 return msg == WM_KEYDOWN || msg == WM_KEYUP;
             }
@@ -1150,7 +1150,7 @@ internal unsafe class Win32Window : NativeWindow
                     Modifiers = Modifiers(),
                     Character = (int)codePoint,
                 };
-                RaiseInput(in e);
+                SendInput(in e);
                 return true;
             }
 
@@ -1187,7 +1187,7 @@ internal unsafe class Win32Window : NativeWindow
     void Send(WindowInputEventType type, int x = 0, int y = 0)
     {
         WindowInputEvent e = new() { Type = type, Modifiers = Modifiers(), X = x, Y = y };
-        RaiseInput(in e);
+        SendInput(in e);
     }
 
     void MouseButtonEvent(MouseButton button, bool down, nint lp)
@@ -1212,7 +1212,7 @@ internal unsafe class Win32Window : NativeWindow
             Y = SignedHighWord(lp),
             Button = button,
         };
-        RaiseInput(in e);
+        SendInput(in e);
         if (!down && buttons == 0 && GetCapture() == hwnd) ReleaseCapture();
     }
 
@@ -1233,7 +1233,7 @@ internal unsafe class Win32Window : NativeWindow
                 Y = pt.Y,
                 Button = (MouseButton)button,
             };
-            RaiseInput(in e);
+            SendInput(in e);
         }
         buttons = 0;
     }

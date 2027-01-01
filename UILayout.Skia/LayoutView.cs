@@ -1,5 +1,4 @@
 using System;
-using System.Numerics;
 using UILayout.Windowing;
 
 namespace UILayout
@@ -43,13 +42,10 @@ namespace UILayout
 
             painter.SetSize(window.ClientWidth, window.ClientHeight, scale);
 
-            // No mouse, so nothing is under it
-            layout.InputManager.SetMousePosition(new Vector2(float.MinValue, float.MinValue));
-
             window.Resized += OnResized;
             window.ScaleChanged += OnScaleChanged;
             window.Exposed += Redraw;
-            window.Input += HandleInput;
+            window.InputTarget = layout.InputManager;
             window.Frame += HandleFrame;
 
             window.StartFrames();
@@ -73,7 +69,7 @@ namespace UILayout
             Window.Resized -= OnResized;
             Window.ScaleChanged -= OnScaleChanged;
             Window.Exposed -= Redraw;
-            Window.Input -= HandleInput;
+            Window.InputTarget = null;
             Window.Frame -= HandleFrame;
 
             Window.StopFrames();
@@ -127,55 +123,6 @@ namespace UILayout
             Layout.AddDirtyRect(Layout.Bounds);
 
             painter.Render(ClearColor);
-        }
-
-        bool HandleInput(in WindowInputEvent e)
-        {
-            switch (e.Type)
-            {
-                case WindowInputEventType.TouchDown:
-                    PassTouch(e, ETouchState.Pressed);
-                    return true;
-
-                case WindowInputEventType.TouchMove:
-                    PassTouch(e, ETouchState.Moved);
-                    return true;
-
-                case WindowInputEventType.TouchUp:
-                    PassTouch(e, ETouchState.Released);
-                    return true;
-
-                case WindowInputEventType.TouchCancel:
-                    PassTouch(e, ETouchState.Invalid);
-                    return true;
-
-                case WindowInputEventType.KeyDown:
-                case WindowInputEventType.KeyUp:
-                {
-                    // Virtual-key codes are InputKey's values
-                    InputKey key = (InputKey)e.Key;
-                    bool down = e.Type == WindowInputEventType.KeyDown;
-
-                    if (!Layout.InputManager.TakesKey(key)) return false;
-
-                    if (down) Layout.InputManager.KeyDown(key);
-                    else Layout.InputManager.KeyUp(key);
-
-                    return true;
-                }
-
-                case WindowInputEventType.FocusLost:
-                    // Releases go elsewhere now
-                    Layout.InputManager.ReleaseAllKeys();
-                    return true;
-            }
-
-            return false;
-        }
-
-        void PassTouch(in WindowInputEvent e, ETouchState state)
-        {
-            Layout.InputManager.TouchInput(e.TouchId, state, new Vector2((float)(e.X / scale), (float)(e.Y / scale)));
         }
     }
 }

@@ -832,7 +832,7 @@ internal unsafe class X11Window : NativeWindow
     // The close button on a detached window.
     void CloseDetached()
     {
-        if (RaiseCloseRequested())
+        if (AskToClose())
             Attach(attachedX, attachedY);
     }
 
@@ -1283,7 +1283,7 @@ internal unsafe class X11Window : NativeWindow
             case ClientMessage:
                 if (detached && e->MessageType == wmProtocols && (nuint)e->Data0 == wmDeleteWindow)
                     CloseDetached();
-                else if (e->MessageType == wmProtocols && (nuint)e->Data0 == wmDeleteWindow && RaiseCloseRequested())
+                else if (e->MessageType == wmProtocols && (nuint)e->Data0 == wmDeleteWindow && AskToClose())
                 {
                     XDestroyWindow(display, window);
                     XFlush(display);
@@ -1329,7 +1329,7 @@ internal unsafe class X11Window : NativeWindow
             Key = key,
             Character = character,
         };
-        RaiseInput(in e);
+        SendInput(in e);
     }
 
     static KeyModifiers Modifiers(uint state)

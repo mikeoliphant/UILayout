@@ -130,6 +130,8 @@ namespace UILayout
         // The drop cue (SetDropCue): an outline and a marker, drawn over everything but the drag visual, while shown
         NinePatchWrapper dropCueOutline;
         UIElement dropCueMarker;
+        RectF dropCueOutlineBounds;
+        RectF? dropCueMarkerBounds;
         bool haveDropCue;
         bool haveDropMarker;
 
@@ -198,7 +200,7 @@ namespace UILayout
         {
             Layout.Current = this;
 
-            InputManager = new InputManager();
+            InputManager = new InputManager(this);
 
             AddDefaultMappings();
         }
@@ -387,6 +389,10 @@ namespace UILayout
                 {
                     HandleTouch(touch);
                 }
+            }
+            else
+            {
+                InputManager.DropEvents();
             }
 
             UIElement activeElement = ActiveUIElement;
@@ -828,7 +834,14 @@ namespace UILayout
         /// </summary>
         public void SetDropCue(in RectF outline, in RectF? marker)
         {
+            // As it is: a drag over a list sets it again in every update
+            if (haveDropCue && outline.Equals(dropCueOutlineBounds) && EqualityComparer<RectF?>.Default.Equals(marker, dropCueMarkerBounds))
+                return;
+
             ClearDropCue();
+
+            dropCueOutlineBounds = outline;
+            dropCueMarkerBounds = marker;
 
             if (dropCueOutline == null)
             {

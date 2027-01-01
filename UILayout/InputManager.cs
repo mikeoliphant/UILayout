@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
+using UILayout.Windowing;
 
 namespace UILayout
 {
@@ -116,17 +117,6 @@ namespace UILayout
 
         /// <summary>How many buttons <see cref="EMouseButton"/> has.</summary>
         public const int MouseButtonCount = 3;
-
-        // By EMouseButton, as of the last update
-        readonly bool[] mouseButtonsDown = new bool[MouseButtonCount];
-
-        /// <summary>
-        /// Whether a mouse button is down, for example to scroll by dragging with the middle one: only the left one makes touches.
-        /// </summary>
-        public bool IsMouseButtonDown(EMouseButton button)
-        {
-            return mouseButtonsDown[(int)button];
-        }
 
         public void AddMapping(string name, IInputMapping mapping)
         {
@@ -289,24 +279,22 @@ namespace UILayout
         }
 
         // A touch screen's events since the last update, and the fingers that were down then
-        readonly List<Touch> touchEvents = new List<Touch>();
-        readonly List<Touch> touchesDown = new List<Touch>();
+        readonly List<Touch> touchEvents = new List<Touch>(64);
+        readonly List<Touch> touchesDown = new List<Touch>(16);
 
-        /// <summary>
-        /// A finger on a touch screen went down, moved or came up (Invalid: the system took the touch away). The host calls this from
-        /// its events, and the layout gets them in its next update. The mouse's touches don't come through here.
-        /// </summary>
-        /// <param name="id">Which finger, the same from down to up. Not 0, the mouse's.</param>
-        /// <param name="state">Pressed, Moved, Released or Invalid. Held is worked out here.</param>
-        /// <param name="position">Where it is, in layout units.</param>
-        public void TouchInput(int id, ETouchState state, in Vector2 position)
+        // A finger went down, moved or came up (Invalid: the system took the touch away). Held is worked out in the update.
+        void AddTouch(in WindowInputEvent e, ETouchState state)
         {
-            Touch touch = new Touch { TouchID = id, TouchState = state, Position = position };
+            Touch touch = new Touch { TouchID = e.TouchId, TouchState = state, Position = ToLayout(e.X, e.Y) };
 
             // Several moves between two updates are one
             if (state == ETouchState.Moved)
             {
-                int last = touchEvents.FindLastIndex(e => e.TouchID == id);
+                int last = touchEvents.Count - 1;
+
+                // Not FindLastIndex: its lambda would allocate for each event
+                while ((last >= 0) && (touchEvents[last].TouchID != e.TouchId))
+                    last--;
 
                 if ((last >= 0) && (touchEvents[last].TouchState == ETouchState.Moved))
                 {
@@ -399,7 +387,7 @@ namespace UILayout
 
         public void Update(float secondsElapsed)
         {
-            PlatformUpdate(secondsElapsed);
+            TakeEvents();
 
             // Here, not as inputs are read: they repeat at the same rate however many elements read them, or none
             repeating.Clear();

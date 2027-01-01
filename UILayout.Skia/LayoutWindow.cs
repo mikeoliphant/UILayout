@@ -1,5 +1,4 @@
 using System;
-using System.Numerics;
 using UILayout.Windowing;
 
 namespace UILayout
@@ -27,8 +26,6 @@ namespace UILayout
         // The scale drawn at (the layout's TotalScale, when last applied)
         double scale;
         bool mouseVisible = true;
-        bool isTouching;
-        readonly bool[] keysDown = new bool[256];
         bool closed;
 
         /// <summary>
@@ -72,8 +69,8 @@ namespace UILayout
             window.Resized += OnResized;
             window.ScaleChanged += ScaleChanged;
             window.Exposed += Redraw;
-            window.Input += OnInput;
-            window.CloseRequested += OnCloseRequested;
+            window.InputTarget = layout.InputManager;
+            window.CloseHandler = OnCloseRequested;
             window.Closed += WindowLoop.Quit;
         }
 
@@ -86,9 +83,9 @@ namespace UILayout
         /// <summary>What shows where the layout draws nothing (black by default).</summary>
         public UIColor ClearColor { get; set; } = UIColor.Black;
 
-        /// <summary>The user asked to close the window. Return false to keep it open. Without a handler it closes,
+        /// <summary>Asked when the user wants to close the window: return false to keep it open. Without it the window closes,
         /// and <see cref="Run"/> returns.</summary>
-        public event Func<bool> CloseRequested;
+        public Func<bool> CloseHandler { get; set; }
 
         /// <summary>Sets the window's title.</summary>
         public string Title
@@ -268,7 +265,7 @@ namespace UILayout
 
         bool OnCloseRequested()
         {
-            if ((CloseRequested != null) && !CloseRequested())
+            if ((CloseHandler != null) && !CloseHandler())
                 return false;
 
             CloseLayout();
@@ -281,6 +278,8 @@ namespace UILayout
             if (closed) return;
 
             closed = true;
+
+            window.InputTarget = null;
 
             Layout.Exiting();
 
@@ -332,117 +331,5 @@ namespace UILayout
         }
 
         int Pixels(double units) => Math.Max(1, (int)Math.Round(units * scale));
-
-        Vector2 Position(in WindowInputEvent e) => new Vector2((float)(e.X / scale), (float)(e.Y / scale));
-
-        // The left button is a touch (pressed, moved while held, released); the mouse's position is tracked for hover.
-        bool OnInput(in WindowInputEvent e)
-        {
-            if (closed) return false;
-
-            InputManager input = Layout.InputManager;
-
-            switch (e.Type)
-            {
-                case WindowInputEventType.MouseMove:
-                {
-                    Vector2 position = Position(e);
-
-                    input.SetMousePosition(position);
-
-                    if (isTouching)
-                        Layout.HandleTouch(new Touch { Position = position, TouchState = ETouchState.Moved });
-
-                    return true;
-                }
-
-                case WindowInputEventType.MouseDown:
-                case WindowInputEventType.MouseUp:
-                {
-                    Vector2 position = Position(e);
-                    bool isDown = e.Type == WindowInputEventType.MouseDown;
-
-                    input.SetMousePosition(position);
-                    input.SetMouseButton((EMouseButton)e.Button, isDown);
-
-                    if (e.Button != MouseButton.Left) return true;
-
-                    isTouching = isDown;
-
-                    Layout.HandleTouch(new Touch
-                    {
-                        Position = position,
-                        TouchState = isDown ? ETouchState.Pressed : ETouchState.Released
-                    });
-
-                    return true;
-                }
-
-                case WindowInputEventType.MouseWheel:
-                    input.SetMousePosition(Position(e));
-                    input.AddMouseWheel(e.WheelDelta);
-
-                    return true;
-
-                case WindowInputEventType.MouseLeave:
-                    // Off the window: the mouse is over nothing (a drag goes on outside it)
-                    if (!input.IsAnyMouseButtonHeld)
-                        input.SetMousePosition(new Vector2(float.MinValue, float.MinValue));
-
-                    return false;
-
-                case WindowInputEventType.KeyDown:
-                case WindowInputEventType.KeyUp:
-                {
-                    // Virtual-key codes are InputKey's values. Repeats while a key is held are left out (key mappings
-                    // repeat on their own).
-                    if ((e.Key <= 0) || (e.Key >= keysDown.Length)) return false;
-
-                    bool down = e.Type == WindowInputEventType.KeyDown;
-
-                    if (keysDown[e.Key] == down) return false;
-
-                    keysDown[e.Key] = down;
-
-                    if (down) input.KeyDown((InputKey)e.Key);
-                    else input.KeyUp((InputKey)e.Key);
-
-                    return false;
-                }
-
-                case WindowInputEventType.Text:
-                    return TextInput(e.Character);
-
-                case WindowInputEventType.FocusLost:
-                    // Key releases go elsewhere now: nothing stays held (a drag goes on until its button is released)
-                    Array.Clear(keysDown);
-
-                    input.ReleaseAllKeys();
-
-                    return true;
-            }
-
-            return false;
-        }
-
-        bool TextInput(int codePoint)
-        {
-            // No control characters: Backspace and Enter are keys
-            if ((codePoint < 0x20) || (codePoint == 0x7F))
-                return false;
-
-            if (codePoint <= 0xFFFF)
-                return Layout.HandleTextInput((char)codePoint);
-
-            if (codePoint > 0x10FFFF)
-                return false;
-
-            // Outside the BMP: UILayout takes UTF-16 code units
-            int v = codePoint - 0x10000;
-
-            bool used = Layout.HandleTextInput((char)(0xD800 + (v >> 10)));
-
-            return Layout.HandleTextInput((char)(0xDC00 + (v & 0x3FF))) || used;
-        }
     }
 }

@@ -79,5 +79,12 @@ public struct WindowInputEvent
     public int TouchId;
 }
 
-/// <summary>Handles an input event; returns whether it was used.</summary>
-public delegate bool WindowInputHandler(in WindowInputEvent inputEvent);
+/// <summary>What gets a window's input (<see cref="WindowSurface.InputTarget"/>): a layout's InputManager, for example.</summary>
+public interface IInputTarget
+{
+    /// <summary>
+    /// Called for each event as it happens, on the window's thread. Returns whether it was used: on Android, a key that wasn't goes
+    /// on to the activity and the system.
+    /// </summary>
+    bool HandleInput(in WindowInputEvent inputEvent);
+}

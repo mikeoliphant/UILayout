@@ -40,7 +40,7 @@ public abstract class NativeWindow : WindowSurface
     /// <summary>
     /// Creates a top-level window as <see cref="CreateTopLevel(string, int, int, bool)"/> does, owned by
     /// <paramref name="owner"/>'s top-level window (none if null): it stays above its owner, minimizes with it, and is
-    /// closed with it (raising <see cref="Closed"/>, not <see cref="CloseRequested"/>). It usually has no taskbar entry of
+    /// closed with it (raising <see cref="Closed"/>, without asking <see cref="CloseHandler"/>). It usually has no taskbar entry of
     /// its own. On X11 it's transient for the owner.
     /// </summary>
     public static NativeWindow CreateTopLevel(string title, int width, int height, bool resizable, NativeWindow? owner)
@@ -148,7 +148,7 @@ public abstract class NativeWindow : WindowSurface
     /// attached again. Its client area keeps its size, with its top left (x, y) pixels from the owner's client area's,
     /// and the window is moved onto the monitor's work area if it doesn't fit there. The user can resize it, down to <paramref name="minWidth"/> x <paramref name="minHeight"/>
     /// (client pixels). It's the same window (an OpenGL context on it keeps working). The title bar's close button
-    /// raises <see cref="CloseRequested"/>: without a handler, or if it returns true, the window goes back where it was
+    /// asks <see cref="CloseHandler"/>: without one, or if it returns true, the window goes back where it was
     /// (<see cref="Attach"/>). Returns whether it's detached now (false if not supported).
     /// </summary>
     public abstract bool Detach(string title, int x, int y, int minWidth, int minHeight);
@@ -182,15 +182,16 @@ public abstract class NativeWindow : WindowSurface
     /// <summary>A top-level window was minimized, maximized or restored (by the user or <see cref="SetState"/>).</summary>
     public event Action<WindowState>? StateChanged;
 
-    /// <summary>The user asked to close the window. Return false to keep it open. Without a handler it closes.</summary>
-    public event Func<bool>? CloseRequested;
+    /// <summary>Asked when the user wants to close the window: return false to keep it open. Only one, as it answers. Without it the
+    /// window closes.</summary>
+    public Func<bool>? CloseHandler { get; set; }
 
     /// <summary>The window was closed (destroyed).</summary>
     public event Action? Closed;
 
     protected void RaiseStateChanged(WindowState state) => StateChanged?.Invoke(state);
 
-    protected bool RaiseCloseRequested() => CloseRequested?.Invoke() ?? true;
+    protected bool AskToClose() => CloseHandler?.Invoke() ?? true;
 
     protected void RaiseClosed() => Closed?.Invoke();
 

@@ -75,8 +75,8 @@ namespace UILayout
             window.ScaleChanged += ScaleChanged;
             window.Exposed += host.Redraw;
             window.StateChanged += OnStateChanged;
-            window.Input += OnInput;
-            window.CloseRequested += OnCloseRequested;
+            window.InputTarget = layout.InputManager;
+            window.CloseHandler = OnCloseRequested;
             window.Closed += WindowLoop.Quit;
         }
 
@@ -89,9 +89,9 @@ namespace UILayout
         /// <summary>The native window, for what this class doesn't offer.</summary>
         public NativeWindow Window => window;
 
-        /// <summary>The user asked to close the window. Return false to keep it open. Without a handler it closes,
+        /// <summary>Asked when the user wants to close the window: return false to keep it open. Without it the window closes,
         /// and <see cref="Run"/> returns.</summary>
-        public event Func<bool> CloseRequested;
+        public Func<bool> CloseHandler { get; set; }
 
         /// <summary>Sets the window's title.</summary>
         public string Title
@@ -261,7 +261,7 @@ namespace UILayout
 
         bool OnCloseRequested()
         {
-            if ((CloseRequested != null) && !CloseRequested())
+            if ((CloseHandler != null) && !CloseHandler())
                 return false;
 
             CloseHost(); // while its window still exists
@@ -272,6 +272,8 @@ namespace UILayout
         void CloseHost()
         {
             if (host == null) return;
+
+            window.InputTarget = null;
 
             // Layout.Exiting, then the graphics device
             host.Dispose();
@@ -299,74 +301,5 @@ namespace UILayout
 
         // At the scale the layout draws at (the display's and the app's zoom, snapped), so the window fits what's drawn
         int Pixels(double units) => Math.Max(1, (int)Math.Round(units * Layout.TotalScale));
-
-        // As plugin editors' input (AudioPlugSharpUILayout's ApplyInput): the layout polls the host's input state.
-        bool OnInput(in WindowInputEvent e)
-        {
-            if (host == null) return false;
-
-            switch (e.Type)
-            {
-                case WindowInputEventType.MouseMove:
-                    host.MouseMove(e.X, e.Y);
-
-                    return true;
-
-                case WindowInputEventType.MouseDown:
-                case WindowInputEventType.MouseUp:
-                    host.MouseButton((EMouseButton)e.Button, e.Type == WindowInputEventType.MouseDown, e.X, e.Y);
-
-                    return true;
-
-                case WindowInputEventType.MouseWheel:
-                    host.MouseMove(e.X, e.Y);
-                    host.MouseWheel(e.WheelDelta);
-
-                    return true;
-
-                case WindowInputEventType.MouseLeave:
-                    host.MouseLeave();
-
-                    return false;
-
-                case WindowInputEventType.KeyDown:
-                case WindowInputEventType.KeyUp:
-                    // Virtual-key codes are InputKey's values
-                    host.Key((InputKey)e.Key, e.Type == WindowInputEventType.KeyDown);
-
-                    return false;
-
-                case WindowInputEventType.Text:
-                    return TextInput(e.Character);
-
-                case WindowInputEventType.FocusLost:
-                    // Keys only: a drag goes on until its button is released
-                    host.ReleaseAllKeys();
-
-                    return true;
-            }
-
-            return false;
-        }
-
-        bool TextInput(int codePoint)
-        {
-            // No control characters: Backspace and Enter are keys
-            if ((codePoint < 0x20) || (codePoint == 0x7F))
-                return false;
-
-            if (codePoint <= 0xFFFF)
-                return host.TextInput((char)codePoint);
-
-            if (codePoint > 0x10FFFF)
-                return false;
-
-            // Outside the BMP: UILayout takes UTF-16 code units
-            int v = codePoint - 0x10000;
-
-            bool used = host.TextInput((char)(0xD800 + (v >> 10)));
-
-            return host.TextInput((char)(0xDC00 + (v & 0x3FF))) || used;
-        }
     }
 }

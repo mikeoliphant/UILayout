@@ -14,7 +14,7 @@ namespace UILayout.Windowing;
 /// - Everything runs on Android's UI thread, so the app must not block there (on a network connection, for example).
 /// - Frames come once per display frame while there's something to draw into, which Android takes away while the app is in the
 ///   background and gives back later. An OpenGL context stays meanwhile, with what was made with it.
-/// - A key that <see cref="WindowSurface.Input"/> returns false for goes on to the activity and the system, which is how Android's
+/// - A key that <see cref="WindowSurface.InputTarget"/> returns false for goes on to the activity and the system, which is how Android's
 ///   Back leaves an app that has no use for it.
 /// </summary>
 public unsafe class AndroidWindow : WindowSurface
@@ -428,7 +428,7 @@ public unsafe class AndroidWindow : WindowSurface
 
     // ---- input --------------------------------------------------------------------------
 
-    bool Send(in WindowInputEvent inputEvent) => RaiseInput(inputEvent);
+    bool Send(in WindowInputEvent inputEvent) => SendInput(inputEvent);
 
     bool SendKey(WindowInputEventType type, Keycode keyCode, KeyEvent? e)
     {

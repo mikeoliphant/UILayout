@@ -1151,7 +1151,7 @@ internal unsafe class CocoaWindow : NativeWindow
 
         if (fullscreen) SetFullscreen(false);
 
-        if (RaiseCloseRequested()) Dispose();
+        if (AskToClose()) Dispose();
     }
 
     public override void Dispose()
@@ -1443,7 +1443,7 @@ internal unsafe class CocoaWindow : NativeWindow
                 if (window.parent != null)
                     window.SetFullscreen(false);
                 else
-                    close = window.RaiseCloseRequested();
+                    close = window.AskToClose();
             }
             catch (Exception e)
             {
@@ -1556,7 +1556,7 @@ internal unsafe class CocoaWindow : NativeWindow
             Character = character,
         };
 
-        RaiseInput(in e);
+        SendInput(in e);
     }
 
     // A point in the window (points, y up) in the client area's pixels

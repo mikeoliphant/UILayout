@@ -1,48 +1,24 @@
 using System;
-using System.Collections.Generic;
 using UILayout.Windowing;
 
 namespace UILayout
 {
-    /// <summary>The mouse as the layout's input reads it, once per update.</summary>
-    struct MouseInput
-    {
-        public int X, Y, Wheel;
-    }
-
     /// <summary>
     /// Draws a layout into a native window that someone else owns: a plugin editor's, or LayoutWindow's. The owner
-    /// says when to draw (<see cref="Tick"/>), and passes on the window's size and input.
+    /// says when to draw (<see cref="Tick"/>), and passes on the window's size (<see cref="Resize"/>) and its input, to the layout's
+    /// InputManager (<see cref="InputManager.HandleInput"/>), on the thread it ticks on.
     ///
     /// It belongs to the thread that makes it, and can move to another (<see cref="ReleaseFromCurrentThread"/>,
     /// <see cref="BindToCurrentThread"/>), except on macOS. Several hosts can share a thread.
     /// </summary>
     public partial class GpuHost : IDisposable
     {
-        /// <summary>Key codes are below this.</summary>
-        internal const int KeyCount = 256;
-
         bool sizeChanged;
 
         // The next tick draws, changed or not (RedrawOnlyWhenDirty)
         bool redrawNeeded = true;
 
         UIColor clearColor = UIColor.Black;
-
-        // Input since the last update, read by InputManager
-        int mouseX, mouseY, wheel;
-
-        // By EMouseButton; seen and release pending as for the keys below
-        readonly bool[] buttonsDown = new bool[InputManager.MouseButtonCount];
-        readonly bool[] buttonsSeen = new bool[InputManager.MouseButtonCount];
-        readonly bool[] buttonsReleasePending = new bool[InputManager.MouseButtonCount];
-
-        readonly bool[] keysDown = new bool[KeyCount];
-
-        // Keys down when last read; and keys pressed and released again before they were read, kept down for that read so the
-        // press isn't lost
-        readonly bool[] keysSeen = new bool[KeyCount];
-        readonly bool[] keysReleasePending = new bool[KeyCount];
 
         /// <param name="nativeWindow">The window to draw into (HWND, X11 Window, NSView).</param>
         /// <param name="width">Its width in window pixels.</param>
@@ -103,7 +79,7 @@ namespace UILayout
         public int ScreenWidth { get; private set; }
         public int ScreenHeight { get; private set; }
 
-        /// <summary>Attaches the layout: it draws with this host's device and takes input from this host.</summary>
+        /// <summary>Attaches the layout: it draws with this host's device.</summary>
         public void SetLayout(GpuLayout layout)
         {
             Device.MakeCurrent();
@@ -186,147 +162,6 @@ namespace UILayout
             ScreenWidth = Math.Max(newWidth, 1);
             ScreenHeight = Math.Max(newHeight, 1);
             sizeChanged = true;
-        }
-
-        // ---- input from the owner -------------------------------------------------------
-
-        public void MouseMove(int x, int y)
-        {
-            mouseX = x;
-            mouseY = y;
-        }
-
-        public void MouseButton(EMouseButton button, bool down, int x, int y)
-        {
-            MouseMove(x, y);
-
-            int b = (int)button;
-
-            if ((b < 0) || (b >= buttonsDown.Length))
-                return;
-
-            if (down)
-            {
-                buttonsDown[b] = true;
-                buttonsSeen[b] = false;
-                buttonsReleasePending[b] = false;
-            }
-            else if (buttonsDown[b])
-            {
-                // Pressed and released between two polls: keep the press visible for one poll.
-                if (!buttonsSeen[b])
-                    buttonsReleasePending[b] = true;
-                else
-                    buttonsDown[b] = false;
-            }
-        }
-
-        /// <summary>delta in wheel units: 120 per notch, positive away from the user.</summary>
-        public void MouseWheel(int delta) => wheel += delta;
-
-        /// <summary>The mouse left the window: nothing in the layout is under it until it moves back in. Ignored
-        /// while a button is down (a drag goes on outside the window).</summary>
-        public void MouseLeave()
-        {
-            if (!buttonsDown.Contains(true))
-                MouseMove(OutsideWindow, OutsideWindow);
-        }
-
-        const int OutsideWindow = -100000;
-
-        /// <summary>
-        /// A finger on a touch screen went down, moved or came up (Invalid: the system took the touch away).
-        /// </summary>
-        /// <param name="id">Which finger, the same from down to up. Not 0, the mouse's.</param>
-        /// <param name="state">Pressed, Moved, Released or Invalid.</param>
-        /// <param name="x">Where it is, in window pixels.</param>
-        /// <param name="y">Where it is, in window pixels.</param>
-        public void TouchInput(int id, ETouchState state, float x, float y)
-        {
-            if (Layout == null) return;
-
-            Layout.InputManager.TouchInput(id, state, new System.Numerics.Vector2(x, y) / Layout.TotalScale);
-        }
-
-        public void Key(InputKey key, bool down)
-        {
-            int code = (int)key;
-
-            if ((code < 0) || (code >= KeyCount)) return;
-
-            if (down)
-            {
-                keysDown[code] = true;
-                keysReleasePending[code] = false;
-            }
-            else if (keysDown[code])
-            {
-                if (keysSeen[code])
-                    keysDown[code] = false;
-                else
-                    keysReleasePending[code] = true;
-            }
-        }
-
-        /// <summary>Typed text. Returns true if an element (for example a focused text box) used it.</summary>
-        public bool TextInput(char c) => Layout != null && Layout.HandleTextInput(c);
-
-        /// <summary>
-        /// Release all keys, for example when the window loses keyboard focus (key releases then go elsewhere).
-        /// Mouse buttons are not tied to keyboard focus: a drag continues until its button is released.
-        /// </summary>
-        public void ReleaseAllKeys()
-        {
-            Array.Clear(keysDown);
-            Array.Clear(keysReleasePending);
-
-            Layout?.InputManager.CancelClicks();
-        }
-
-        /// <summary>Release all keys and mouse buttons, and end all touches, for example when the owner loses track of the input altogether.</summary>
-        public void ReleaseAllInput()
-        {
-            ReleaseAllKeys();
-
-            for (int b = 0; b < buttonsDown.Length; b++)
-                MouseButton((EMouseButton)b, false, mouseX, mouseY);
-
-            Layout?.InputManager.ReleaseAllTouches();
-        }
-
-        internal void GetKeys(bool[] keys)
-        {
-            keysDown.CopyTo(keys, 0);
-            keysDown.CopyTo(keysSeen, 0);
-
-            // Seen down now, up from the next read
-            for (int i = 0; i < KeyCount; i++)
-            {
-                if (keysReleasePending[i])
-                {
-                    keysDown[i] = false;
-                    keysReleasePending[i] = false;
-                }
-            }
-        }
-
-        /// <param name="buttons">Gets which buttons are down, by EMouseButton.</param>
-        internal MouseInput GetMouse(bool[] buttons)
-        {
-            buttonsDown.CopyTo(buttons, 0);
-            buttonsDown.CopyTo(buttonsSeen, 0);
-
-            // Seen down now, up from the next read
-            for (int b = 0; b < buttonsDown.Length; b++)
-            {
-                if (buttonsReleasePending[b])
-                {
-                    buttonsDown[b] = false;
-                    buttonsReleasePending[b] = false;
-                }
-            }
-
-            return new MouseInput { X = mouseX, Y = mouseY, Wheel = wheel };
         }
 
         // ---- lifetime -------------------------------------------------------------------

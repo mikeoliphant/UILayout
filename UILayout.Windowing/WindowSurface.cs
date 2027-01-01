@@ -59,8 +59,8 @@ public abstract class WindowSurface : IDisposable
     /// <summary>Time for a frame, with the seconds since the last one (0 for the first). See <see cref="StartFrames"/>.</summary>
     public event Action<double>? Frame;
 
-    /// <summary>Mouse, keyboard and focus input.</summary>
-    public event WindowInputHandler? Input;
+    /// <summary>What gets the mouse, touch, keyboard and focus input. Only one, as it answers whether it used it. Null: nothing does.</summary>
+    public IInputTarget? InputTarget { get; set; }
 
     /// <summary>The client area was resized (pixels).</summary>
     public event Action<int, int>? Resized;
@@ -76,7 +76,7 @@ public abstract class WindowSurface : IDisposable
     /// pixels (<see cref="PresentPixels"/>) presents all of them.</summary>
     public event Action? Exposed;
 
-    protected bool RaiseInput(in WindowInputEvent inputEvent) => Input?.Invoke(in inputEvent) ?? false;
+    protected bool SendInput(in WindowInputEvent inputEvent) => InputTarget?.HandleInput(in inputEvent) ?? false;
 
     protected void RaiseResized(int width, int height) => Resized?.Invoke(width, height);
 
