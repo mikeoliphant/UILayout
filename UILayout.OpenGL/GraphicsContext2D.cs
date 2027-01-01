@@ -176,10 +176,12 @@ namespace UILayout
             return true;
         }
 
-        // A position in layout units as the nearest whole device pixel (layout units times Scale).
+        // A position in layout units as the nearest whole device pixel (layout units times Scale). Halves always go up: to
+        // even (MathF.Round), edges a whole number of pixels apart could round apart or together, such as the corners of a
+        // nine-patch centered on half a pixel. A little more than half, as a half can be just under it in floating point.
         float Snap(float value)
         {
-            return MathF.Round(value * Scale);
+            return MathF.Floor((value * Scale) + 0.501f);
         }
 
         // A draw at a position and scale, its origin in source pixels. The top left goes on a whole device pixel, so an
