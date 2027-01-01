@@ -91,11 +91,19 @@ namespace UILayout
                 srcRectangle.Height);
         }
 
+        // The nearest whole device pixel. Halves always go up, as in the OpenGL backend: to even (MathF.Round), edges a whole
+        // number of pixels apart could round apart or together, such as the corners of a nine-patch centered on half a
+        // pixel. A little more than half, as a half can be just under it in floating point.
+        static float RoundPixel(float pixels)
+        {
+            return MathF.Floor(pixels + 0.501f);
+        }
+
         // A position as the nearest whole device pixel, back in the canvas's units (as the OpenGL backend places images). It
         // stays within the pixels the position's element covers, so within the dirty area when that element is redrawn.
         static float Snap(float value, float scale, float translation)
         {
-            return (scale != 0) ? ((MathF.Round((value * scale) + translation) - translation) / scale) : value;
+            return (scale != 0) ? ((RoundPixel((value * scale) + translation) - translation) / scale) : value;
         }
 
         // Drawn at a position: at the logical size (pixels divided by the image's density), times any scale. The top left
@@ -186,7 +194,7 @@ namespace UILayout
             SKMatrix matrix = Canvas.TotalMatrix;
 
             float scale = (matrix.ScaleY != 0) ? matrix.ScaleY : 1;
-            float deviceY = MathF.Round(((y + font.Ascent) * scale) + matrix.TransY);
+            float deviceY = RoundPixel(((y + font.Ascent) * scale) + matrix.TransY);
 
             return (deviceY - matrix.TransY) / scale;
         }
