@@ -32,7 +32,8 @@ namespace UILayout
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
                 VerticalAlignment = EVerticalAlignment.Center,
-                Margin = new LayoutPadding(TextMarginX, TextMarginY)
+                // Not a margin: the cursor before the first letter is in it
+                Padding = new LayoutPadding(TextMarginX, TextMarginY)
             };
 
             Content = editor;
@@ -392,13 +393,29 @@ namespace UILayout
                         startDrawChar--;
                 }
 
-                cursorRect.X = ContentBounds.X + GetTextX(InsertPosition) + 1;
-                cursorRect.Y = ContentBounds.Y + 2;
-                cursorRect.Width = Math.Max(1, TextFont.TextHeight / 12.0f);
-                cursorRect.Height = ContentBounds.Height - 4;
+                PlaceCursor();
 
                 // The text or where the cursor is changed: redrawn
                 InvalidateVisual();
+            }
+
+            // The space between two letters is at the end of the first one's image: the cursor goes there, right before the
+            // next letter. After the last letter, it's in the middle of where the next would start, to stay clear of it.
+            void PlaceCursor()
+            {
+                float scale = Layout.Current.TotalScale;
+                float width = Math.Max(1, MathF.Round(TextFont.TextHeight / 12.0f * scale));
+
+                // Letters are drawn at whole units
+                float next = MathF.Round((int)(ContentBounds.X + GetNextTextX(InsertPosition)) * scale);
+
+                bool isAtEnd = (InsertPosition == text.Count);
+                float left = isAtEnd ? (next - MathF.Floor(width / 2)) : (next - width - MathF.Floor(scale / 2));
+
+                cursorRect.X = left / scale;
+                cursorRect.Y = ContentBounds.Y + 2;
+                cursorRect.Width = width / scale;
+                cursorRect.Height = ContentBounds.Height - 4;
             }
 
             // The cursor blinks while it has focus (twice a second); redrawn when it turns on or off
@@ -420,6 +437,17 @@ namespace UILayout
                 TextFont.MeasureString(CollectionsMarshal.AsSpan<char>(text).Slice(startDrawChar, position - startDrawChar), out float width, out _);
 
                 return width;
+            }
+
+            // As GetTextX, with the spacing and kerning between the character and the one before it
+            float GetNextTextX(int position)
+            {
+                if ((position == startDrawChar) || (position == text.Count))
+                    return GetTextX(position);
+
+                TextFont.MeasureString(CollectionsMarshal.AsSpan<char>(text).Slice(position, 1), out float width, out _);
+
+                return GetTextX(position + 1) - width;
             }
 
             // The place between characters that show nearest to x (as GetTextX)
