@@ -57,9 +57,22 @@ namespace UILayout
         }
 
         /// <summary>From one line's top to the next's (as the bitmap fonts' line height).</summary>
-        public float TextHeight
+        public float LineHeight
         {
             get { return lineSpacing; }
+        }
+
+        [Obsolete("Use LineHeight to space lines, or GlyphHeight to center text")]
+        public float TextHeight
+        {
+            get { return LineHeight; }
+        }
+
+        /// <summary>How high one line of text is, whatever the text (what MeasureString gives for it): what to center text by.
+        /// Not the same as <see cref="LineHeight"/>, the spacing of lines.</summary>
+        public float GlyphHeight
+        {
+            get { return ascent + descent; }
         }
 
         /// <summary>From a line's top (where text is drawn from) to its baseline.</summary>
@@ -112,7 +125,7 @@ namespace UILayout
                 return;
 
             // A line's height, and the line spacing for each line after the first (the widest line is the width)
-            height = ascent + descent;
+            height = GlyphHeight;
 
             while (true)
             {
@@ -133,7 +146,7 @@ namespace UILayout
         public void MeasureString(StringBuilder sb, out float width, out float height)
         {
             width = 0;
-            height = (sb.Length > 0) ? (ascent + descent) : 0;
+            height = (sb.Length > 0) ? GlyphHeight : 0;
 
             foreach (ReadOnlyMemory<char> chunk in sb.GetChunks())
                 width += font.MeasureText(chunk.Span);

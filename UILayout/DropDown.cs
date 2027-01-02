@@ -351,7 +351,7 @@ namespace UILayout
                 VerticalAlignment = EVerticalAlignment.Top;
                 SetPopupStyle();
 
-                rowHeight = owner.Font.TextHeight + (2 * owner.ItemPadding);
+                rowHeight = owner.Font.LineHeight + (2 * owner.ItemPadding);
 
                 rowStack = new VerticalStack { HorizontalAlignment = EHorizontalAlignment.Stretch };
 

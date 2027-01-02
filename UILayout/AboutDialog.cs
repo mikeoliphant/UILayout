@@ -18,7 +18,7 @@ namespace UILayout
 
             VerticalStack contents = new VerticalStack()
             {
-                ChildSpacing = theme.SmallFont.TextHeight,
+                ChildSpacing = theme.SmallFont.LineHeight,
                 Margin = new LayoutPadding(9)
             };
 

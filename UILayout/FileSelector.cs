@@ -139,8 +139,8 @@ namespace UILayout
             fileList = new SwipeList();
             fileList.SelectAction = FileSelected;
             //fileList.HoldAction = ShowContextMenu;
-            fileList.ItemHeight = font.TextHeight * 1.2f;
-            fileList.ItemYOffset = (fileList.ItemHeight - font.TextHeight) / 2;
+            fileList.ItemHeight = font.LineHeight * 1.2f;
+            fileList.ItemYOffset = (fileList.ItemHeight - font.GlyphHeight) / 2;
             fileList.HorizontalAlignment = EHorizontalAlignment.Stretch;
             fileList.VerticalAlignment = EVerticalAlignment.Stretch;
             fileList.Items = new List<FileMetadata>();

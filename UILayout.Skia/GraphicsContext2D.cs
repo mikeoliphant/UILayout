@@ -235,7 +235,7 @@ namespace UILayout
                 if (newLine < 0)
                     break;
 
-                y += font.TextHeight;
+                y += font.LineHeight;
                 text = text.Slice(newLine + 1);
             }
 

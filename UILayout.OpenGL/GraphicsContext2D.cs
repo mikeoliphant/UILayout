@@ -189,13 +189,11 @@ namespace UILayout
             return MathF.Floor((value * Scale) + 0.501f);
         }
 
-        // A draw at a position and scale, its origin in source pixels. The top left goes on a whole device pixel, so an
-        // image whose density matches the scale is drawn pixel for pixel.
-        void DrawAt(Texture texture, float x, float y, Rectangle source, UIColor color, float scale, Vector2 origin)
+        // A draw at a position and scale. The top left goes on a whole device pixel, so an image whose density matches the
+        // scale is drawn pixel for pixel.
+        void DrawAt(Texture texture, float x, float y, Rectangle source, UIColor color, float scale)
         {
-            // The drawn rectangle: the origin's source pixel is at (x, y).
-            RectF destination = new RectF(x - (origin.X * scale), y - (origin.Y * scale), source.Width * scale,
-                source.Height * scale);
+            RectF destination = new RectF(x, y, source.Width * scale, source.Height * scale);
 
             if ((clips.Count > 0) && !Clip(ref destination, ref source))
                 return;
@@ -269,37 +267,33 @@ namespace UILayout
 
         public void DrawImage(UIImage image, float x, float y)
         {
-            DrawAt(image.Texture, x, y, Source(image), UIColor.White, 1 / image.Density, Vector2.Zero);
+            DrawAt(image.Texture, x, y, Source(image), UIColor.White, 1 / image.Density);
         }
 
         public void DrawImage(UIImage image, float x, float y, in UIColor color)
         {
-            DrawAt(image.Texture, x, y, Source(image), color.NativeColor, 1 / image.Density, Vector2.Zero);
+            DrawAt(image.Texture, x, y, Source(image), color.NativeColor, 1 / image.Density);
         }
 
         public void DrawImage(UIImage image, float x, float y, in UIColor color, float scale)
         {
-            DrawAt(image.Texture, x, y, Source(image), color.NativeColor, scale / image.Density,
-                Vector2.One);
+            DrawAt(image.Texture, x, y, Source(image), color.NativeColor, scale / image.Density);
         }
 
         public void DrawImage(UIImage image, float x, float y, in Rectangle srcRectangle)
         {
-            DrawAt(image.Texture, x, y, Source(image, srcRectangle), UIColor.White, 1 / image.Density,
-                Vector2.Zero);
+            DrawAt(image.Texture, x, y, Source(image, srcRectangle), UIColor.White, 1 / image.Density);
         }
 
         public void DrawImage(UIImage image, float x, float y, in Rectangle srcRectangle, in UIColor color)
         {
-            DrawAt(image.Texture, x, y, Source(image, srcRectangle), color.NativeColor, 1 / image.Density,
-                Vector2.Zero);
+            DrawAt(image.Texture, x, y, Source(image, srcRectangle), color.NativeColor, 1 / image.Density);
         }
 
         public void DrawImage(UIImage image, float x, float y, in Rectangle srcRectangle, in UIColor color,
             float scale)
         {
-            DrawAt(image.Texture, x, y, Source(image, srcRectangle), color.NativeColor, scale / image.Density,
-                Vector2.One);
+            DrawAt(image.Texture, x, y, Source(image, srcRectangle), color.NativeColor, scale / image.Density);
         }
 
         public void DrawImage(UIImage image, in Rectangle srcRectangle, in RectF destRectangle)

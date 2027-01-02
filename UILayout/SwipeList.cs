@@ -356,8 +356,8 @@ namespace UILayout
 
         void UpdateItemHeight()
         {
-            ItemHeight = (Font.TextHeight * FontScale) * 1.1f;
-            ItemYOffset = (ItemHeight - (Font.TextHeight * FontScale)) / 2;
+            ItemHeight = (Font.LineHeight * FontScale) * 1.1f;
+            ItemYOffset = (ItemHeight - (Font.GlyphHeight * FontScale)) / 2;
         }
 
         public override void UpdateContentLayout()
@@ -483,7 +483,7 @@ namespace UILayout
 
             GetItemText(item, sb);
 
-            Layout.Current.GraphicsContext.DrawText(sb, Font, (int)x, (int)y, TextColor, FontScale);
+            Layout.Current.GraphicsContext.DrawText(sb, Font, x, y, TextColor, FontScale);
         }
         float lastDragY = 0;
         float dragStartOffset = 0;

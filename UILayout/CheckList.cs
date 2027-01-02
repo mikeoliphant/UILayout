@@ -117,14 +117,13 @@ namespace UILayout
             UIImage border = theme.CheckBoxBorder;
             UIImage check = theme.CheckMark;
 
-            int boxX = (int)x;
-            int boxY = (int)(y + ((Font.TextHeight - fill.LogicalHeight) / 2));
+            float boxY = y + (((Font.GlyphHeight * FontScale) - fill.LogicalHeight) / 2);
 
-            g.DrawImage(fill, boxX, boxY, isChecked ? theme.AccentFill : theme.Background);
-            g.DrawImage(border, boxX, boxY, isChecked ? theme.AccentFill : theme.Border);
+            g.DrawImage(fill, x, boxY, isChecked ? theme.AccentFill : theme.Background);
+            g.DrawImage(border, x, boxY, isChecked ? theme.AccentFill : theme.Border);
 
             if (isChecked)
-                g.DrawImage(check, boxX + ((fill.LogicalWidth - check.LogicalWidth) / 2), boxY + ((fill.LogicalHeight - check.LogicalHeight) / 2), theme.Background);
+                g.DrawImage(check, x + ((fill.LogicalWidth - check.LogicalWidth) / 2), boxY + ((fill.LogicalHeight - check.LogicalHeight) / 2), theme.Background);
 
             g.DrawText(items[item].Text, Font, x + fill.LogicalWidth + BoxGap, y, TextColor, FontScale);
         }

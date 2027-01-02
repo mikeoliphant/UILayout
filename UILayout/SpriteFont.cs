@@ -327,7 +327,7 @@ namespace UILayout
                         xOffset += spacing * pixelScale;
                     }
 
-                    graphicsContext.DrawImage(fontImage, (int)xOffset, (int)yOffset, drawRect, color, scale);
+                    graphicsContext.DrawImage(fontImage, xOffset, yOffset, drawRect, color, scale);
 
                     xOffset += glyph.Width * pixelScale;
 

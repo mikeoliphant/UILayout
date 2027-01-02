@@ -321,7 +321,10 @@ namespace UILayout
                 width = 0;
 
             // As high as a TextBlock with the text (so they line up side by side); when empty, as a line of text.
-            TextFont.MeasureString((text.Length > 0) ? text : "Ag", out _, out height);
+            if (text.Length > 0)
+                TextFont.MeasureString(text, out _, out height);
+            else
+                height = TextFont.GlyphHeight;
         }
 
         // The text cut to the width it has, fitted again when the width or the text changed

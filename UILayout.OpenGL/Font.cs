@@ -20,9 +20,23 @@ namespace UILayout
             SpriteFont = SpriteFont.CreateFromDefinition(spriteFont);
         }
 
-        public float TextHeight
+        /// <summary>From one line's top to the next's.</summary>
+        public float LineHeight
         {
             get { return SpriteFont.LineHeight / SpriteFont.FontImage.Density; }
+        }
+
+        [Obsolete("Use LineHeight to space lines, or GlyphHeight to center text")]
+        public float TextHeight
+        {
+            get { return LineHeight; }
+        }
+
+        /// <summary>How high one line of text is, whatever the text (what MeasureString gives for it): what to center text by.
+        /// Not the same as <see cref="LineHeight"/>, the spacing of lines.</summary>
+        public float GlyphHeight
+        {
+            get { return SpriteFont.GlyphHeight / SpriteFont.FontImage.Density; }
         }
 
         public bool HasGlyph(char c)

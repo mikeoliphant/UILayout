@@ -239,9 +239,8 @@ namespace UILayout
             {
                 // No width of its own (it takes the room it's given), and a line of text's height (as a TextBlock, so
                 // they line up side by side), also when empty.
-                TextFont.MeasureString("Ag", out _, out height);
-
                 width = 0;
+                height = TextFont.GlyphHeight;
             }
 
             public override void UpdateContentLayout()
@@ -399,18 +398,15 @@ namespace UILayout
                 InvalidateVisual();
             }
 
-            // The space between two letters is at the end of the first one's image: the cursor goes there, right before the
-            // next letter. After the last letter, it's in the middle of where the next would start, to stay clear of it.
+            // In the middle of where the next letter starts: letters have some space on both sides, so that's between two
             void PlaceCursor()
             {
                 float scale = Layout.Current.TotalScale;
-                float width = Math.Max(1, MathF.Round(TextFont.TextHeight / 12.0f * scale));
+                float width = Math.Max(1, MathF.Round(TextFont.LineHeight / 12.0f * scale));
 
-                // Letters are drawn at whole units
-                float next = MathF.Round((int)(ContentBounds.X + GetNextTextX(InsertPosition)) * scale);
-
-                bool isAtEnd = (InsertPosition == text.Count);
-                float left = isAtEnd ? (next - MathF.Floor(width / 2)) : (next - width - MathF.Floor(scale / 2));
+                // On a whole device pixel, as letters are drawn
+                float next = MathF.Floor(((ContentBounds.X + GetNextTextX(InsertPosition)) * scale) + 0.501f);
+                float left = next - MathF.Floor(width / 2);
 
                 cursorRect.X = left / scale;
                 cursorRect.Y = ContentBounds.Y + 2;

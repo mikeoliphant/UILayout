@@ -38,7 +38,8 @@ namespace UILayout
             borderColor = theme.Border;
             textColor = UIColor.Black;
 
-            SetPadding(0);
+            // The text closer to the edge than a frame has it (inside the border's corners)
+            ContentPadding = new LayoutPadding(4, 1);
 
             Visible = false;
         }
@@ -109,12 +110,9 @@ namespace UILayout
                 width, height, parent);
         }
 
-        // Its size (an Absolute element's GetSize gives none), with the padding for the scale now
+        // Its size (an Absolute element's GetSize gives none)
         void Measure(out float width, out float height)
         {
-            // A pixel more above the text: the small font's digits sit that much high in their line at 100% scale
-            SetPadding(1 / Layout.Current.TotalScale);
-
             LayoutPadding padding = ContentPadding;
 
             text.GetSize(out width, out height);
@@ -132,12 +130,6 @@ namespace UILayout
 
             // On whole units: the frame and the text round a fraction differently, which moved the text in the frame
             SetBounds(new RectF(MathF.Floor(left), MathF.Floor(top), 0, 0), parent);
-        }
-
-        // The text closer to the edge than a frame has it (inside the border's corners)
-        void SetPadding(float extraTop)
-        {
-            ContentPadding = new LayoutPadding(4, 1 + extraTop, 4, 1);
         }
 
         /// <summary>Hides it at once.</summary>
