@@ -22,6 +22,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)FileSelector.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)FlipList.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Font.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)GraphicsContext2D.Lines.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Image.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ImageElement.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ImageManifest.cs" />
@@ -64,5 +65,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Icons.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ValuePopup.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)LevelBar.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ZoomElement.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ZoomFont.cs" />
   </ItemGroup>
 </Project>

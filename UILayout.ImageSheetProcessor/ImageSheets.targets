@@ -13,7 +13,8 @@
 		                                 Density      PNGs: the pixels per unit they're drawn for (default 1)
 		                                 Name         instead of the file's name
 		  ImageFont (items)            fonts (.ttf, .otf) rendered as bitmap fonts. Metadata: Name and Size (points at
-		                               96 DPI), both required; NamePrefix
+		                               96 DPI), both required; NamePrefix; Characters, the ones it has, as
+		                               CSS's unicode-range: "U+20-FE, U+391-3CA" (default U+20-FE)
 		  ImageSetAssembly (items)     image DLLs: code (ImageSet) for what items can't say, as computed images. An image
 		                               DLL project is a project reference in the project file, built first:
 
@@ -135,7 +136,7 @@
 
 		<CheckImageSheetItems Items="@(ImageSource)" ItemType="ImageSource"
 			Allowed="NamePrefix;ForceWhite;NinePatch;Size;Density;Name" Condition="'@(ImageSource)' != ''" />
-		<CheckImageSheetItems Items="@(ImageFont)" ItemType="ImageFont" Allowed="Name;Size;NamePrefix"
+		<CheckImageSheetItems Items="@(ImageFont)" ItemType="ImageFont" Allowed="Name;Size;NamePrefix;Characters"
 			Condition="'@(ImageFont)' != ''" />
 
 		<MSBuild Projects="@(_MSBuildProjectReferenceExistent)"
@@ -184,8 +185,8 @@
 		<!-- A library's images can be in its list twice (reached through two references): RemoveDuplicates would merge
 		     items with different metadata, so the lines are deduplicated instead -->
 		<ItemGroup>
-			<_ReferenceImageLine Include="@(_ReferenceImageFile->'%(ImageSetKind)%09%(ImageSetName)%09%(Identity)%09%(Name)%09%(NamePrefix)%09%(ForceWhite)%09%(NinePatch)%09%(Size)%09%(Density)')" />
-			<_OwnImageLine Include="@(_OwnImageFile->'%(ImageSetKind)%09%(ImageSetName)%09%(Identity)%09%(Name)%09%(NamePrefix)%09%(ForceWhite)%09%(NinePatch)%09%(Size)%09%(Density)')" />
+			<_ReferenceImageLine Include="@(_ReferenceImageFile->'%(ImageSetKind)%09%(ImageSetName)%09%(Identity)%09%(Name)%09%(NamePrefix)%09%(ForceWhite)%09%(NinePatch)%09%(Size)%09%(Density)%09%(Characters)')" />
+			<_OwnImageLine Include="@(_OwnImageFile->'%(ImageSetKind)%09%(ImageSetName)%09%(Identity)%09%(Name)%09%(NamePrefix)%09%(ForceWhite)%09%(NinePatch)%09%(Size)%09%(Density)%09%(Characters)')" />
 		</ItemGroup>
 
 		<RemoveDuplicates Inputs="@(_ReferenceImageLine)">
@@ -255,7 +256,7 @@
 
 		<ItemGroup>
 			<_ImageSheetPackageLine Remove="@(_ImageSheetPackageLine)" />
-			<_ImageSheetPackageLine Include="@(_ImageSheetPackageImage->'    &lt;ImageSheetPackageImage Include=&quot;%24(MSBuildThisFileDirectory)..\images\$(PackageId)\%(Filename)%(Extension)&quot; ImageSetKind=&quot;%(ImageSetKind)&quot; ImageSetName=&quot;$(PackageId)&quot; Name=&quot;%(Name)&quot; NamePrefix=&quot;%(NamePrefix)&quot; ForceWhite=&quot;%(ForceWhite)&quot; NinePatch=&quot;%(NinePatch)&quot; Size=&quot;%(Size)&quot; Density=&quot;%(Density)&quot; /&gt;')" />
+			<_ImageSheetPackageLine Include="@(_ImageSheetPackageImage->'    &lt;ImageSheetPackageImage Include=&quot;%24(MSBuildThisFileDirectory)..\images\$(PackageId)\%(Filename)%(Extension)&quot; ImageSetKind=&quot;%(ImageSetKind)&quot; ImageSetName=&quot;$(PackageId)&quot; Name=&quot;%(Name)&quot; NamePrefix=&quot;%(NamePrefix)&quot; ForceWhite=&quot;%(ForceWhite)&quot; NinePatch=&quot;%(NinePatch)&quot; Size=&quot;%(Size)&quot; Density=&quot;%(Density)&quot; Characters=&quot;%(Characters)&quot; /&gt;')" />
 		</ItemGroup>
 
 		<MakeDir Directories="$([System.IO.Path]::GetDirectoryName($(_ImageSheetPackageProps)))" />

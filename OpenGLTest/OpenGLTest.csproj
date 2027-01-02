@@ -12,9 +12,24 @@
          features off that a trimmed app lacks (COM support, for one; also Hot Reload). -->
     <PublishTrimmed>true</PublishTrimmed>
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <!-- UILayout's images and the fonts below, in sheets of its own (Layout.ImageAssembly) -->
+    <ImageSheetIncludeReferences>true</ImageSheetIncludeReferences>
+    <ImageSheetMaxSize>2048</ImageSheetMaxSize>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\UILayout.OpenGL\UILayout.OpenGL.csproj" />
   </ItemGroup>
+  <!-- For LinesTest's text, named by the size in pixels: the points times 96 / 72 -->
+  <ItemGroup>
+    <ImageFont Include="..\Inter\Inter_18pt-Bold.ttf" Name="Zoom4" Size="3" Characters="U+20-7E" />
+    <ImageFont Include="..\Inter\Inter_18pt-Bold.ttf" Name="Zoom8" Size="6" Characters="U+20-7E" />
+    <ImageFont Include="..\Inter\Inter_18pt-Bold.ttf" Name="Zoom12" Size="9" Characters="U+20-7E" />
+    <ImageFont Include="..\Inter\Inter_18pt-Bold.ttf" Name="Zoom16" Size="12" Characters="U+20-7E" />
+    <ImageFont Include="..\Inter\Inter_18pt-Bold.ttf" Name="Zoom24" Size="18" Characters="U+20-7E" />
+    <ImageFont Include="..\Inter\Inter_18pt-Bold.ttf" Name="Zoom32" Size="24" Characters="U+20-7E" />
+    <ImageFont Include="..\Inter\Inter_18pt-Bold.ttf" Name="Zoom48" Size="36" Characters="U+20-7E" />
+    <ImageFont Include="..\Inter\Inter_18pt-Bold.ttf" Name="Zoom64" Size="48" Characters="U+20-7E" />
+  </ItemGroup>
   <Import Project="..\UILayout.Test\UILayout.Test.projitems" Label="Shared" />
+  <Import Project="..\UILayout.ImageSheetProcessor\ImageSheets.targets" />
 </Project>

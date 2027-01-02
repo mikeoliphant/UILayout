@@ -42,6 +42,7 @@ UILayout provides the following:
 - Popups and dialogs, tooltips
 - Input-style controls (framed buttons, drop-downs, check lists, sections) following the theme
 - Image rendering (images, ninepatch images, rotation, tinting, batching, image atlases, image densities)
+- Anti-aliased lines, curves and text of any size, and an element to zoom and pan them in
 - Clipping to element bounds
 - Font rendering (skia text rendering, bitmap fonts)
 - Mouse/Keyboard/Touch input handling, hover, drag and drop

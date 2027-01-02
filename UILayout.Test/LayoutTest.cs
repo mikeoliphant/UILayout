@@ -12,6 +12,9 @@ namespace UILayout.Test
         // The rows' labels are all as wide as this one
         const string WidestLabel = "Long drop-down";
 
+        // And in the text section, in the narrow column, as this one
+        const string WidestTextLabel = "Fitted path";
+
         const int Spacing = 8;
         const int LeftColumnWidth = 280;
 
@@ -61,7 +64,8 @@ namespace UILayout.Test
 
             right.Children.Add(CreateInputSection());
             right.Children.Add(CreateDragDropSection());
-            right.Children.Add(CreateTextSection());
+            right.Children.Add(CreateIconSection());
+            right.Children.Add(Section(Header("Lines"), new LinesTest()));
 
             TabPanel tabPanel = new TabPanel();
 
@@ -73,7 +77,7 @@ namespace UILayout.Test
 
             left.Children.Add(CreateScaleSection());
 
-            left.Children.Add(CreateIconSection());
+            left.Children.Add(CreateTextSection());
         }
 
         // The layout's zoom (Layout.Scale) while it runs, in the image densities' steps: images switch density and
@@ -499,12 +503,12 @@ namespace UILayout.Test
         {
             UITheme theme = Layout.Current.Theme;
 
-            TextBlock mainText = new TextBlock("The quick brown fox")
+            TextBlock mainText = new TextBlock("The quick fox")
             {
                 VerticalAlignment = EVerticalAlignment.Center
             };
 
-            TextBlock smallText = new TextBlock("The quick brown fox")
+            TextBlock smallText = new TextBlock("The quick fox")
             {
                 TextFont = theme.SmallFont,
                 VerticalAlignment = EVerticalAlignment.Center
@@ -528,8 +532,8 @@ namespace UILayout.Test
                 VerticalAlignment = EVerticalAlignment.Center
             };
 
-            return Section(Header("Text"), Row("Font", mainText), Row("Small font", smallText),
-                Row("Fitted", fittedText), Row("Fitted path", fittedPath));
+            return Section(Header("Text"), Row("Font", mainText, WidestTextLabel), Row("Small font", smallText, WidestTextLabel),
+                Row("Fitted", fittedText, WidestTextLabel), Row(WidestTextLabel, fittedPath, WidestTextLabel));
         }
 
         // An outlined group of rows.
@@ -560,7 +564,7 @@ namespace UILayout.Test
         }
 
         // A label, then the content taking the rest of the row.
-        static HorizontalStack Row(string label, UIElement content)
+        static HorizontalStack Row(string label, UIElement content, string widestLabel = WidestLabel)
         {
             HorizontalStack row = new HorizontalStack()
             {
@@ -568,7 +572,7 @@ namespace UILayout.Test
                 ChildSpacing = Spacing
             };
 
-            Layout.Current.Theme.Font.MeasureString(WidestLabel, out float labelWidth, out _);
+            Layout.Current.Theme.Font.MeasureString(widestLabel, out float labelWidth, out _);
 
             row.Children.Add(new TextBlock(label)
             {

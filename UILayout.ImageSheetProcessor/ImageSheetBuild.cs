@@ -53,7 +53,7 @@ namespace ImageSheetProcessor
         ///   kind (image or font), set (the declaring project: images of different sets may replace each other), path,
         ///   name (images: optional, default the file name; fonts: required), name prefix, ForceWhite (true or empty),
         ///   NinePatch (true or empty), size (images: units, "N" or "WxH", default the SVG's own; fonts: points),
-        ///   density (PNGs: pixels per unit they're drawn for, default 1)
+        ///   density (PNGs: pixels per unit they're drawn for, default 1), characters (fonts: ranges, default U+20-FE)
         /// </summary>
         public void AddSourceList(string listPath)
         {
@@ -66,8 +66,8 @@ namespace ImageSheetProcessor
 
                 string[] fields = line.Split('\t');
 
-                if (fields.Length != 9)
-                    throw new InvalidDataException(listPath + ": expected 9 tab-separated fields: " + line);
+                if (fields.Length != 10)
+                    throw new InvalidDataException(listPath + ": expected 10 tab-separated fields: " + line);
 
                 string kind = fields[0];
                 string set = fields[1];
@@ -95,7 +95,23 @@ namespace ImageSheetProcessor
                     if ((name.Length == 0) || (size.Length == 0))
                         throw new InvalidDataException(source + ": an ImageFont needs a Name and a Size (points)");
 
-                    builder.AddFont(name, data, ParseFloat(size, source));
+                    string characters = fields[9];
+
+                    if (characters.Length == 0)
+                    {
+                        builder.AddFont(name, data, ParseFloat(size, source));
+
+                        continue;
+                    }
+
+                    try
+                    {
+                        builder.AddFont(name, data, ParseFloat(size, source), characters);
+                    }
+                    catch (FormatException ex)
+                    {
+                        throw new InvalidDataException(source + ": Characters: " + ex.Message);
+                    }
 
                     continue;
                 }

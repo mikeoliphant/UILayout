@@ -7,7 +7,7 @@ using SkiaSharp;
 
 namespace UILayout
 {
-    public class GraphicsContext2D
+    public partial class GraphicsContext2D
     {
         public SKCanvas Canvas { get; set; }
 

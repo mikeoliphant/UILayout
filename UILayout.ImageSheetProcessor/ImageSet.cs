@@ -189,6 +189,28 @@ namespace ImageSheetProcessor
             AddFont(name, ReadSource(fontResource), pointSize, minChar, maxChar, glyphsPerLine);
         }
 
+        /// <summary>
+        /// Adds a bitmap font from a font resource at a size in points, with the characters of a list of ranges: "U+20-FE, U+391-3CA"
+        /// (<see cref="ImageRendering.ParseCharacters"/>).
+        /// </summary>
+        public void AddFont(string name, string fontResource, float pointSize, string characters, int glyphsPerLine = 16)
+        {
+            AddFont(name, ReadSource(fontResource), pointSize, characters, glyphsPerLine);
+        }
+
+        internal void AddFont(string name, byte[] data, float pointSize, string characters, int glyphsPerLine = 16)
+        {
+            IReadOnlyList<char> parsed = ImageRendering.ParseCharacters(characters);
+
+            Register(new ImageSetEntry
+            {
+                Name = (NamePrefix ?? "") + name,
+                SetName = SetName,
+                RenderFont = (fontName, density) => ImageRendering.RenderFont(fontName, data,
+                    (int)Math.Round((pointSize * 96.0f * density) / 72.0f), parsed, glyphsPerLine)
+            });
+        }
+
         internal void AddFont(string name, byte[] data, float pointSize, UInt16 minChar = 0x20, UInt16 maxChar = 0xff,
             int glyphsPerLine = 16)
         {

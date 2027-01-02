@@ -6,7 +6,7 @@ using System.Text;
 
 namespace UILayout
 {
-    public class GraphicsContext2D
+    public partial class GraphicsContext2D
     {
         // Quads drawn at once: more than most screens have, and a change of texture draws them anyway
         const int BatchQuads = 2048;
@@ -25,6 +25,10 @@ namespace UILayout
         // pixel, so it doesn't break the batch.
         Dictionary<Texture, UIImage> whitePixels = new Dictionary<Texture, UIImage>();
         Texture lastTexture;
+
+        UIImage whitePixel;
+        Texture whitePixelTexture;
+
         public float Scale { get; set; } = 1.0f;
 
         /// <summary>Whether images are point sampled (<see cref="QuadBatch.PointSampled"/>), for pixel art. False by default.</summary>
@@ -58,6 +62,7 @@ namespace UILayout
             clips.Clear();
 
             lastTexture = null;
+            whitePixel = null;
 
             // Quads are added in the window's pixels, from its top left
             quads.Begin(Matrix4x4.CreateOrthographicOffCenter(0, device.Width, device.Height, 0, -1, 1));
@@ -323,12 +328,26 @@ namespace UILayout
                 Vector2.Transform(new Vector2(0, source.Height), transform), source, color.NativeColor);
         }
 
+        // What to draw plain colors with: the last texture's own white pixel, if it has one. Kept, as it's asked for with every shape.
+        UIImage WhitePixel
+        {
+            get
+            {
+                if ((whitePixel == null) || (whitePixelTexture != lastTexture))
+                {
+                    whitePixelTexture = lastTexture;
+
+                    if ((lastTexture == null) || !whitePixels.TryGetValue(lastTexture, out whitePixel))
+                        whitePixel = SingleWhitePixelImage;
+                }
+
+                return whitePixel;
+            }
+        }
+
         public void DrawRectangle(in RectF rectangle, in UIColor color)
         {
-            UIImage whitePixel;
-
-            if ((lastTexture == null) || !whitePixels.TryGetValue(lastTexture, out whitePixel))
-                whitePixel = SingleWhitePixelImage;
+            UIImage whitePixel = WhitePixel;
 
             DrawInto(whitePixel.Texture, rectangle, Source(whitePixel), color.NativeColor);
         }
@@ -339,10 +358,7 @@ namespace UILayout
         /// </summary>
         public void DrawGradient(in RectF rectangle, in UIColor topLeft, in UIColor topRight, in UIColor bottomLeft, in UIColor bottomRight)
         {
-            UIImage whitePixel;
-
-            if ((lastTexture == null) || !whitePixels.TryGetValue(lastTexture, out whitePixel))
-                whitePixel = SingleWhitePixelImage;
+            UIImage whitePixel = WhitePixel;
 
             RectF destination = rectangle;
             Rectangle source = Source(whitePixel);

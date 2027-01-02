@@ -23,7 +23,7 @@ namespace UILayout
             if (children != null)
                 return children.Value;
 
-            GpuLayout layout = new GpuLayout();
+            GpuLayout layout = new GpuLayout { ImageAssembly = typeof(Program).Assembly };
 
             // --scale 1.3: the layout's own zoom, to try other image densities without changing the display's scale
             int scaleArg = Array.IndexOf(args, "--scale");

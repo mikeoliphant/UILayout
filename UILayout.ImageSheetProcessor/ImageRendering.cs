@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using SkiaSharp;
 using Svg.Skia;
 using UILayout;
@@ -173,6 +175,16 @@ namespace ImageSheetProcessor
         public static (ProcImage Image, SpriteFontDefinition Definition) RenderFont(string name, byte[] fontData,
             int pixelSize, UInt16 minChar, UInt16 maxChar, int glyphsPerLine)
         {
+            return RenderFont(name, fontData, pixelSize, CharacterRange(minChar, maxChar - 1), glyphsPerLine);
+        }
+
+        /// <summary>
+        /// Renders a font's characters into one image (white, coverage in alpha), in rows of glyphsPerLine, and its definition (glyph
+        /// positions in that image). Characters the font doesn't have are left out.
+        /// </summary>
+        public static (ProcImage Image, SpriteFontDefinition Definition) RenderFont(string name, byte[] fontData,
+            int pixelSize, IReadOnlyList<char> characters, int glyphsPerLine)
+        {
             using FreeTypeFace face = new FreeTypeFace(fontData);
 
             face.SetPixelSize((uint)pixelSize);
@@ -182,7 +194,7 @@ namespace ImageSheetProcessor
             fontEntry.Name = name;
             fontEntry.LineHeight = face.LineHeight;
 
-            var ascentDescent = GetMaxAscentDescent(face, minChar, maxChar);
+            var ascentDescent = GetMaxAscentDescent(face, characters);
 
             fontEntry.GlyphHeight = ascentDescent.MaxAscent + ascentDescent.MaxDescent;
 
@@ -190,16 +202,16 @@ namespace ImageSheetProcessor
             {
                 fontEntry.KernPairs = new List<SpriteFontKernPair>();
 
-                for (UInt16 kern1 = minChar; kern1 <= maxChar; kern1++)
+                foreach (char kern1 in characters)
                 {
-                    uint glyph1 = face.GetGlyphIndex((char)kern1);
+                    uint glyph1 = face.GetGlyphIndex(kern1);
 
                     if (glyph1 == 0)
                         continue;
 
-                    for (UInt16 kern2 = 0; kern2 <= maxChar; kern2++)
+                    foreach (char kern2 in characters)
                     {
-                        uint glyph2 = face.GetGlyphIndex((char)kern2);
+                        uint glyph2 = face.GetGlyphIndex(kern2);
 
                         if (glyph2 == 0)
                             continue;
@@ -228,7 +240,7 @@ namespace ImageSheetProcessor
             int lineHeight = padding;
             int count = 0;
 
-            for (char ch = (char)minChar; ch < maxChar; ch++)
+            foreach (char ch in characters)
             {
                 ProcImage charBitmap = RasterizeCharacter(ch, face, fontEntry.GlyphHeight, ascentDescent.MaxDescent);
 
@@ -248,15 +260,20 @@ namespace ImageSheetProcessor
 
                 count++;
 
-                if ((count == glyphsPerLine) || (ch == maxChar - 1))
+                width = Math.Max(width, lineWidth);
+
+                if (count == glyphsPerLine)
                 {
-                    width = Math.Max(width, lineWidth);
                     height += lineHeight;
                     lineWidth = padding;
                     lineHeight = padding;
                     count = 0;
                 }
             }
+
+            // The last row, if it isn't full
+            if (count > 0)
+                height += lineHeight;
 
             fontEntry.Glyphs = new SpriteFontGlyph[cropRects.Count];
 
@@ -279,12 +296,46 @@ namespace ImageSheetProcessor
             return (bitmap, fontEntry);
         }
 
-        static (int MaxAscent, int MaxDescent) GetMaxAscentDescent(FreeTypeFace face, UInt16 minChar, UInt16 maxChar)
+        /// <summary>
+        /// The characters of a list of ranges, as CSS's unicode-range: "U+20-FE, U+391-3CA, U+2126" (hexadecimal, the last ones
+        /// included; the "U+" can be left out).
+        /// </summary>
+        public static IReadOnlyList<char> ParseCharacters(string ranges)
+        {
+            SortedSet<char> characters = new SortedSet<char>();
+
+            foreach (string range in ranges.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] ends = (range.StartsWith("U+", StringComparison.OrdinalIgnoreCase) ? range.Substring(2) : range).Split('-');
+
+                if ((ends.Length > 2) || !TryParseCharacter(ends[0], out UInt16 first) || !TryParseCharacter(ends[ends.Length - 1], out UInt16 last) || (last < first))
+                    throw new FormatException("\"" + range + "\" isn't a range of characters, as in \"U+20-FE, U+391-3CA\"");
+
+                characters.UnionWith(CharacterRange(first, last));
+            }
+
+            if (characters.Count == 0)
+                throw new FormatException("\"" + ranges + "\" has no characters");
+
+            return characters.ToList();
+        }
+
+        static bool TryParseCharacter(string text, out UInt16 character)
+        {
+            return UInt16.TryParse(text, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out character);
+        }
+
+        static IReadOnlyList<char> CharacterRange(int first, int last)
+        {
+            return Enumerable.Range(first, last - first + 1).Select(character => (char)character).ToList();
+        }
+
+        static (int MaxAscent, int MaxDescent) GetMaxAscentDescent(FreeTypeFace face, IReadOnlyList<char> characters)
         {
             int maxDescent = 0;
             int maxAscent = 0;
 
-            for (char ch = (char)minChar; ch < maxChar; ch++)
+            foreach (char ch in characters)
             {
                 uint glyphIndex = face.GetGlyphIndex(ch);
 

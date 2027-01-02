@@ -114,6 +114,18 @@ namespace UILayout
             return GetGlyphInternal(c) != null;
         }
 
+        /// <summary>The room between two characters next to each other, in the image's pixels (none before the first, '\0').</summary>
+        public float SpacingBetween(char before, char c)
+        {
+            if (before == '\0')
+                return 0;
+
+            if ((KernDict != null) && KernDict.TryGetValue((before, c), out int kern))
+                return Spacing + kern;
+
+            return Spacing;
+        }
+
         public SpriteFontGlyph GetGlyph(char c)
         {
             return GetGlyphInternal(c) ?? GetGlyphInternal('_') ?? glyphs[0xFF3F];
